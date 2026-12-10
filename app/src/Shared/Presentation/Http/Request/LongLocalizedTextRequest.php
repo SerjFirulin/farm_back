@@ -15,14 +15,18 @@ final readonly class LongLocalizedTextRequest
     public const int MAX_LENGTH = 100000;
 
     public function __construct(
+        /** Plain text or HTML; HTML too complex for the site to show with its markup is rejected. */
         #[Assert\NotBlank(normalizer: 'trim')]
         #[Assert\Length(max: self::MAX_LENGTH)]
         #[NoNullCharacter]
+        #[SanitizableRichText]
         public string $ru,
 
+        /** Plain text or HTML; HTML too complex for the site to show with its markup is rejected. */
         #[Assert\NotBlank(allowNull: true, normalizer: 'trim')]
         #[Assert\Length(max: self::MAX_LENGTH)]
         #[NoNullCharacter]
+        #[SanitizableRichText]
         public ?string $en = null,
     ) {
     }

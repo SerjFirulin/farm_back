@@ -171,8 +171,103 @@ final class SymfonyRichTextSanitizerTest extends TestCase
         yield 'nested elements' => [str_repeat('<div>', 9000).str_repeat('</div>', 9000)];
     }
 
+    public function testTooComplexHtmlIsShownAsTextWithoutParsing(): void
+    {
+        $html = self::numbered('<p><b title=%d>x', 1500);
+
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+        $sanitized = $this->sanitize($html);
+        $used = memory_get_peak_usage() - $before;
+
+        self::assertTrue(new SymfonyRichTextSanitizer()->isTooComplex($html));
+        self::assertSame('<div>'.implode(' ', array_fill(0, 1500, 'x')).'</div>', $sanitized);
+        self::assertLessThan(8 * 1024 * 1024, $used);
+    }
+
+    #[DataProvider('tooComplexTexts')]
+    public function testTooComplexHtmlKeepsOnlyItsText(string $html, string $expected): void
+    {
+        self::assertTrue(new SymfonyRichTextSanitizer()->isTooComplex($html));
+        self::assertSame($expected, $this->sanitize($html));
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function tooComplexTexts(): iterable
+    {
+        yield 'fonts in list items' => [self::numbered('<li><font color=%1$d>%1$d', 500), '<div>'.implode(' ', range(1, 500)).'</div>'];
+        yield 'links' => [self::numbered('<p><b><a href="/news/%1$d" title="%1$d">%1$d', 1000), '<div>'.implode(' ', range(1, 1000)).'</div>'];
+        yield 'many attributes' => ['<p><b '.self::numbered('a%d ', 1000).'>x'.str_repeat('<p>y', 2000), '<div>x'.str_repeat(' y', 2000).'</div>'];
+        yield 'special characters' => [
+            self::numbered('<p><b title=%d>', 1500)."<p>R&amp;D &lt;script&gt; \"q\"\u{A0}<script>void 0</script>\xFF",
+            "<div>R&amp;D &lt;script&gt; &quot;q&quot;\u{A0} void 0 \u{FFFD}</div>",
+        ];
+        yield 'no text' => [self::numbered('<p><b title=%d>', 1500), ''];
+    }
+
+    #[DataProvider('editorTexts')]
+    public function testTextsFromEditorsAreNotTooComplex(string $html, string $kept): void
+    {
+        self::assertFalse(new SymfonyRichTextSanitizer()->isTooComplex($html));
+        self::assertStringContainsString($kept, $this->sanitize($html));
+    }
+
+    /**
+     * Texts of up to 100000 characters, see LongLocalizedTextRequest.
+     *
+     * @return iterable<string, array{string, string}>
+     */
+    public static function editorTexts(): iterable
+    {
+        $word = static fn (int $number): string => '<p class=MsoNormal style=\'margin-bottom:0cm;line-height:normal\'><b><span lang=EN-US style=\'font-size:12.0pt;font-family:"Times New Roman",serif\'>Раздел '.$number.'.</span></b><span style=\'font-size:12.0pt\'> Обычный текст абзаца, <i>курсив</i> и <a href="https://example.com/news/'.$number.'">ссылка '.$number.'</a>, ещё немного текста.<o:p></o:p></span></p>'."\n";
+        $wordDocument = '<html xmlns:o="urn:schemas-microsoft-com:office:office"><head><meta http-equiv=Content-Type content="text/html; charset=utf-8"><title>Документ</title><!--[if gte mso 9]><xml><o:DocumentProperties><o:Author>A</o:Author></o:DocumentProperties></xml><![endif]--><style><!-- p.MsoNormal {margin:0cm;} --></style></head><body lang=RU><div class=WordSection1>'."\n";
+
+        yield 'Word' => [self::fill('', $word, ''), '<b><span lang="EN-US">Раздел 1.</span></b>'];
+        yield 'Word with unclosed b and i' => [
+            self::fill('', static fn (int $number): string => str_replace(['</b>', '</i>'], '', $word($number)), ''),
+            '<b><span lang="EN-US">Раздел 1.</span><span> Обычный текст абзаца, <i>курсив',
+        ];
+        yield 'Word document' => [self::fill($wordDocument, $word, '</div></body></html>'), '<i>курсив</i>'];
+        yield 'Word list' => [
+            self::fill('', static fn (int $number): string => '<p class=MsoListParagraphCxSpMiddle style=\'text-indent:-18.0pt\'><![if !supportLists]><span style=\'font-family:Symbol\'>·<span>&nbsp;&nbsp; </span></span><![endif]><b>Пункт '.$number.'</b> <i>пояснение</i><o:p></o:p></p>'."\n", ''),
+            '<b>Пункт 1</b> <i>пояснение</i>',
+        ];
+        yield 'web editor' => [
+            self::fill('', static fn (int $number): string => '<h2>Заголовок '.$number.'</h2><p>Текст с <strong>жирным</strong>, <em>курсивом</em>, <a href="/ru/news/'.$number.'">ссылкой</a> и<br>переносом.</p><ul><li>один</li><li>два</li></ul>', ''),
+            '<h2>Заголовок 1</h2><p>Текст с <strong>жирным</strong>',
+        ];
+        yield 'unclosed formatting in a few paragraphs' => [str_repeat('<p><b>a<i>b<u>c<font color=red>d', 300), '<p><b>a<i>b<u>c'];
+    }
+
+    public function testPlainTextIsNotTooComplex(): void
+    {
+        self::assertFalse(new SymfonyRichTextSanitizer()->isTooComplex(str_repeat('я <', 33000)));
+        self::assertFalse(new SymfonyRichTextSanitizer()->isTooComplex(''));
+    }
+
     private function sanitize(string $text): string
     {
         return new SymfonyRichTextSanitizer()->sanitize($text);
+    }
+
+    private static function numbered(string $format, int $count): string
+    {
+        return implode('', array_map(static fn (int $number): string => \sprintf($format, $number), range(1, $count)));
+    }
+
+    /**
+     * @param callable(int): string $part
+     */
+    private static function fill(string $start, callable $part, string $end): string
+    {
+        $text = $start;
+
+        for ($number = 1; mb_strlen($text.$part($number).$end) <= 100000; ++$number) {
+            $text .= $part($number);
+        }
+
+        return $text.$end;
     }
 }

@@ -99,6 +99,13 @@ final readonly class SymfonyRichTextSanitizer implements RichTextSanitizer
         'select', 'datalist', 'textarea',
     ];
 
+    /**
+     * Upper estimate of the memory for elements the parser creates again, see RichTextParsingCost. Texts of
+     * 100000 characters from Word or a web editor are estimated at 0, Word HTML with unclosed b and i in every
+     * paragraph at about 4 MB. The texts are sanitized one by one, so a request stays far below 128 MB.
+     */
+    private const int PARSING_COST_LIMIT = 8 * 1024 * 1024;
+
     private HtmlSanitizer $sanitizer;
 
     public function __construct()
@@ -131,6 +138,10 @@ final readonly class SymfonyRichTextSanitizer implements RichTextSanitizer
             return $text;
         }
 
+        if (RichTextParsingCost::exceeds($text, self::PARSING_COST_LIMIT)) {
+            return $this->withoutMarkup($text);
+        }
+
         $html = trim($this->sanitizer->sanitize($text));
 
         // The sanitizer encodes "<" in texts and attributes, so a remaining one starts a tag.
@@ -139,6 +150,22 @@ final readonly class SymfonyRichTextSanitizer implements RichTextSanitizer
         }
 
         return '<div>'.$html.'</div>';
+    }
+
+    public function isTooComplex(string $text): bool
+    {
+        return $this->isShownAsHtml($text) && RichTextParsingCost::exceeds($text, self::PARSING_COST_LIMIT);
+    }
+
+    /**
+     * Tags are cut without parsing; a space in place of each one keeps the words of adjacent paragraphs apart.
+     */
+    private function withoutMarkup(string $html): string
+    {
+        $text = html_entity_decode(strip_tags(str_replace('<', ' <', $html)), \ENT_QUOTES | \ENT_HTML5, 'UTF-8');
+        $text = trim((string) preg_replace('/[ \t\n\f\r]+/', ' ', $text));
+
+        return '' === $text ? '' : '<div>'.htmlspecialchars($text, \ENT_QUOTES | \ENT_SUBSTITUTE, 'UTF-8').'</div>';
     }
 
     /**
