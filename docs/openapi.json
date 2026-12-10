@@ -3727,6 +3727,21 @@
                             "maximum": 100,
                             "minimum": 1
                         }
+                    },
+                    {
+                        "name": "page_type",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "nullable": true,
+                            "default": null,
+                            "enum": [
+                                "home",
+                                "news",
+                                "game"
+                            ]
+                        }
                     }
                 ],
                 "responses": {
@@ -5418,7 +5433,7 @@
             },
             "SeoListQuery": {
                 "properties": {
-                    "page": {
+                    "page_type": {
                         "type": "string",
                         "nullable": true,
                         "default": null,
