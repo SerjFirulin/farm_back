@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\News\Presentation\Http\Request;
 
 use App\Shared\Domain\LocalizedText;
+use App\Shared\Presentation\Http\Request\NoNullCharacter;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
@@ -16,9 +17,11 @@ final readonly class NewsSeoTextRequest
 
     public function __construct(
         #[Assert\Length(max: self::MAX_LENGTH, normalizer: 'mb_trim')]
+        #[NoNullCharacter]
         public ?string $ru = null,
 
         #[Assert\Length(max: self::MAX_LENGTH, normalizer: 'mb_trim')]
+        #[NoNullCharacter]
         public ?string $en = null,
     ) {
     }
