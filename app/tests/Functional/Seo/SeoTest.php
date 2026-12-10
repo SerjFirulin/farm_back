@@ -79,24 +79,24 @@ final class SeoTest extends CatalogAdminTestCase
         self::assertSame('Lineage 2 — Топ серверов', $this->data()['meta_title']);
     }
 
-    public function testNewsItemSeoUsesNewsData(): void
+    public function testNewsItemSeoIsGeneratedFromNews(): void
     {
         $this->configureSite();
-        $id = $this->createNews(['short_description' => ['ru' => 'Кратко', 'en' => 'Short']]);
-        $withoutDescription = $this->createNews([]);
+        $id = $this->createNews(['title' => ['ru' => 'Итоги осады', 'en' => 'Siege results'], 'short_description' => ['ru' => 'Кратко', 'en' => 'Short']]);
+        $withoutDescription = $this->createNews(['short_description' => ['ru' => 'Кратко']]);
         $draft = $this->createNews(['status' => 'draft']);
 
         $this->request('GET', '/api/v1/seo?page=news_item&id='.$id, headers: ['Accept-Language' => 'en']);
         self::assertResponseIsSuccessful();
         self::assertSame([
-            'meta_title' => 'News',
-            'meta_description' => 'Short',
-            'meta_keywords' => null,
-            'h1' => 'News',
+            'meta_title' => 'Siege results — Game Server News',
+            'meta_description' => 'Short. Text',
+            'meta_keywords' => 'Siege results, game server news',
+            'h1' => 'Siege results',
             'canonical_url' => 'https://example.com/en/news/'.$id,
             'robots' => 'index,follow',
-            'og_title' => 'News',
-            'og_description' => 'Short',
+            'og_title' => 'Siege results — Game Server News',
+            'og_description' => 'Short. Text',
             'og_image_url' => null,
             'alternates' => [
                 ['hreflang' => 'ru', 'url' => 'https://example.com/ru/news/'.$id],
@@ -106,12 +106,12 @@ final class SeoTest extends CatalogAdminTestCase
         ], $this->data());
 
         $this->request('GET', '/api/v1/seo?page=news_item&id='.$withoutDescription, headers: ['Accept-Language' => 'en']);
-        self::assertSame('Best servers', $this->data()['meta_description'], 'Default description from the settings.');
+        self::assertSame('Text', $this->data()['meta_description'], 'Neither the Russian text nor the default description is used.');
 
         $this->admin('PUT', '/api/v1/admin/news/'.$id, ['title' => ['ru' => 'Другая'], 'content' => ['ru' => 'Текст'], 'status' => 'published']);
         self::assertResponseIsSuccessful();
         $this->request('GET', '/api/v1/seo?page=news_item&id='.$id, headers: ['Accept-Language' => 'en']);
-        self::assertSame('Другая', $this->data()['meta_title'], 'Cache was reset.');
+        self::assertSame('Другая — новости игровых серверов', $this->data()['meta_title'], 'Cache was reset.');
 
         foreach (['&id='.$draft, '&id=999999', ''] as $query) {
             $this->request('GET', '/api/v1/seo?page=news_item'.$query);
@@ -124,7 +124,54 @@ final class SeoTest extends CatalogAdminTestCase
         }
 
         $this->admin('PUT', '/api/v1/admin/seo', ['page' => 'news_item']);
-        self::assertResponseStatusCodeSame(422, 'A single news has no manual SEO.');
+        self::assertResponseStatusCodeSame(422, 'Manual SEO of a single news is set in the news.');
+    }
+
+    public function testManualNewsSeoWinsInItsLanguageOnly(): void
+    {
+        $news = [
+            'title' => ['ru' => 'Итоги осады', 'en' => 'Siege results'],
+            'content' => ['ru' => '<img src="a.webp">', 'en' => '<img src="a.webp">'],
+            'status' => 'published',
+        ];
+        $generatedRu = ['Итоги осады — новости игровых серверов', 'Итоги осады. Подробности — в новостях каталога игровых серверов.', 'Итоги осады, новости игровых серверов'];
+        $generatedEn = ['Siege results — Game Server News', 'Siege results. Read the full story in the game server catalog news.', 'Siege results, game server news'];
+        $id = $this->createNews($news);
+        self::assertSame($generatedRu, $this->newsSeo($id, 'ru'));
+        self::assertSame($generatedEn, $this->newsSeo($id, 'en'));
+
+        $longTitle = str_repeat('я', 255);
+        $this->admin('PUT', '/api/v1/admin/news/'.$id, [
+            ...$news,
+            'meta_title' => ['ru' => $longTitle],
+            'meta_description' => ['en' => '<script>alert("1")</script>'],
+            'meta_keywords' => ['ru' => 'осада', 'en' => 'siege'],
+        ]);
+        self::assertResponseIsSuccessful();
+        self::assertSame([$longTitle, $generatedRu[1], 'осада'], $this->newsSeo($id, 'ru'), 'Manual values are visible at once and not shortened.');
+        self::assertSame('Итоги осады', $this->data()['h1']);
+        self::assertSame([$generatedEn[0], '<script>alert("1")</script>', 'siege'], $this->newsSeo($id, 'en'));
+
+        $this->admin('PUT', '/api/v1/admin/news/'.$id, [...$news, 'meta_title' => ['ru' => ' '], 'meta_description' => null, 'meta_keywords' => ['ru' => '', 'en' => 'siege']]);
+        self::assertResponseIsSuccessful();
+        self::assertSame($generatedRu, $this->newsSeo($id, 'ru'), 'Cleared fields are generated again at once.');
+        self::assertSame([$generatedEn[0], $generatedEn[1], 'siege'], $this->newsSeo($id, 'en'));
+    }
+
+    public function testNewsSeoWithoutTranslationIsGeneratedInRussian(): void
+    {
+        $image = '<img src="a.webp">';
+        $generated = ['Итоги осады — новости игровых серверов', 'Итоги осады. Подробности — в новостях каталога игровых серверов.', 'Итоги осады, новости игровых серверов'];
+
+        self::assertSame($generated, $this->newsSeo($this->createNews(['title' => ['ru' => 'Итоги осады'], 'content' => ['ru' => $image]]), 'en'));
+
+        $partlyTranslated = $this->createNews([
+            'title' => ['ru' => 'Итоги осады', 'en' => 'Siege results'],
+            'content' => ['ru' => $image],
+            'meta_title' => ['ru' => 'Ручной', 'en' => 'Manual'],
+            'meta_keywords' => ['ru' => 'ручные'],
+        ]);
+        self::assertSame(['Manual', $generated[1], $generated[2]], $this->newsSeo($partlyTranslated, 'en'), 'Manual Russian values are not shown on the English page.');
     }
 
     public function testSitemapListsPublishedNews(): void
@@ -187,6 +234,19 @@ final class SeoTest extends CatalogAdminTestCase
         $this->request('PUT', '/api/v1/admin/settings', ['site_url' => 'https://example.com', 'robots_txt' => "User-agent: *\nDisallow: /"], $this->administrator);
         $this->request('GET', '/api/v1/seo/robots.txt');
         self::assertSame("User-agent: *\nDisallow: /", $this->client->getResponse()->getContent());
+    }
+
+    /**
+     * @return list<mixed> meta title, description and keywords
+     */
+    private function newsSeo(int $id, string $language): array
+    {
+        $this->request('GET', '/api/v1/seo?page=news_item&id='.$id, headers: ['Accept-Language' => $language]);
+        self::assertResponseIsSuccessful();
+        $seo = $this->data();
+        self::assertSame([$seo['meta_title'], $seo['meta_description']], [$seo['og_title'], $seo['og_description']]);
+
+        return [$seo['meta_title'], $seo['meta_description'], $seo['meta_keywords']];
     }
 
     /**

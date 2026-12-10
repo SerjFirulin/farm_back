@@ -10,6 +10,7 @@ use App\Catalog\Domain\Model\Game;
 use App\Media\Application\MediaUrls;
 use App\News\Application\NewsCacheTags;
 use App\News\Application\Public\PublicNewsQueries;
+use App\News\Domain\Model\News;
 use App\Seo\Application\Public\View\PublicSeo;
 use App\Seo\Application\SeoCacheTags;
 use App\Seo\Domain\Model\SeoEntry;
@@ -32,7 +33,7 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  * - Open Graph: falls back to the meta values, the image to the game logo;
  * - canonical and hreflang: page URLs built from the site URL; robots: "index,follow".
  *
- * A single news has no manual SEO: its title, short description and image are used.
+ * A single news keeps its manual SEO in the news itself; empty values are built by NewsSeoGenerator.
  */
 final readonly class PublicSeoService
 {
@@ -48,6 +49,7 @@ final readonly class PublicSeoService
         private SiteSettingsService $settings,
         private PublicCatalogQueries $catalog,
         private PublicNewsQueries $news,
+        private NewsSeoGenerator $newsSeoGenerator,
         private MediaUrls $media,
         private Cache $cache,
         private ClockInterface $clock,
@@ -92,21 +94,22 @@ final readonly class PublicSeoService
             $entry->expiresAfter($this->cacheTtl);
 
             $news = $this->news->findPublished($newsId, $this->clock->now()) ?? throw new NotFound('News', $newsId);
-            $settings = $this->settings->current();
-            $siteUrl = $settings->siteUrl();
+            $siteUrl = $this->settings->current()->siteUrl();
             $path = SiteUrls::newsItemPath($newsId);
-            $title = $news->title()->resolve($locale, $this->mainLocale);
-            $description = $this->text($news->shortDescription(), $locale) ?? $this->text($settings->defaultMetaDescription(), $locale);
+            $manual = $news->seo();
+            $generated = $this->generatedNewsSeo($news, $locale);
+            $metaTitle = $manual->metaTitle?->in($locale) ?? $generated->title;
+            $metaDescription = $manual->metaDescription?->in($locale) ?? $generated->description;
 
             return new PublicSeo(
-                $title,
-                $description,
-                null,
-                $title,
+                $metaTitle,
+                $metaDescription,
+                $manual->metaKeywords?->in($locale) ?? $generated->keywords,
+                $news->title()->resolve($locale, $this->mainLocale),
                 null === $siteUrl ? null : SiteUrls::url($siteUrl, $locale, $path),
                 self::DEFAULT_ROBOTS,
-                $title,
-                $description,
+                $metaTitle,
+                $metaDescription,
                 null === $news->image() ? null : $this->media->url($news->image()),
                 null === $siteUrl ? [] : $this->alternates($siteUrl, $path),
             );
@@ -188,6 +191,22 @@ final readonly class PublicSeoService
         $robots = "User-agent: *\nAllow: /\n";
 
         return null === $settings->siteUrl() ? $robots : $robots."\nSitemap: ".$settings->siteUrl()."/sitemap.xml\n";
+    }
+
+    /**
+     * A news without a translated title or text is shown in the main language, so its SEO is built in that language too.
+     */
+    private function generatedNewsSeo(News $news, Locale $locale): GeneratedNewsSeo
+    {
+        $isTranslated = null !== $news->title()->in($locale) && null !== $news->content()->in($locale);
+        $source = $isTranslated ? $locale : $this->mainLocale;
+
+        return $this->newsSeoGenerator->generate(
+            $news->title()->resolve($source, $this->mainLocale),
+            $news->shortDescription()?->in($source),
+            $news->content()->resolve($source, $this->mainLocale),
+            $source,
+        );
     }
 
     private function resolve(SeoPageType $pageType, ?Game $game, Locale $locale): PublicSeo
