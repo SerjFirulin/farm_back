@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tests\Functional\Catalog;
 
+use PHPUnit\Framework\Attributes\DataProvider;
+
 final class ServerGroupAdminTest extends CatalogAdminTestCase
 {
     public function testCrudAndOrdering(): void
@@ -28,6 +30,71 @@ final class ServerGroupAdminTest extends CatalogAdminTestCase
 
         $this->admin('DELETE', '/api/v1/admin/server-groups/'.$this->intAt($popular, 'id'));
         self::assertResponseStatusCodeSame(204);
+    }
+
+    public function testSortModeIsSavedAndDefaultsToCreationDate(): void
+    {
+        $gameId = $this->createGame();
+        $body = ['code' => 'upcoming', 'title' => ['ru' => 'Скоро откроются']];
+
+        $this->admin('POST', '/api/v1/admin/server-groups', ['game_id' => $gameId] + $body);
+        self::assertResponseStatusCodeSame(201);
+        self::assertSame('created_at', $this->data()['sort_mode']);
+        $uri = '/api/v1/admin/server-groups/'.$this->intAt($this->data(), 'id');
+
+        foreach ([$this->adminToken, $this->administratorToken()] as $index => $token) {
+            $mode = ['opening_date_asc', 'opening_date_desc'][$index];
+            $this->request('PUT', $uri, $body + ['sort_mode' => $mode], $token);
+            self::assertResponseIsSuccessful();
+            self::assertSame($mode, $this->data()['sort_mode']);
+
+            $this->request('GET', $uri, token: $token);
+            self::assertSame($mode, $this->data()['sort_mode']);
+        }
+
+        $this->admin('GET', '/api/v1/admin/server-groups');
+        self::assertSame(['opening_date_desc'], array_column($this->data(), 'sort_mode'));
+
+        $this->admin('PUT', $uri, $body);
+        self::assertResponseIsSuccessful();
+        self::assertSame('created_at', $this->data()['sort_mode'], 'PUT replaces the group, omitted fields get their defaults.');
+
+        $this->admin('POST', '/api/v1/admin/server-groups', ['game_id' => $gameId, 'code' => 'opened', 'sort_mode' => 'opening_date_desc'] + $body);
+        self::assertResponseStatusCodeSame(201);
+        self::assertSame('opening_date_desc', $this->data()['sort_mode']);
+    }
+
+    #[DataProvider('invalidSortModes')]
+    public function testRejectsInvalidSortMode(mixed $sortMode): void
+    {
+        $gameId = $this->createGame();
+        $body = ['code' => 'upcoming', 'title' => ['ru' => 'Скоро откроются']];
+        $this->admin('POST', '/api/v1/admin/server-groups', ['game_id' => $gameId, 'sort_mode' => 'opening_date_asc'] + $body);
+        $uri = '/api/v1/admin/server-groups/'.$this->intAt($this->data(), 'id');
+
+        $this->admin('POST', '/api/v1/admin/server-groups', ['game_id' => $gameId, 'code' => 'opened', 'sort_mode' => $sortMode] + $body);
+        self::assertResponseStatusCodeSame(422);
+        self::assertSame('validation_failed', $this->errorCode());
+        self::assertSame(['sort_mode'], $this->violationFields());
+
+        $this->admin('PUT', $uri, ['sort_mode' => $sortMode] + $body);
+        self::assertResponseStatusCodeSame(422);
+        self::assertSame('validation_failed', $this->errorCode());
+        self::assertSame(['sort_mode'], $this->violationFields());
+
+        $this->admin('GET', '/api/v1/admin/server-groups');
+        self::assertSame(['opening_date_asc'], array_column($this->data(), 'sort_mode'));
+    }
+
+    /**
+     * @return iterable<string, array{mixed}>
+     */
+    public static function invalidSortModes(): iterable
+    {
+        yield 'unknown' => ['opening_date'];
+        yield 'empty' => [''];
+        yield 'null' => [null];
+        yield 'number' => [1];
     }
 
     public function testCodeIsUniqueWithinGame(): void

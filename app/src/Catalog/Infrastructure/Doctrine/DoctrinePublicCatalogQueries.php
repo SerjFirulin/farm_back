@@ -16,6 +16,7 @@ use App\Catalog\Domain\Model\PlacementStatus;
 use App\Catalog\Domain\Model\PlacementType;
 use App\Catalog\Domain\Model\Server;
 use App\Catalog\Domain\Model\ServerGroup;
+use App\Catalog\Domain\Model\ServerGroupSortMode;
 use App\Shared\Domain\Pagination\Page;
 use App\Shared\Domain\Pagination\PageRequest;
 use Doctrine\DBAL\Query\QueryBuilder;
@@ -74,6 +75,16 @@ final readonly class DoctrinePublicCatalogQueries implements PublicCatalogQuerie
         return $this->entities(Placement::class, $this->entityManager->createQueryBuilder()
             ->select('p', 's', 'g', 't', 'sl')
             ->addSelect('CASE WHEN p.terms.type = :premium THEN 0 ELSE 1 END AS HIDDEN typeOrder')
+            ->addSelect(
+                'CASE WHEN p.terms.type <> :premium AND g.sortMode <> :byCreation AND s.profile.openingDate IS NULL
+                    THEN 1 ELSE 0 END AS HIDDEN undatedOrder',
+            )
+            // Days relative to a common date, negated for the descending mode: one ascending key serves groups with different modes.
+            ->addSelect(
+                'CASE WHEN p.terms.type = :premium OR g.sortMode = :byCreation OR s.profile.openingDate IS NULL THEN 0
+                    WHEN g.sortMode = :byOpeningAsc THEN DATE_DIFF(s.profile.openingDate, CURRENT_DATE())
+                    ELSE DATE_DIFF(CURRENT_DATE(), s.profile.openingDate) END AS HIDDEN openingOrder',
+            )
             ->from(Placement::class, 'p')
             ->join('p.server', 's')
             ->join('p.group', 'g')
@@ -89,10 +100,14 @@ final readonly class DoctrinePublicCatalogQueries implements PublicCatalogQuerie
             ->addOrderBy('g.id', 'ASC')
             ->addOrderBy('typeOrder', 'ASC')
             ->addOrderBy('p.terms.position', 'ASC')
+            ->addOrderBy('undatedOrder', 'ASC')
+            ->addOrderBy('openingOrder', 'ASC')
             ->addOrderBy('p.createdAt', 'DESC')
             ->addOrderBy('p.id', 'DESC')
             ->setParameter('game', $game)
             ->setParameter('premium', PlacementType::Premium->value)
+            ->setParameter('byCreation', ServerGroupSortMode::CreatedAt->value)
+            ->setParameter('byOpeningAsc', ServerGroupSortMode::OpeningDateAsc->value)
             ->setParameter('active', PlacementStatus::Active->value)
             ->setParameter('now', $now, Types::DATETIME_IMMUTABLE)
             ->getQuery()

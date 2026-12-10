@@ -244,7 +244,7 @@ const { data, error } = await apiClient('ru').GET('/api/v1/games/{slug}/catalog'
 | Страница игры по блокам (как на l2oops) | `GET /api/v1/games/{slug}/catalog` |
 | SEO страницы | `GET /api/v1/seo?page=game&slug={slug}` |
 
-`/catalog` отдаёт группы уже в порядке страницы, а внутри — серверы в нужном порядке (премиум по позиции, затем новые). Фронт ничего не сортирует и не группирует:
+`/catalog` отдаёт группы уже в порядке страницы, а внутри — серверы в нужном порядке (премиум по позиции, затем обычные по `sort_mode` группы). Фронт ничего не сортирует и не группирует:
 
 ```jsonc
 { "data": {
@@ -393,6 +393,10 @@ const { data, error } = await apiClient('ru').GET('/api/v1/games/{slug}/catalog'
 - `custom_attributes: [{key, type, label, value, position}]` — свои поля сервера вне шаблона (`text`, `number`, `boolean`, `date`).
 
 Ошибки значений — `422 invalid_attributes`, `violations[].field` = `attributes.{key}`.
+
+### Группы каталога
+
+`sort_mode` — порядок обычных серверов в блоке: `created_at` (по дате добавления, новые выше; по умолчанию), `opening_date_asc` (по дате открытия, сначала ближайшие), `opening_date_desc` (по дате открытия, сначала недавно открывшиеся). `PUT` заменяет группу целиком: если не передать `sort_mode`, он сбросится в `created_at`.
 
 ### Размещения
 

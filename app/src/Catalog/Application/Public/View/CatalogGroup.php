@@ -7,7 +7,7 @@ namespace App\Catalog\Application\Public\View;
 final readonly class CatalogGroup
 {
     /**
-     * @param list<CatalogEntry> $servers premium by position, then standard newest first
+     * @param list<CatalogEntry> $servers premium by position, then standard by the sort mode of the group
      */
     public function __construct(
         public int $id,

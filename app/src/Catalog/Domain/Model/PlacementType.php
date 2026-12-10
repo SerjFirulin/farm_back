@@ -6,7 +6,7 @@ namespace App\Catalog\Domain\Model;
 
 enum PlacementType: string
 {
-    /** Ordered by creation date, newest first. */
+    /** Ordered by the sort mode of the group. */
     case Standard = 'standard';
 
     /** Shown above standard placements, ordered by the position set by the administrator. */

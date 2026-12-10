@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Catalog\Application\Admin;
 
+use App\Catalog\Domain\Model\ServerGroupSortMode;
 use App\Shared\Domain\LocalizedText;
 
 final readonly class ServerGroupData
@@ -14,6 +15,7 @@ final readonly class ServerGroupData
         public int $position,
         public bool $active,
         public ?int $serversLimit,
+        public ServerGroupSortMode $sortMode,
     ) {
     }
 }
