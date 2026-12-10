@@ -10,6 +10,7 @@ final readonly class PublicNewsItem
         public int $id,
         public string $title,
         public ?string $shortDescription,
+        /** Plain text or HTML without scripts and other unsafe markup; HTML when it matches /<[a-z][\s\S]*>/i. */
         public string $content,
         public ?string $imageUrl,
         public int $likesCount,
