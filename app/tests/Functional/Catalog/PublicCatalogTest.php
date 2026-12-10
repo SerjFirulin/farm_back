@@ -361,6 +361,57 @@ final class PublicCatalogTest extends CatalogAdminTestCase
         ], $this->data());
     }
 
+    public function testFilterOptionValueMadeOfDigitsIsReturnedAsStringInOrder(): void
+    {
+        $gameId = $this->createGame();
+        $this->admin('POST', '/api/v1/admin/attribute-templates', [
+            'game_id' => $gameId,
+            'name' => 'Lineage 2',
+            'fields' => [[
+                'key' => 'rank',
+                'type' => 'select',
+                'label' => ['ru' => 'Ранг'],
+                'filterable' => true,
+                'position' => 1,
+                'options' => [
+                    ['value' => 'alpha', 'label' => ['ru' => 'Альфа']],
+                    ['value' => '2', 'label' => ['ru' => 'Два']],
+                    ['value' => 'beta', 'label' => ['ru' => 'Бета']],
+                    ['value' => '10', 'label' => ['ru' => 'Десять']],
+                ],
+            ]],
+        ]);
+        self::assertResponseStatusCodeSame(201);
+        $templateId = $this->intAt($this->data(), 'id');
+        $this->placement($this->server($gameId, 'Numeric', [
+            'template_id' => $templateId,
+            'attributes' => [['key' => 'rank', 'value' => '2']],
+        ]), $this->createGroup($gameId));
+        $this->placement($this->server($gameId, 'Other', [
+            'template_id' => $templateId,
+            'attributes' => [['key' => 'rank', 'value' => 'alpha']],
+        ]), $this->createGroup($gameId, 'second'));
+
+        $this->request('GET', '/api/v1/games/lineage-2/filters');
+
+        self::assertResponseIsSuccessful();
+        self::assertSame([[
+            'key' => 'rank',
+            'type' => 'select',
+            'label' => 'Ранг',
+            'options' => [
+                ['value' => 'alpha', 'label' => 'Альфа'],
+                ['value' => '2', 'label' => 'Два'],
+                ['value' => 'beta', 'label' => 'Бета'],
+                ['value' => '10', 'label' => 'Десять'],
+            ],
+        ]], $this->data());
+
+        $this->request('GET', '/api/v1/games/lineage-2/servers?rank=2');
+        self::assertResponseIsSuccessful();
+        self::assertSame(['Numeric'], array_column($this->data(), 'name'));
+    }
+
     /**
      * @param array<string, mixed> $overrides
      */
