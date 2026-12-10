@@ -148,7 +148,8 @@ final readonly class PublicViewFactory
             $options = [];
 
             foreach ($definition['options'] as $value => $label) {
-                $options[] = new PublicFilterOption($value, $label->resolve($locale, $this->mainLocale));
+                // PHP turns array keys made of digits into integers.
+                $options[] = new PublicFilterOption((string) $value, $label->resolve($locale, $this->mainLocale));
             }
 
             $filters[] = new PublicFilter(
