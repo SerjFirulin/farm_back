@@ -100,11 +100,22 @@ final readonly class SymfonyRichTextSanitizer implements RichTextSanitizer
     ];
 
     /**
-     * Upper estimate of the memory for elements the parser creates again, see RichTextParsingCost. Texts of
-     * 100000 characters from Word or a web editor are estimated at 0, Word HTML with unclosed b and i in every
-     * paragraph at about 4 MB. The texts are sanitized one by one, so a request stays far below 128 MB.
+     * Upper estimate of the memory for elements the parser creates again and of their sanitized HTML, see
+     * RichTextParsingCost. It bounds the memory of sanitizing one text. Texts of 100000 characters from Word or
+     * a web editor are estimated at 0, Word HTML with unclosed b and i in every paragraph at up to about 6 MB.
      */
     private const int PARSING_COST_LIMIT = 8 * 1024 * 1024;
+
+    /**
+     * A page of a list keeps the sanitized texts of all its items, so the sanitized HTML may be at most this many
+     * times longer than the text (T-031). Sanitizing an ordinary text keeps about its length, and unclosed b and i
+     * in every short paragraph make it 1.3 times longer. Only texts made mostly of characters the sanitizer
+     * encodes, such as "@" in "&#64;", grow more.
+     */
+    private const int OUTPUT_GROWTH_LIMIT = 3;
+
+    /** Short texts may grow more. */
+    private const int OUTPUT_LENGTH_ALWAYS_ALLOWED = 64 * 1024;
 
     private HtmlSanitizer $sanitizer;
 
@@ -138,11 +149,11 @@ final readonly class SymfonyRichTextSanitizer implements RichTextSanitizer
             return $text;
         }
 
-        if (RichTextParsingCost::exceeds($text, self::PARSING_COST_LIMIT)) {
+        $html = $this->sanitizeWithLimits($text);
+
+        if (null === $html) {
             return $this->withoutMarkup($text);
         }
-
-        $html = trim($this->sanitizer->sanitize($text));
 
         // The sanitizer encodes "<" in texts and attributes, so a remaining one starts a tag.
         if ('' === $html || str_contains($html, '<')) {
@@ -154,7 +165,22 @@ final readonly class SymfonyRichTextSanitizer implements RichTextSanitizer
 
     public function isTooComplex(string $text): bool
     {
-        return $this->isShownAsHtml($text) && RichTextParsingCost::exceeds($text, self::PARSING_COST_LIMIT);
+        return $this->isShownAsHtml($text) && null === $this->sanitizeWithLimits($text);
+    }
+
+    /**
+     * @return string|null null when the text is too costly to parse or its sanitized HTML is too long
+     */
+    private function sanitizeWithLimits(string $text): ?string
+    {
+        if (RichTextParsingCost::exceeds($text, self::PARSING_COST_LIMIT)) {
+            return null;
+        }
+
+        $html = trim($this->sanitizer->sanitize($text));
+        $maxLength = max(self::OUTPUT_GROWTH_LIMIT * \strlen($text), self::OUTPUT_LENGTH_ALWAYS_ALLOWED);
+
+        return \strlen($html) > $maxLength ? null : $html;
     }
 
     /**

@@ -77,6 +77,33 @@ final class RichTextParsingCostTest extends TestCase
         yield 'text ends inside a tag' => [str_repeat('<p>x', 2000).'<b title="'.self::numbered('<p><b title=%d>x', 2000)];
     }
 
+    public function testLongAttributesRepeatedInParagraphsAreExpensive(): void
+    {
+        // Each element created again repeats the attribute, and the sanitizer writes "&#64;" for each "@".
+        self::assertTrue(RichTextParsingCost::exceeds('<p><b title="'.str_repeat('@', 60000).'">x'.str_repeat('<p>x', 46), 8 * 1024 * 1024));
+    }
+
+    /**
+     * Texts of 100000 characters with no end of a comment of one kind.
+     */
+    #[DataProvider('comments')]
+    public function testManyCommentsAreEstimatedInLinearTime(string $html): void
+    {
+        $start = hrtime(true);
+        self::assertFalse(RichTextParsingCost::exceeds($html, 8 * 1024 * 1024));
+        self::assertLessThan(200_000_000, hrtime(true) - $start, 'Took more than 0.2 s.');
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function comments(): iterable
+    {
+        yield 'empty comments' => ['<p>'.str_repeat('<!---->', 14285)];
+        yield 'ended by "-->"' => ['<p>'.str_repeat('<!--a-->', 12499)];
+        yield 'ended by "--!>"' => ['<p><b>'.str_repeat('<!--a--!>', 11110)];
+    }
+
     private static function numbered(string $format, int $count): string
     {
         return implode('', array_map(static fn (int $number): string => \sprintf($format, $number), range(1, $count)));

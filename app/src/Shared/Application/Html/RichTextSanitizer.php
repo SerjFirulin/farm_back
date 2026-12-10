@@ -14,12 +14,13 @@ interface RichTextSanitizer
      * A text shown as plain is returned unchanged. Any other result is either empty or sanitized HTML
      * with at least one tag, so the site does not show its entities literally.
      *
-     * HTML too complex to parse within the memory limit is returned as its text without markup.
+     * HTML too complex to parse within the memory limit, or whose sanitized HTML is much longer than the text,
+     * is returned as its text without markup.
      */
     public function sanitize(string $text): string;
 
     /**
-     * Whether sanitize() returns this text without markup because it is HTML too complex to parse.
+     * Whether sanitize() returns this text without markup because it is HTML too complex for the site.
      */
     public function isTooComplex(string $text): bool;
 }

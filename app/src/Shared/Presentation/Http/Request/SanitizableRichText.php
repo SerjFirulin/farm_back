@@ -14,7 +14,7 @@ use Symfony\Component\Validator\Constraint;
 #[\Attribute(\Attribute::TARGET_PROPERTY)]
 final class SanitizableRichText extends Constraint
 {
-    public string $message = 'This HTML has too many unclosed formatting tags (b, i, font, a…) to be shown on the site. Close the tags or remove some of the formatting.';
+    public string $message = 'This HTML is too complex to be shown on the site: it has too many unclosed formatting tags (b, i, font, a…) or too long attributes in them. Close the tags or remove some of the formatting.';
 
     public function validatedBy(): string
     {

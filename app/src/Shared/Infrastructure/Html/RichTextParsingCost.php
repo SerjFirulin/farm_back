@@ -6,8 +6,8 @@ namespace App\Shared\Infrastructure\Html;
 
 /**
  * Estimates, in one pass over the text and without parsing it, how much memory the HTML parser needs for the
- * elements it creates again. The estimate is never lower than the real cost. Elements created once per tag are
- * not counted: the length limit of the texts bounds them.
+ * elements it creates again, together with their sanitized HTML. The estimate is never lower than the real cost.
+ * Elements created once per tag are not counted: the length limit of the texts bounds them.
  *
  * By the HTML standard, a formatting element (b, font, a…) that is still open when an enclosing element ends is
  * created again before the next text ("reconstruct the active formatting elements"). Hundreds of such tags with
@@ -18,7 +18,9 @@ namespace App\Shared\Infrastructure\Html;
  * worst case:
  * - a formatting element stays in the list of active formatting elements until a tag that certainly removes it;
  * - at most three identical elements stay in the list (the "Noah's Ark" clause);
- * - after each token that can pop elements off the stack, every element of the list is created once more;
+ * - after each token that can pop elements off the stack, every element of the list is created once more by the
+ *   next token that reconstructs the list: text or a start tag other than a block, list item, table part, form
+ *   or an element of the head;
  * - an adoption agency run clones every element of the list once, and the formatting element once per special
  *   element opened after it, up to eight times.
  */
@@ -27,7 +29,12 @@ final class RichTextParsingCost
     /** Memory of one created element and of each of its attributes, with a margin over the measured 0.7 KB and 0.2 KB. */
     private const int ELEMENT_COST = 1024;
     private const int ATTRIBUTE_COST = 256;
-    private const int TAG_BYTE_COST = 3;
+
+    /**
+     * Each byte of a tag takes 2.3 bytes in the parser, and the sanitizer writes up to 5 bytes for it:
+     * "@" becomes "&#64;".
+     */
+    private const int TAG_BYTE_COST = 8;
 
     private const int IDENTICAL_ELEMENTS_KEPT = 3;
     private const int ADOPTION_AGENCY_ITERATIONS = 8;
@@ -78,6 +85,19 @@ final class RichTextParsingCost
         'param', 'source', 'track', 'hr', 'image', 'textarea', 'xmp', 'iframe', 'noembed', 'noscript', 'select',
         'optgroup', 'option', 'rb', 'rtc', 'rp', 'rt', 'math', 'svg', 'caption', 'col', 'colgroup', 'tbody', 'td',
         'tfoot', 'th', 'thead', 'tr', 'isindex', 'menuitem',
+    ];
+
+    /**
+     * Start tags that the body and the table modes process without reconstructing the list of active formatting
+     * elements.
+     */
+    private const array NOT_RECONSTRUCTING = [
+        'address', 'article', 'aside', 'blockquote', 'center', 'details', 'dialog', 'dir', 'div', 'dl', 'fieldset',
+        'figcaption', 'figure', 'footer', 'header', 'hgroup', 'main', 'menu', 'nav', 'ol', 'p', 'search', 'section',
+        'summary', 'ul', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'pre', 'listing', 'hr', 'li', 'dd', 'dt', 'form',
+        'plaintext', 'table', 'textarea', 'iframe', 'noembed', 'html', 'body', 'frameset', 'base', 'basefont',
+        'bgsound', 'link', 'meta', 'noframes', 'script', 'style', 'template', 'title', 'rb', 'rtc', 'rp', 'rt',
+        'caption', 'col', 'colgroup', 'frame', 'head', 'tbody', 'td', 'tfoot', 'th', 'thead', 'tr',
     ];
 
     /** Their content is text up to their end tag. */
@@ -152,6 +172,12 @@ final class RichTextParsingCost
 
     private bool $paragraphMayBeOpen = false;
 
+    /** A token since the last reconstruction may have popped elements of the list off the stack. */
+    private bool $mayHavePopped = false;
+
+    /** @var array<string, int|false> */
+    private array $occurrences = [];
+
     private function __construct(
         private readonly string $html,
         private readonly int $limit,
@@ -174,7 +200,15 @@ final class RichTextParsingCost
                 break;
             }
 
+            if ($tagOpen > $position) {
+                $this->reconstruct();
+            }
+
             $position = $this->token($tagOpen);
+        }
+
+        if ($position < \strlen($this->html)) {
+            $this->reconstruct();
         }
 
         return $this->cost > $this->limit;
@@ -200,15 +234,23 @@ final class RichTextParsingCost
         }
 
         if ('/' !== $next) {
+            // "<" is text.
+            $this->reconstruct();
+
             return $tagOpen + 1;
         }
 
         $afterSlash = $this->html[$tagOpen + 2] ?? '';
 
+        if ('' === $afterSlash) {
+            $this->reconstruct();
+
+            return $tagOpen + 2;
+        }
+
         return match (true) {
             self::isAsciiLetter($afterSlash) => $this->tag($tagOpen, true),
             '>' === $afterSlash => $tagOpen + 3,
-            '' === $afterSlash => $tagOpen + 2,
             default => $this->bogusComment($tagOpen + 2),
         };
     }
@@ -254,6 +296,11 @@ final class RichTextParsingCost
         };
         $this->hidden($tagEnd, $textEnd);
 
+        // The body inserts the text of a plaintext element as ordinary text.
+        if ('plaintext' === $name && $textEnd > $tagEnd) {
+            $this->reconstruct();
+        }
+
         return $textEnd;
     }
 
@@ -261,6 +308,8 @@ final class RichTextParsingCost
     {
         if (\in_array($name, self::FORMATTING, true)) {
             if (\in_array($name, self::ADOPTING, true) && $this->mayBeInList($name)) {
+                // A nobr start tag reconstructs the list before the adoption agency algorithm too.
+                $this->reconstruct();
                 $this->mayPopElements();
                 $this->adoptionAgency($name);
 
@@ -269,6 +318,7 @@ final class RichTextParsingCost
                 }
             }
 
+            $this->reconstruct();
             $startTagCount = ($this->startTagCount[$name] ?? 0) + 1;
             $this->startTagCount[$name] = $startTagCount;
             $tagId = $this->openElement($name, $tag);
@@ -289,10 +339,13 @@ final class RichTextParsingCost
         }
 
         if (\in_array($name, self::VOID_INLINE, true)) {
+            $this->reconstruct();
+
             return;
         }
 
         if (!\in_array($name, self::WITH_OWN_RULES, true)) {
+            $this->reconstruct();
             $this->openSincePop[] = $name;
 
             return;
@@ -308,6 +361,10 @@ final class RichTextParsingCost
 
         if (!$isClosingParagraph || !$this->exact || $this->paragraphMayBeOpen) {
             $this->mayPopElements();
+        }
+
+        if (!\in_array($name, self::NOT_RECONSTRUCTING, true)) {
+            $this->reconstruct();
         }
 
         $this->closableStarts = [];
@@ -349,6 +406,11 @@ final class RichTextParsingCost
 
         if (!\in_array($name, self::WITH_OWN_RULES, true)) {
             return;
+        }
+
+        // The body reads </br> as <br>.
+        if ('br' === $name) {
+            $this->reconstruct();
         }
 
         $this->closableStarts = [];
@@ -406,7 +468,7 @@ final class RichTextParsingCost
         }
 
         $ends = array_filter(
-            [strpos($this->html, '-->', $bodyStart), strpos($this->html, '--!>', $bodyStart)],
+            [$this->nextOccurrence('-->', $bodyStart), $this->nextOccurrence('--!>', $bodyStart)],
             static fn (int|false $end): bool => false !== $end,
         );
 
@@ -420,6 +482,22 @@ final class RichTextParsingCost
         $this->hidden($bodyStart, $end);
 
         return $end + ('!' === $this->html[$end + 2] ? 4 : 3);
+    }
+
+    /**
+     * Positions only grow, so the last answer is reused while it is not behind the position: a missing comment
+     * end is searched for once, not for every comment.
+     */
+    private function nextOccurrence(string $needle, int $from): int|false
+    {
+        $last = $this->occurrences[$needle] ?? null;
+
+        if (null === $last || (false !== $last && $last < $from)) {
+            $last = strpos($this->html, $needle, $from);
+            $this->occurrences[$needle] = $last;
+        }
+
+        return $last;
     }
 
     private function bogusComment(int $bodyStart): int
@@ -448,11 +526,14 @@ final class RichTextParsingCost
             return;
         }
 
+        // The parser may read it as text.
+        $this->reconstruct();
         preg_match_all('~</?[a-zA-Z]~', substr($this->html, $from, $to - $from), $matches, \PREG_OFFSET_CAPTURE);
 
         foreach ($matches[0] as [, $offset]) {
             $position = $from + $offset;
             $this->mayPopElements();
+            $this->reconstruct();
 
             if (1 === preg_match(self::FORMATTING_TAG, $this->html, $formatting, 0, $position)) {
                 $isStartTag = '' === $formatting[1];
@@ -531,14 +612,22 @@ final class RichTextParsingCost
         $this->largestElementCost = max($this->largestElementCost, $elementCost);
     }
 
-    /**
-     * Elements of the list that this token pops are created again at most once before the next such token.
-     * Elements added later are on the stack until that token.
-     */
     private function mayPopElements(): void
     {
-        $this->cost += $this->listCost;
+        $this->mayHavePopped = true;
         $this->openSincePop = [];
+    }
+
+    /**
+     * A reconstruction creates again the elements of the list that are not on the stack. They are all on it
+     * afterwards, until a token pops elements.
+     */
+    private function reconstruct(): void
+    {
+        if ($this->mayHavePopped) {
+            $this->cost += $this->listCost;
+            $this->mayHavePopped = false;
+        }
     }
 
     /**
@@ -556,6 +645,9 @@ final class RichTextParsingCost
         if ($iterations > 0) {
             $this->cost += $this->listCost + $iterations * $this->largestElementCost;
         }
+
+        // The algorithm pops elements, even with no furthest block.
+        $this->mayPopElements();
     }
 
     private function mayBeInList(string $name): bool

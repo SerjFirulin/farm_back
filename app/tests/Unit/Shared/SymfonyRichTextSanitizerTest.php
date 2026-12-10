@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Shared;
 
+use App\Shared\Infrastructure\Html\RichTextParsingCost;
 use App\Shared\Infrastructure\Html\SymfonyRichTextSanitizer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -205,6 +206,38 @@ final class SymfonyRichTextSanitizerTest extends TestCase
             "<div>R&amp;D &lt;script&gt; &quot;q&quot;\u{A0} void 0 \u{FFFD}</div>",
         ];
         yield 'no text' => [self::numbered('<p><b title=%d>', 1500), ''];
+        yield 'long attribute repeated in paragraphs' => [
+            '<p><b title="'.str_repeat('@', 60000).'">x'.str_repeat('<p>x', 46),
+            '<div>x'.str_repeat(' x', 46).'</div>',
+        ];
+    }
+
+    /**
+     * A page of a list keeps the sanitized texts of all its items, so they may not be much longer than the texts.
+     */
+    public function testSanitizedHtmlMuchLongerThanTheTextIsShownAsText(): void
+    {
+        $html = self::numbered('<p><b title=%d>x', 100);
+        self::assertFalse(RichTextParsingCost::exceeds($html, 8 * 1024 * 1024), 'Cheap enough to parse.');
+
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+        $sanitized = $this->sanitize($html);
+        $used = memory_get_peak_usage() - $before;
+
+        self::assertTrue(new SymfonyRichTextSanitizer()->isTooComplex($html));
+        self::assertSame('<div>'.implode(' ', array_fill(0, 100, 'x')).'</div>', $sanitized);
+        self::assertLessThan(8 * 1024 * 1024, $used);
+    }
+
+    public function testAttributesRepeatedInParagraphsAreLimitedByTheirSanitizedLength(): void
+    {
+        foreach (['@', '&', '=', '+', '`', '"'] as $character) {
+            $html = '<p><b title=\''.str_repeat($character, 2000).'\'>x'.str_repeat('<p>x', 20);
+            $sanitized = $this->sanitize($html);
+
+            self::assertLessThanOrEqual(64 * 1024, \strlen($sanitized), $character);
+        }
     }
 
     #[DataProvider('editorTexts')]
@@ -237,6 +270,10 @@ final class SymfonyRichTextSanitizerTest extends TestCase
         yield 'web editor' => [
             self::fill('', static fn (int $number): string => '<h2>Заголовок '.$number.'</h2><p>Текст с <strong>жирным</strong>, <em>курсивом</em>, <a href="/ru/news/'.$number.'">ссылкой</a> и<br>переносом.</p><ul><li>один</li><li>два</li></ul>', ''),
             '<h2>Заголовок 1</h2><p>Текст с <strong>жирным</strong>',
+        ];
+        yield 'Word with unclosed b and i in short paragraphs' => [
+            self::fill('', static fn (int $number): string => '<p class=MsoNormal><b><span lang=EN-US>R.</span><span> T <i>k<o:p></o:p></span></p>', ''),
+            '<p><b><span lang="EN-US">R.</span><span> T <i>k</i></span></b></p>',
         ];
         yield 'unclosed formatting in a few paragraphs' => [str_repeat('<p><b>a<i>b<u>c<font color=red>d', 300), '<p><b>a<i>b<u>c'];
     }
