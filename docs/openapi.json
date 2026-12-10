@@ -5547,10 +5547,12 @@
                 ],
                 "properties": {
                     "ru": {
+                        "title": "Plain text or HTML; HTML too complex for the site to show with its markup is rejected.",
                         "type": "string",
                         "maxLength": 100000
                     },
                     "en": {
+                        "title": "Plain text or HTML; HTML too complex for the site to show with its markup is rejected.",
                         "type": "string",
                         "nullable": true,
                         "default": null,

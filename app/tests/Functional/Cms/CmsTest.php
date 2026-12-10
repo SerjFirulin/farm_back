@@ -78,6 +78,70 @@ final class CmsTest extends CatalogAdminTestCase
         self::assertSame($content, $this->data()['content']);
     }
 
+    public function testTooComplexHtmlIsRejectedInContent(): void
+    {
+        $complex = self::tooComplexHtml();
+        $page = ['slug' => 'about', 'title' => ['ru' => 'О проекте'], 'content' => ['ru' => 'Текст'], 'status' => 'published'];
+        $this->admin('POST', '/api/v1/admin/pages', $page);
+        $pageId = $this->intAt($this->data(), 'id');
+        $this->admin('POST', '/api/v1/admin/content-blocks', ['code' => 'intro', 'content' => ['ru' => 'Текст']]);
+        $blockId = $this->intAt($this->data(), 'id');
+
+        foreach (['ru', 'en'] as $language) {
+            $content = ['ru' => 'Текст', $language => $complex];
+            $requests = [
+                ['POST', '/api/v1/admin/pages', [...$page, 'slug' => 'rules', 'content' => $content]],
+                ['PUT', '/api/v1/admin/pages/'.$pageId, [...$page, 'content' => $content]],
+                ['POST', '/api/v1/admin/content-blocks', ['code' => 'outro', 'content' => $content]],
+                ['PUT', '/api/v1/admin/content-blocks/'.$blockId, ['code' => 'intro', 'content' => $content]],
+            ];
+
+            foreach ($requests as [$method, $uri, $body]) {
+                $this->admin($method, $uri, $body);
+                self::assertResponseStatusCodeSame(422);
+                self::assertSame('validation_failed', $this->errorCode());
+                self::assertSame(['content.'.$language], $this->violationFields());
+            }
+        }
+
+        $this->admin('GET', '/api/v1/admin/pages');
+        self::assertSame([$pageId], array_column($this->data(), 'id'));
+        self::assertSame(['ru' => 'Текст'], $this->first()['content']);
+        $this->admin('GET', '/api/v1/admin/content-blocks');
+        self::assertSame([$blockId], array_column($this->data(), 'id'));
+        self::assertSame(['ru' => 'Текст'], $this->first()['content']);
+    }
+
+    public function testStoredTooComplexHtmlIsShownAsText(): void
+    {
+        $this->admin('POST', '/api/v1/admin/pages', ['slug' => 'about', 'title' => ['ru' => 'О проекте'], 'content' => ['ru' => 'Текст'], 'status' => 'published']);
+        $pageId = $this->intAt($this->data(), 'id');
+        $this->admin('POST', '/api/v1/admin/content-blocks', ['code' => 'intro', 'content' => ['ru' => 'Текст'], 'position' => 1]);
+        $blockId = $this->intAt($this->data(), 'id');
+        $this->admin('POST', '/api/v1/admin/content-blocks', ['code' => 'outro', 'content' => ['ru' => 'Низ'], 'position' => 2]);
+        $content = ['ru' => self::tooComplexHtml(), 'en' => '<p>Text</p>'];
+        $json = json_encode($content, \JSON_THROW_ON_ERROR);
+        $this->connection()->executeStatement('UPDATE cms_pages SET content = ? WHERE id = ?', [$json, $pageId]);
+        $this->connection()->executeStatement('UPDATE cms_content_blocks SET content = ? WHERE id = ?', [$json, $blockId]);
+        $text = '<div>'.implode(' ', array_fill(0, 1500, 'x')).'</div>';
+
+        foreach (['first request', 'cached'] as $attempt) {
+            $this->request('GET', '/api/v1/pages/about', headers: ['Accept-Language' => 'ru']);
+            self::assertResponseIsSuccessful();
+            self::assertSame($text, $this->data()['content'], $attempt);
+            $this->request('GET', '/api/v1/content-blocks', headers: ['Accept-Language' => 'ru']);
+            self::assertResponseIsSuccessful();
+            self::assertSame([$text, 'Низ'], array_column($this->data(), 'content'), $attempt);
+            $this->request('GET', '/api/v1/pages/about', headers: ['Accept-Language' => 'en']);
+            self::assertSame('<p>Text</p>', $this->data()['content'], $attempt);
+        }
+
+        $this->admin('GET', '/api/v1/admin/pages/'.$pageId);
+        self::assertSame($content, $this->data()['content'], 'The stored text is not changed.');
+        $this->admin('GET', '/api/v1/admin/content-blocks/'.$blockId);
+        self::assertSame($content, $this->data()['content'], 'The stored text is not changed.');
+    }
+
     public function testPlainTextIsNotChanged(): void
     {
         $text = "R&D: 1 < 2 > 0 &amp;\nвторая строка";
@@ -107,5 +171,13 @@ final class CmsTest extends CatalogAdminTestCase
         $this->admin('POST', '/api/v1/admin/content-blocks', ['code' => 'Bad Code']);
         self::assertResponseStatusCodeSame(422);
         self::assertSame('invalid_block_code', $this->errorCode());
+    }
+
+    /**
+     * Formatting tags with different attributes, left open in many paragraphs (T-031).
+     */
+    private static function tooComplexHtml(): string
+    {
+        return implode('', array_map(static fn (int $number): string => '<p><b title='.$number.'>x', range(1, 1500)));
     }
 }

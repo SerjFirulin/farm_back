@@ -301,6 +301,61 @@ final class NewsTest extends CatalogAdminTestCase
         self::assertSame('<i>Осада</i> & замок', $this->data()['title'], 'The site shows it as plain text.');
     }
 
+    public function testTooComplexHtmlIsRejectedInContent(): void
+    {
+        $id = $this->news(['status' => 'published']);
+        $this->admin('GET', '/api/v1/admin/news/'.$id);
+        $before = $this->data();
+
+        foreach (['ru', 'en'] as $language) {
+            $body = $this->body(['status' => 'published', 'content' => ['ru' => 'Текст', $language => self::tooComplexHtml()]]);
+
+            foreach ([['POST', '/api/v1/admin/news'], ['PUT', '/api/v1/admin/news/'.$id]] as [$method, $uri]) {
+                $this->admin($method, $uri, $body);
+                self::assertResponseStatusCodeSame(422);
+                self::assertSame('validation_failed', $this->errorCode());
+                self::assertSame(['content.'.$language], $this->violationFields());
+            }
+        }
+
+        $this->admin('GET', '/api/v1/admin/news');
+        self::assertSame([$id], array_column($this->data(), 'id'));
+        $this->admin('GET', '/api/v1/admin/news/'.$id);
+        self::assertSame($before, $this->data(), 'Rejected changes are not saved.');
+
+        $word = str_repeat('<p class=MsoNormal><b><span lang=EN-US>Раздел.</span><span> Текст <i>курсив<o:p></o:p></span></p>', 300);
+        $this->admin('PUT', '/api/v1/admin/news/'.$id, $this->body(['status' => 'published', 'content' => ['ru' => $word, 'en' => $word]]));
+        self::assertResponseIsSuccessful('Word text with unclosed b and i is accepted.');
+        $this->request('GET', '/api/v1/news/'.$id, headers: ['Accept-Language' => 'ru']);
+        self::assertStringStartsWith('<p><b><span lang="EN-US">Раздел.</span><span> Текст <i>курсив', $this->stringAt($this->data(), 'content'));
+    }
+
+    public function testStoredTooComplexHtmlIsShownAsText(): void
+    {
+        $other = $this->news(['status' => 'published', 'published_at' => (new \DateTimeImmutable('-1 day'))->format(\DATE_ATOM)]);
+        $id = $this->news(['status' => 'published']);
+        $content = ['ru' => self::tooComplexHtml(), 'en' => '<p>Text</p>'];
+        $this->connection()->executeStatement('UPDATE news SET content = ? WHERE id = ?', [json_encode($content, \JSON_THROW_ON_ERROR), $id]);
+        $text = '<div>'.implode(' ', array_fill(0, 1500, 'x')).'</div>';
+
+        foreach (['first request', 'cached'] as $attempt) {
+            $this->request('GET', '/api/v1/news', headers: ['Accept-Language' => 'ru']);
+            self::assertResponseIsSuccessful();
+            self::assertSame([$id, $other], array_column($this->data(), 'id'), $attempt);
+            self::assertSame([$text, 'Текст'], array_column($this->data(), 'content'), $attempt);
+
+            $this->request('GET', '/api/v1/news/'.$id, headers: ['Accept-Language' => 'ru']);
+            self::assertResponseIsSuccessful();
+            self::assertSame($text, $this->data()['content'], $attempt);
+
+            $this->request('GET', '/api/v1/news/'.$id, headers: ['Accept-Language' => 'en']);
+            self::assertSame('<p>Text</p>', $this->data()['content'], $attempt);
+        }
+
+        $this->admin('GET', '/api/v1/admin/news/'.$id);
+        self::assertSame($content, $this->data()['content'], 'The stored text is not changed.');
+    }
+
     public function testAdminChangesRefreshPublicList(): void
     {
         $id = $this->news(['status' => 'published']);
@@ -310,6 +365,14 @@ final class NewsTest extends CatalogAdminTestCase
         $this->admin('PUT', '/api/v1/admin/news/'.$id, $this->body(['status' => 'draft']));
         $this->request('GET', '/api/v1/news');
         self::assertCount(0, $this->data());
+    }
+
+    /**
+     * Formatting tags with different attributes, left open in many paragraphs (T-031).
+     */
+    private static function tooComplexHtml(): string
+    {
+        return implode('', array_map(static fn (int $number): string => '<p><b title='.$number.'>x', range(1, 1500)));
     }
 
     /**
