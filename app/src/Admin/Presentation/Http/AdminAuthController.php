@@ -62,7 +62,7 @@ final class AdminAuthController extends ApiController
     {
         $token = $this->issueToken($request);
 
-        $response = $this->sessionResponse($this->noContent());
+        $response = $this->noContent();
         $this->sessionCookie->issueOn($response, $token);
 
         return $response;
@@ -82,7 +82,7 @@ final class AdminAuthController extends ApiController
             $this->authentication->logout($identity->accessTokenId);
         }
 
-        $response = $this->sessionResponse($this->noContent());
+        $response = $this->noContent();
         $this->sessionCookie->clearOn($response);
 
         return $response;
@@ -124,12 +124,5 @@ final class AdminAuthController extends ApiController
         } catch (InvalidCredentials $exception) {
             throw new ApiProblemException(Response::HTTP_UNAUTHORIZED, 'invalid_credentials', $exception->getMessage(), $exception);
         }
-    }
-
-    private function sessionResponse(Response $response): Response
-    {
-        $response->headers->set('Cache-Control', 'no-store');
-
-        return $response;
     }
 }

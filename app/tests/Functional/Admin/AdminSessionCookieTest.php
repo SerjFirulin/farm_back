@@ -62,6 +62,7 @@ final class AdminSessionCookieTest extends CatalogAdminTestCase
         self::assertResponseStatusCodeSame(403);
         self::assertSame('csrf_check_failed', $this->errorCode());
         self::assertSame([], $this->client->getResponse()->headers->getCookies());
+        self::assertResponseHeaderSame('Cache-Control', 'no-store, private');
     }
 
     public function testUnusableCookieOnAdminApi(): void

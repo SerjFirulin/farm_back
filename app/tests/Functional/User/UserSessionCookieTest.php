@@ -54,6 +54,7 @@ final class UserSessionCookieTest extends CatalogAdminTestCase
         self::assertResponseStatusCodeSame(401);
         self::assertSame('invalid_credentials', $this->errorCode());
         self::assertSame([], $this->client->getResponse()->headers->getCookies());
+        self::assertResponseHeaderSame('Cache-Control', 'no-store, private', 'Errors of the session endpoints are not stored either.');
 
         $this->request('POST', '/api/v1/auth/session', ['email' => 'not-an-email'], headers: self::CSRF);
         self::assertResponseStatusCodeSame(422);

@@ -83,7 +83,7 @@ final class AuthController extends ApiController
     {
         $token = $this->issueToken($request);
 
-        $response = $this->sessionResponse($this->noContent());
+        $response = $this->noContent();
         $this->sessionCookie->issueOn($response, $token);
 
         return $response;
@@ -96,12 +96,10 @@ final class AuthController extends ApiController
     public function session(#[CurrentUser] ?AuthenticatedUser $identity = null): JsonResponse
     {
         if (null === $identity) {
-            return $this->sessionResponse($this->data(new SessionView(null)));
+            return $this->data(new SessionView(null));
         }
 
-        $user = UserView::fromUser($this->authentication->getUser($identity->userId));
-
-        return $this->sessionResponse($this->data(new SessionView($user)));
+        return $this->data(new SessionView(UserView::fromUser($this->authentication->getUser($identity->userId))));
     }
 
     #[Route('/session', methods: ['DELETE'])]
@@ -118,7 +116,7 @@ final class AuthController extends ApiController
             $this->authentication->logout($identity->accessTokenId);
         }
 
-        $response = $this->sessionResponse($this->noContent());
+        $response = $this->noContent();
         $this->sessionCookie->clearOn($response);
 
         return $response;
@@ -186,19 +184,5 @@ final class AuthController extends ApiController
         } catch (UserBlocked $exception) {
             throw new ApiProblemException(Response::HTTP_FORBIDDEN, 'account_blocked', $exception->getMessage(), $exception);
         }
-    }
-
-    /**
-     * @template T of Response
-     *
-     * @param T $response
-     *
-     * @return T
-     */
-    private function sessionResponse(Response $response): Response
-    {
-        $response->headers->set('Cache-Control', 'no-store');
-
-        return $response;
     }
 }
