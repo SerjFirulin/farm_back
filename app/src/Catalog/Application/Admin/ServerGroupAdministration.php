@@ -32,6 +32,7 @@ final readonly class ServerGroupAdministration
             $data->position,
             $data->active,
             $data->serversLimit,
+            $data->sortMode,
             $this->clock->now(),
         );
         $this->groups->save($group);
@@ -43,7 +44,7 @@ final readonly class ServerGroupAdministration
     public function update(int $id, ServerGroupData $data): ServerGroup
     {
         $group = $this->get($id);
-        $group->update($data->code, $data->title, $data->position, $data->active, $data->serversLimit, $this->clock->now());
+        $group->update($data->code, $data->title, $data->position, $data->active, $data->serversLimit, $data->sortMode, $this->clock->now());
         $this->groups->save($group);
         $this->cache->invalidateTags([CatalogCacheTags::game($group->game()->id())]);
 

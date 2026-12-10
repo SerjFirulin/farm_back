@@ -67,6 +67,75 @@ final class PublicCatalogTest extends CatalogAdminTestCase
         self::assertSame(['premium', 2], [$firstEntry['placement_type'], $firstEntry['position']]);
     }
 
+    public function testStandardPlacementsFollowGroupSortMode(): void
+    {
+        $gameId = $this->createGame();
+        $groups = [
+            'popular' => $this->group($gameId, 'popular', position: 1),
+            'upcoming' => $this->group($gameId, 'upcoming', position: 2, sortMode: 'opening_date_asc'),
+            'opened' => $this->group($gameId, 'opened', position: 3, sortMode: 'opening_date_desc'),
+        ];
+        $servers = [
+            'Undated old' => null,
+            'January' => '2027-01-19',
+            'December first' => '2026-12-10',
+            'Undated new' => null,
+            'November' => '2026-11-01',
+            'December second' => '2026-12-10',
+        ];
+
+        foreach ($servers as $name => $openingDate) {
+            $serverId = $this->server($gameId, $name, ['opening_date' => $openingDate]);
+
+            foreach ($groups as $groupId) {
+                $this->placement($serverId, $groupId);
+            }
+        }
+
+        $premium = [
+            'Premium 2' => [2, '2026-01-01'],
+            'Premium 1 old' => [1, '2026-06-01'],
+            'Premium 1 undated' => [1, null],
+            'Premium 1 new' => [1, '2028-01-01'],
+        ];
+
+        foreach ($premium as $name => [$position, $openingDate]) {
+            $serverId = $this->server($gameId, $name, ['opening_date' => $openingDate]);
+
+            foreach ($groups as $groupId) {
+                $this->placement($serverId, $groupId, ['type' => 'premium', 'position' => $position]);
+            }
+        }
+
+        $premiumOrder = ['Premium 1 new', 'Premium 1 undated', 'Premium 1 old', 'Premium 2'];
+
+        self::assertSame([
+            'popular' => [...$premiumOrder, 'December second', 'November', 'Undated new', 'December first', 'January', 'Undated old'],
+            'upcoming' => [...$premiumOrder, 'November', 'December second', 'December first', 'January', 'Undated new', 'Undated old'],
+            'opened' => [...$premiumOrder, 'January', 'December second', 'December first', 'November', 'Undated new', 'Undated old'],
+        ], $this->catalogServerNames());
+    }
+
+    public function testLimitIsAppliedAfterSortingAndSortModeChangeIsVisibleAtOnce(): void
+    {
+        $gameId = $this->createGame();
+        $groupId = $this->group($gameId, 'opened', serversLimit: 3, sortMode: 'opening_date_desc');
+
+        foreach (['Recent' => '2026-12-09', 'Middle' => '2026-11-20', 'Oldest' => '2026-10-01'] as $name => $openingDate) {
+            $this->placement($this->server($gameId, $name, ['opening_date' => $openingDate]), $groupId);
+        }
+
+        $this->placement($this->server($gameId, 'Premium'), $groupId, ['type' => 'premium', 'position' => 1]);
+
+        self::assertSame(['opened' => ['Premium', 'Recent', 'Middle']], $this->catalogServerNames());
+
+        foreach (['opening_date_asc' => ['Premium', 'Oldest', 'Middle'], 'created_at' => ['Premium', 'Oldest', 'Middle'], 'opening_date_desc' => ['Premium', 'Recent', 'Middle']] as $sortMode => $expected) {
+            $this->admin('PUT', '/api/v1/admin/server-groups/'.$groupId, ['code' => 'opened', 'title' => ['ru' => 'opened'], 'servers_limit' => 3, 'sort_mode' => $sortMode]);
+            self::assertResponseIsSuccessful();
+            self::assertSame(['opened' => $expected], $this->catalogServerNames(), $sortMode);
+        }
+    }
+
     public function testNotStartedDisabledAndEndedPlacementsAreHidden(): void
     {
         $gameId = $this->createGame();
@@ -260,7 +329,7 @@ final class PublicCatalogTest extends CatalogAdminTestCase
         return $this->intAt($this->data(), 'id');
     }
 
-    private function group(int $gameId, string $code, int $position = 0, ?int $serversLimit = null, bool $active = true): int
+    private function group(int $gameId, string $code, int $position = 0, ?int $serversLimit = null, bool $active = true, string $sortMode = 'created_at'): int
     {
         $this->admin('POST', '/api/v1/admin/server-groups', [
             'game_id' => $gameId,
@@ -269,10 +338,30 @@ final class PublicCatalogTest extends CatalogAdminTestCase
             'position' => $position,
             'servers_limit' => $serversLimit,
             'is_active' => $active,
+            'sort_mode' => $sortMode,
         ]);
         self::assertResponseStatusCodeSame(201);
 
         return $this->intAt($this->data(), 'id');
+    }
+
+    /**
+     * @return array<string, list<mixed>> server names by group code
+     */
+    private function catalogServerNames(): array
+    {
+        $this->request('GET', '/api/v1/games/lineage-2/catalog');
+        self::assertResponseIsSuccessful();
+        $groups = $this->data()['groups'];
+        self::assertIsArray($groups);
+        $names = [];
+
+        foreach ($groups as $group) {
+            self::assertIsArray($group);
+            $names[$this->stringAt($group, 'code')] = $this->serverNames($group);
+        }
+
+        return $names;
     }
 
     /**

@@ -22,7 +22,7 @@ final readonly class PlacementTerms
         }
 
         if (PlacementType::Standard === $type && null !== $position) {
-            throw new DomainRuleViolation('standard_position_not_allowed', 'Standard placements are ordered by creation date and cannot have a position.');
+            throw new DomainRuleViolation('standard_position_not_allowed', 'Standard placements are ordered by the sort mode of the group and cannot have a position.');
         }
 
         if ($expiresAt <= $startsAt) {

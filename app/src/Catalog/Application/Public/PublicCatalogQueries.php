@@ -32,7 +32,7 @@ interface PublicCatalogQueries
 
     /**
      * Current placements of visible servers in active groups, ordered within each group:
-     * premium by position, then standard by placement creation date, newest first.
+     * premium by position, then standard by the sort mode of the group.
      *
      * @return list<Placement>
      */

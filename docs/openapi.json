@@ -5026,6 +5026,15 @@
                         "default": null,
                         "minimum": 0,
                         "exclusiveMinimum": true
+                    },
+                    "sort_mode": {
+                        "type": "string",
+                        "default": "created_at",
+                        "enum": [
+                            "created_at",
+                            "opening_date_asc",
+                            "opening_date_desc"
+                        ]
                     }
                 },
                 "type": "object"
@@ -6114,6 +6123,14 @@
                 },
                 "type": "object"
             },
+            "ServerGroupSortMode": {
+                "type": "string",
+                "enum": [
+                    "created_at",
+                    "opening_date_asc",
+                    "opening_date_desc"
+                ]
+            },
             "ServerGroupView": {
                 "required": [
                     "id",
@@ -6122,6 +6139,7 @@
                     "title",
                     "position",
                     "is_active",
+                    "sort_mode",
                     "created_at",
                     "updated_at"
                 ],
@@ -6150,6 +6168,9 @@
                     "servers_limit": {
                         "type": "integer",
                         "nullable": true
+                    },
+                    "sort_mode": {
+                        "$ref": "#/components/schemas/ServerGroupSortMode"
                     },
                     "created_at": {
                         "type": "string",
