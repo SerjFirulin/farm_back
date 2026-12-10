@@ -22,6 +22,7 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 #[IsGranted(AuthenticatedUser::ROLE)]
 #[OA\Tag(name: 'Likes')]
 #[Security(name: 'UserToken')]
+#[Security(name: 'UserSession')]
 final class LikeController extends ApiController
 {
     public function __construct(

@@ -30,6 +30,7 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 #[IsGranted(AuthenticatedAdmin::ROLE_ADMINISTRATOR)]
 #[OA\Tag(name: 'Admin: Administrators')]
 #[Security(name: 'AdminToken')]
+#[Security(name: 'AdminSession')]
 final class AdminManagementController extends ApiController
 {
     public function __construct(

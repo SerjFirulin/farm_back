@@ -31,6 +31,7 @@ use Symfony\Component\Validator\Constraints as Assert;
 #[IsGranted(AuthenticatedAdmin::ROLE_EDITOR)]
 #[OA\Tag(name: 'Admin: Media')]
 #[Security(name: 'AdminToken')]
+#[Security(name: 'AdminSession')]
 final class MediaAdminController extends ApiController
 {
     public const string MAX_SIZE = '5M';

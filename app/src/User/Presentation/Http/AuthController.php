@@ -5,10 +5,14 @@ declare(strict_types=1);
 namespace App\User\Presentation\Http;
 
 use App\Shared\Application\Security\InvalidCredentials;
+use App\Shared\Application\Security\IssuedAccessToken;
 use App\Shared\Presentation\Http\ApiController;
 use App\Shared\Presentation\Http\ApiProblemException;
+use App\Shared\Presentation\Http\ClientRateLimitKey;
 use App\Shared\Presentation\Http\OpenApi\DataResponse;
 use App\Shared\Presentation\Http\Response\AccessTokenView;
+use App\Shared\Presentation\Http\Security\RequireCsrfProtection;
+use App\Shared\Presentation\Http\Security\SessionCookie;
 use App\User\Application\RegisterUser;
 use App\User\Application\UserAuthentication;
 use App\User\Domain\Exception\EmailAlreadyRegistered;
@@ -17,10 +21,14 @@ use App\User\Infrastructure\Security\AuthenticatedUser;
 use App\User\Presentation\Http\Request\ChangePasswordRequest;
 use App\User\Presentation\Http\Request\LoginRequest;
 use App\User\Presentation\Http\Request\RegisterRequest;
+use App\User\Presentation\Http\Response\SessionView;
 use App\User\Presentation\Http\Response\UserView;
 use Nelmio\ApiDocBundle\Attribute\Security;
 use OpenApi\Attributes as OA;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\ExpressionLanguage\Expression;
 use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
 use Symfony\Component\HttpKernel\Attribute\RateLimit;
@@ -35,6 +43,8 @@ final class AuthController extends ApiController
     public function __construct(
         private readonly RegisterUser $registerUser,
         private readonly UserAuthentication $authentication,
+        #[Autowire(service: 'app.security.user_session_cookie')]
+        private readonly SessionCookie $sessionCookie,
     ) {
     }
 
@@ -53,19 +63,65 @@ final class AuthController extends ApiController
     }
 
     #[Route('/login', methods: ['POST'])]
-    #[DataResponse(AccessTokenView::class, description: 'Token for the Authorization header. 401 invalid_credentials, 403 account_blocked.')]
-    #[RateLimit('user_login')]
+    #[DataResponse(AccessTokenView::class, description: 'Token for the Authorization header. 401 invalid_credentials, 403 account_blocked. Shares the attempt counter with POST /api/v1/auth/session.')]
+    #[RateLimit('user_login', key: new Expression('this.signInRateLimitKey(request)'))]
     public function login(#[MapRequestPayload] LoginRequest $request): JsonResponse
     {
-        try {
-            $token = $this->authentication->login($request->email, $request->password);
-        } catch (InvalidCredentials $exception) {
-            throw new ApiProblemException(Response::HTTP_UNAUTHORIZED, 'invalid_credentials', $exception->getMessage(), $exception);
-        } catch (UserBlocked $exception) {
-            throw new ApiProblemException(Response::HTTP_FORBIDDEN, 'account_blocked', $exception->getMessage(), $exception);
+        return $this->data(AccessTokenView::fromIssued($this->issueToken($request)));
+    }
+
+    #[Route('/session', methods: ['POST'])]
+    #[OA\Response(
+        response: 204,
+        description: 'Browser sign-in: the token is set in the HttpOnly cookie site_session and is not returned in the body. '
+            .'Requires the X-CSRF-Protection: 1 header (403 csrf_check_failed); an existing cookie is not read. '
+            .'401 invalid_credentials, 403 account_blocked, 422 validation_failed, 429 too_many_requests (counter shared with POST /api/v1/auth/login).',
+    )]
+    #[RequireCsrfProtection]
+    #[RateLimit('user_login', key: new Expression('this.signInRateLimitKey(request)'))]
+    public function signIn(#[MapRequestPayload] LoginRequest $request): Response
+    {
+        $token = $this->issueToken($request);
+
+        $response = $this->sessionResponse($this->noContent());
+        $this->sessionCookie->issueOn($response, $token);
+
+        return $response;
+    }
+
+    #[Route('/session', methods: ['GET'])]
+    #[DataResponse(SessionView::class, description: 'The signed-in site user, or user: null for a guest and for an expired, revoked or malformed cookie.')]
+    #[Security(name: 'UserToken')]
+    #[Security(name: 'UserSession')]
+    public function session(#[CurrentUser] ?AuthenticatedUser $identity = null): JsonResponse
+    {
+        if (null === $identity) {
+            return $this->sessionResponse($this->data(new SessionView(null)));
         }
 
-        return $this->data(AccessTokenView::fromIssued($token));
+        $user = UserView::fromUser($this->authentication->getUser($identity->userId));
+
+        return $this->sessionResponse($this->data(new SessionView($user)));
+    }
+
+    #[Route('/session', methods: ['DELETE'])]
+    #[OA\Response(
+        response: 204,
+        description: 'Browser sign-out: the token of the current session is revoked and the cookie is removed. '
+            .'Also 204 without a usable cookie. Requires the X-CSRF-Protection: 1 header (403 csrf_check_failed, the session stays).',
+    )]
+    #[Security(name: 'UserSession')]
+    #[RequireCsrfProtection]
+    public function signOut(#[CurrentUser] ?AuthenticatedUser $identity = null): Response
+    {
+        if (null !== $identity) {
+            $this->authentication->logout($identity->accessTokenId);
+        }
+
+        $response = $this->sessionResponse($this->noContent());
+        $this->sessionCookie->clearOn($response);
+
+        return $response;
     }
 
     #[Route('/logout', methods: ['POST'])]
@@ -82,6 +138,7 @@ final class AuthController extends ApiController
     #[Route('/me', methods: ['GET'])]
     #[DataResponse(UserView::class)]
     #[Security(name: 'UserToken')]
+    #[Security(name: 'UserSession')]
     #[IsGranted(AuthenticatedUser::ROLE)]
     public function me(#[CurrentUser] AuthenticatedUser $identity): JsonResponse
     {
@@ -91,6 +148,7 @@ final class AuthController extends ApiController
     #[Route('/password', methods: ['POST'])]
     #[OA\Response(response: 204, description: 'Password changed; other sessions are revoked. 422 invalid_current_password.')]
     #[Security(name: 'UserToken')]
+    #[Security(name: 'UserSession')]
     #[IsGranted(AuthenticatedUser::ROLE)]
     #[RateLimit('user_login')]
     public function changePassword(
@@ -109,5 +167,38 @@ final class AuthController extends ApiController
         }
 
         return $this->noContent();
+    }
+
+    /**
+     * Rate limiter key of both sign-in endpoints, so a second endpoint does not double the attempts.
+     */
+    public function signInRateLimitKey(Request $request): string
+    {
+        return ClientRateLimitKey::of($request, 'user-sign-in');
+    }
+
+    private function issueToken(LoginRequest $request): IssuedAccessToken
+    {
+        try {
+            return $this->authentication->login($request->email, $request->password);
+        } catch (InvalidCredentials $exception) {
+            throw new ApiProblemException(Response::HTTP_UNAUTHORIZED, 'invalid_credentials', $exception->getMessage(), $exception);
+        } catch (UserBlocked $exception) {
+            throw new ApiProblemException(Response::HTTP_FORBIDDEN, 'account_blocked', $exception->getMessage(), $exception);
+        }
+    }
+
+    /**
+     * @template T of Response
+     *
+     * @param T $response
+     *
+     * @return T
+     */
+    private function sessionResponse(Response $response): Response
+    {
+        $response->headers->set('Cache-Control', 'no-store');
+
+        return $response;
     }
 }

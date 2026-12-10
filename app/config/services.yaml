@@ -41,3 +41,36 @@ services:
 
     # add more service definitions when explicit configuration is needed
     # please note that last definitions always *replace* previous ones
+
+    # Browser sessions: the same token as the Bearer one, kept in an HttpOnly cookie (T-030).
+    # Lifetime of the cookie is the token lifetime; there is no prolongation.
+    app.security.user_session_cookie:
+        class: App\Shared\Presentation\Http\Security\SessionCookie
+        arguments:
+            $name: 'site_session'
+            # Next.js server components forward it to the API, so it is sent with page requests too.
+            $path: '/'
+            $sameSite: 'lax'
+            $secure: '%env(bool:AUTH_COOKIE_SECURE)%'
+
+    app.security.admin_session_cookie:
+        class: App\Shared\Presentation\Http\Security\SessionCookie
+        arguments:
+            $name: 'admin_session'
+            $path: '/api/v1/admin'
+            $sameSite: 'strict'
+            $secure: '%env(bool:AUTH_COOKIE_SECURE)%'
+
+    app.security.user_session_authenticator:
+        class: App\Shared\Presentation\Http\Security\SessionCookieAuthenticator
+        arguments:
+            $cookie: '@app.security.user_session_cookie'
+            $tokenHandler: '@App\User\Infrastructure\Security\UserAccessTokenHandler'
+            $signInPath: '/api/v1/auth/session'
+
+    app.security.admin_session_authenticator:
+        class: App\Shared\Presentation\Http\Security\SessionCookieAuthenticator
+        arguments:
+            $cookie: '@app.security.admin_session_cookie'
+            $tokenHandler: '@App\Admin\Infrastructure\Security\AdminAccessTokenHandler'
+            $signInPath: '/api/v1/admin/auth/session'

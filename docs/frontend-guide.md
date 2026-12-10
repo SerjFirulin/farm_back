@@ -181,9 +181,10 @@ npx openapi-typescript ../symfony-docker/docs/openapi.json -o src/api/schema.d.t
 
 | HTTP | `error.code` | Что делать |
 |---|---|---|
-| 401 | `unauthorized`, `invalid_token` | Нет или истёк токен — разлогинить, отправить на вход |
+| 401 | `unauthorized`, `invalid_token` | Нет или истёк токен — разлогинить, отправить на вход. При входе по cookie приходит только `unauthorized` |
 | 401 | `invalid_credentials` | Неверный email/пароль на форме входа |
 | 403 | `account_blocked` | Пользователь заблокирован |
+| 403 | `csrf_check_failed` | Изменяющий запрос с cookie без заголовка `X-CSRF-Protection: 1`. Это не выход: вход действует |
 | 403 | `forbidden` | Не хватает роли (Editor в разделе Administrator) |
 | 404 | `not_found` | |
 | 409 | конфликт: `already_liked`, `email_already_registered`, `game_slug_taken`… | Показать сообщение |
@@ -199,16 +200,50 @@ npx openapi-typescript ../symfony-docker/docs/openapi.json -o src/api/schema.d.t
 
 ### Авторизация
 
-Два независимых вида токенов, заголовок `Authorization: Bearer <token>`:
+Два независимых вида входа: пользователь сайта и администратор. Токен пользователя не подходит к админке, и наоборот. Регистрация (`POST /auth/register`) не входит — после неё нужно войти.
 
-| Кто | Вход | Срок | Чем пользуется |
-|---|---|---|---|
-| Пользователь сайта | `POST /api/v1/auth/login` | 30 дней | лайки, `/auth/me`, смена пароля |
-| Администратор | `POST /api/v1/admin/auth/login` | 12 часов | всё под `/api/v1/admin/` |
+| Кто | Срок | Чем пользуется |
+|---|---|---|
+| Пользователь сайта | 30 дней от входа | лайки, `/auth/me`, `/auth/session`, смена пароля |
+| Администратор | 12 часов от входа | всё под `/api/v1/admin/` |
 
-Токен пользователя не подходит к админке, и наоборот. Ответ входа: `{ "access_token", "token_type": "Bearer", "expires_at" }`. Регистрация (`POST /auth/register`) токен не выдаёт — после неё нужно войти.
+Продления нет. Выход отзывает токен на сервере, другие входы того же человека не затрагивает.
 
-Лимиты: вход — 5 попыток в минуту, регистрация — 10 в час, лайки — 30 в минуту, обратная связь — 5 в час (с одного IP).
+#### Браузер: HttpOnly cookie
+
+Скрипт страницы токен не видит и не хранит. API сам ставит cookie, браузер отправляет её сам.
+
+| Действие | Пользователь сайта | Администратор |
+|---|---|---|
+| Вход | `POST /api/v1/auth/session` `{email, password}` → `204` | `POST /api/v1/admin/auth/session` `{email, password}` → `204` |
+| Кто вошёл | `GET /api/v1/auth/session` → `{ "user": {...} }` или `{ "user": null }` | `GET /api/v1/admin/auth/me` (`401` — на `/admin/login`) |
+| Выход | `DELETE /api/v1/auth/session` → `204` | `DELETE /api/v1/admin/auth/session` → `204` |
+
+| Cookie | `site_session` | `admin_session` |
+|---|---|---|
+| `Path` | `/` | `/api/v1/admin` (на страницы не отправляется) |
+| `SameSite` | `Lax` | `Strict` |
+| `Max-Age` | 30 дней | 12 часов |
+| `HttpOnly` | да | да |
+| `Secure` | на https (настройка `AUTH_COOKIE_SECURE`, в dev выключена) | так же |
+
+- Токена нет ни в теле ответа, ни в `GET /auth/session`. Ответы `…/auth/session` — `Cache-Control: no-store`.
+- Браузер ходит только на адрес сайта: `/api` проксирует Next. CORS на API выключен и не включается.
+- Недействительная cookie (истекла, отозвана, испорчена, аккаунт заблокирован) равна её отсутствию: публичные методы, вход, регистрация и обратная связь работают как для гостя, защищённые отвечают `401 unauthorized`. API не удаляет cookie при `401`: она ничему не мешает. Не вызывайте `DELETE …/session` в ответ на `401` — он завершит новый вход, сделанный в другой вкладке.
+- Вход не читает прежнюю cookie: новый вход заменяет её новым токеном.
+- Выход с недействительной cookie или без неё — тоже `204`. Ошибка `5xx` при выходе значит, что вход ещё действует и cookie не удалена: покажите ошибку.
+- `GET /auth/session` с ответом `5xx` или без связи — это не «гость».
+- Старая cookie `user_token` и `localStorage['admin_token']` API больше не читает (их удаляет фронтенд, токены в базе истекут сами).
+
+**Защита от подделки запросов.** Каждый `POST`, `PUT`, `PATCH`, `DELETE` из браузера отправляет заголовок `X-CSRF-Protection: 1`, в том числе с `FormData` (`Content-Type` для неё не задавайте). Без заголовка, а также с `Sec-Fetch-Site` не `same-origin` (его ставит браузер), cookie не используется: защищённый метод отвечает `403 csrf_check_failed`, публичный выполняется как для гостя. Вход и выход через `…/auth/session` требуют заголовок всегда, даже без cookie; отклонённая попытка входа не тратит лимит.
+
+**Серверные компоненты Next.js** ходят на `API_ORIGIN` напрямую и передают cookie сами: заголовок `Cookie: site_session=<значение>`, только эту cookie и только если значение подходит под `^[0-9a-f]{64}$`. С недействительной cookie API ответит как гостю (`liked: false`), повторять запрос без неё не нужно. Значение не передавайте в клиентские компоненты и не пишите в логи.
+
+#### Клиенты без браузера: Bearer
+
+Заголовок `Authorization: Bearer <token>`. Вход: `POST /api/v1/auth/login` или `POST /api/v1/admin/auth/login` → `{ "access_token", "token_type": "Bearer", "expires_at" }`, выход — `POST …/auth/logout`. Защита от подделки для Bearer не нужна. Если в запросе есть Bearer, cookie не читается; неверный Bearer — `401 invalid_token` на любом методе.
+
+Лимиты: вход — 5 попыток в минуту (общие для `login` и `session` своей части), регистрация — 10 в час, лайки — 30 в минуту, обратная связь — 5 в час (с одного IP).
 
 ### Пример клиента
 
@@ -217,14 +252,21 @@ npx openapi-typescript ../symfony-docker/docs/openapi.json -o src/api/schema.d.t
 import createClient from 'openapi-fetch';
 import type { paths } from './schema';
 
-export function apiClient(locale: 'ru' | 'en', token?: string) {
-  return createClient<paths>({
-    baseUrl: '', // в браузере — через прокси; на SSR — process.env.API_ORIGIN
-    headers: {
-      'Accept-Language': locale,
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+// В браузере: cookie отправляет сам браузер, токен скрипту недоступен.
+export function apiClient(locale: 'ru' | 'en') {
+  const client = createClient<paths>({
+    baseUrl: '', // через прокси сайта
+    headers: { 'Accept-Language': locale },
+  });
+  client.use({
+    onRequest({ request }) {
+      if (!['GET', 'HEAD'].includes(request.method)) {
+        request.headers.set('X-CSRF-Protection', '1');
+      }
+      return request;
     },
   });
+  return client;
 }
 
 // использование
@@ -306,13 +348,13 @@ const { data, error } = await apiClient('ru').GET('/api/v1/games/{slug}/catalog'
 
 ### Лайки
 
-`POST /api/v1/servers/{id}/like` и `POST /api/v1/news/{id}/like` — только с токеном пользователя. Ответ: `{ "likes_count": 251, "liked": true }`. Повторный лайк — `409 already_liked`, без токена — `401` (покажите «войдите, чтобы поставить лайк»). Снять лайк нельзя.
+`POST /api/v1/servers/{id}/like` и `POST /api/v1/news/{id}/like` — только вошедшему пользователю (cookie с `X-CSRF-Protection: 1` или Bearer). Ответ: `{ "likes_count": 251, "liked": true }`. Повторный лайк — `409 already_liked`, гостю — `401` (покажите «войдите, чтобы поставить лайк»). Снять лайк нельзя.
 
 Каталог кешируется для всех одинаково, поэтому в карточках серверов признака «я уже лайкнул» нет. У новостей он есть (см. ниже).
 
 ### Новости
 
-`GET /api/v1/news?page=1` — опубликованные, новые сверху: `title`, `short_description`, `content`, `image_url`, `likes_count`, `published_at`, `liked`. С токеном пользователя `liked` показывает его лайк, без токена — всегда `false`.
+`GET /api/v1/news?page=1` — опубликованные, новые сверху: `title`, `short_description`, `content`, `image_url`, `likes_count`, `published_at`, `liked`. Для вошедшего пользователя (cookie `site_session` или Bearer) `liked` показывает его лайк, для гостя и с недействительной cookie — всегда `false`.
 
 `GET /api/v1/news/{id}` — одна новость с теми же полями для страницы `/{locale}/news/{id}`. Черновик, запланированная или несуществующая новость — `404`.
 
@@ -351,10 +393,12 @@ const { data, error } = await apiClient('ru').GET('/api/v1/games/{slug}/catalog'
 | Действие | Запрос |
 |---|---|
 | Регистрация | `POST /api/v1/auth/register` `{email, password}` (пароль от 8 символов) |
-| Вход | `POST /api/v1/auth/login` `{email, password}` |
-| Текущий пользователь | `GET /api/v1/auth/me` |
-| Выход | `POST /api/v1/auth/logout` |
-| Смена пароля | `POST /api/v1/auth/password` `{current_password, new_password}` — остальные сессии завершаются |
+| Вход | `POST /api/v1/auth/session` `{email, password}` → `204` и cookie (без браузера — `POST /api/v1/auth/login`) |
+| Текущий пользователь | `GET /api/v1/auth/session` → `user` или `null` (`GET /api/v1/auth/me` отвечает гостю `401`) |
+| Выход | `DELETE /api/v1/auth/session` (без браузера — `POST /api/v1/auth/logout`) |
+| Смена пароля | `POST /api/v1/auth/password` `{current_password, new_password}` — остальные сессии завершаются, текущая действует |
+
+Подробности о cookie и защите от подделки — в разделе 4, «Авторизация».
 
 Восстановления пароля пока нет.
 
@@ -373,7 +417,7 @@ const { data, error } = await apiClient('ru').GET('/api/v1/games/{slug}/catalog'
 
 ## 6. Админ-панель
 
-Все эндпоинты — под `/api/v1/admin/`, токен администратора. Полный список с полями — в Swagger UI (раздел «Admin: …»).
+Все эндпоинты — под `/api/v1/admin/`, вход администратора: cookie `admin_session` (изменяющие запросы с `X-CSRF-Protection: 1`) или Bearer. Полный список с полями — в Swagger UI (раздел «Admin: …»).
 
 | Раздел | Эндпоинты | Роль |
 |---|---|---|
