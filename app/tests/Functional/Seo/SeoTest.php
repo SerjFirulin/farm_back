@@ -241,6 +241,21 @@ final class SeoTest extends CatalogAdminTestCase
         self::assertResponseStatusCodeSame(404);
     }
 
+    public function testGameSlugWithForbiddenCharactersIsNotFound(): void
+    {
+        $this->configureSite();
+        $this->createGame();
+
+        foreach (['a:b', 'a%2Fb', 'a%7Bb', 'missing'] as $slug) {
+            $this->request('GET', '/api/v1/seo?page=game&slug='.$slug);
+            self::assertResponseStatusCodeSame(404, $slug);
+        }
+
+        $this->request('GET', '/api/v1/seo?page=game&slug=lineage-2');
+        self::assertResponseIsSuccessful();
+        self::assertSame('Lineage 2', $this->data()['h1']);
+    }
+
     public function testSitemapAndRobots(): void
     {
         $this->request('GET', '/api/v1/seo/sitemap.xml');
