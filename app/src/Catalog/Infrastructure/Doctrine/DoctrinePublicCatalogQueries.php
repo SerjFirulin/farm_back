@@ -76,14 +76,17 @@ final readonly class DoctrinePublicCatalogQueries implements PublicCatalogQuerie
             ->select('p', 's', 'g', 't', 'sl')
             ->addSelect('CASE WHEN p.terms.type = :premium THEN 0 ELSE 1 END AS HIDDEN typeOrder')
             ->addSelect(
-                'CASE WHEN p.terms.type <> :premium AND g.sortMode <> :byCreation AND s.profile.openingDate IS NULL
+                'CASE WHEN p.terms.type <> :premium AND g.sortMode IN (:byOpeningAsc, :byOpeningDesc) AND s.profile.openingDate IS NULL
                     THEN 1 ELSE 0 END AS HIDDEN undatedOrder',
             )
-            // Days relative to a common date, negated for the descending mode: one ascending key serves groups with different modes.
+            // Days relative to a common date or likes, negated for descending modes: one ascending key serves groups with different modes.
             ->addSelect(
-                'CASE WHEN p.terms.type = :premium OR g.sortMode = :byCreation OR s.profile.openingDate IS NULL THEN 0
+                'CASE WHEN p.terms.type = :premium THEN 0
+                    WHEN g.sortMode = :byLikesDesc THEN 0 - s.profile.likesCount
+                    WHEN s.profile.openingDate IS NULL THEN 0
                     WHEN g.sortMode = :byOpeningAsc THEN DATE_DIFF(s.profile.openingDate, CURRENT_DATE())
-                    ELSE DATE_DIFF(CURRENT_DATE(), s.profile.openingDate) END AS HIDDEN openingOrder',
+                    WHEN g.sortMode = :byOpeningDesc THEN DATE_DIFF(CURRENT_DATE(), s.profile.openingDate)
+                    ELSE 0 END AS HIDDEN sortModeOrder',
             )
             ->from(Placement::class, 'p')
             ->join('p.server', 's')
@@ -101,13 +104,14 @@ final readonly class DoctrinePublicCatalogQueries implements PublicCatalogQuerie
             ->addOrderBy('typeOrder', 'ASC')
             ->addOrderBy('p.terms.position', 'ASC')
             ->addOrderBy('undatedOrder', 'ASC')
-            ->addOrderBy('openingOrder', 'ASC')
+            ->addOrderBy('sortModeOrder', 'ASC')
             ->addOrderBy('p.createdAt', 'DESC')
             ->addOrderBy('p.id', 'DESC')
             ->setParameter('game', $game)
             ->setParameter('premium', PlacementType::Premium->value)
-            ->setParameter('byCreation', ServerGroupSortMode::CreatedAt->value)
             ->setParameter('byOpeningAsc', ServerGroupSortMode::OpeningDateAsc->value)
+            ->setParameter('byOpeningDesc', ServerGroupSortMode::OpeningDateDesc->value)
+            ->setParameter('byLikesDesc', ServerGroupSortMode::LikesCountDesc->value)
             ->setParameter('active', PlacementStatus::Active->value)
             ->setParameter('now', $now, Types::DATETIME_IMMUTABLE)
             ->getQuery()
