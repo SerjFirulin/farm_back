@@ -30,6 +30,7 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 #[IsGranted(AuthenticatedAdmin::ROLE_EDITOR)]
 #[OA\Tag(name: 'Admin: CMS')]
 #[Security(name: 'AdminToken')]
+#[Security(name: 'AdminSession')]
 final class CmsAdminController extends ApiController
 {
     public function __construct(

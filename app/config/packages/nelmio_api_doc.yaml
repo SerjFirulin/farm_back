@@ -11,13 +11,22 @@ nelmio_api_doc:
 
                 **Formats.** Success: `{"data": ...}`; lists add `{"meta": {"page", "per_page", "total"}}`.
                 Errors: `{"error": {"code", "message", "violations"?: [{"field", "message"}]}}` — 401 unauthorized / invalid_token,
-                403 forbidden / account_blocked, 404 not_found, 409 conflicts, 422 validation_failed or a business rule code, 429 too_many_requests.
+                403 forbidden / account_blocked / csrf_check_failed, 404 not_found, 409 conflicts, 422 validation_failed or a business rule code, 429 too_many_requests.
                 Field names are snake_case.
 
                 **Language.** Send `Accept-Language: ru` or `en`; texts fall back to Russian. Administration endpoints return all translations.
 
-                **Authentication.** `Authorization: Bearer <token>`. Site users get a token from `POST /api/v1/auth/login`,
+                **Authentication.** Clients without a browser send `Authorization: Bearer <token>`. Site users get a token from `POST /api/v1/auth/login`,
                 administrators from `POST /api/v1/admin/auth/login`; tokens of one kind are not accepted by the other API.
+
+                Browsers sign in with `POST /api/v1/auth/session` or `POST /api/v1/admin/auth/session`: the API sets the HttpOnly cookie
+                `site_session` (path `/`) or `admin_session` (path `/api/v1/admin`) and never returns the token in the body.
+                A valid Bearer token wins and the cookie is not read; an invalid Bearer token is 401 invalid_token.
+                An expired, revoked or malformed cookie counts as no cookie: public endpoints work as for a guest, protected ones answer 401 unauthorized.
+
+                **CSRF.** With a session cookie, `POST`, `PUT`, `PATCH`, `DELETE` must send `X-CSRF-Protection: 1` and must not be marked
+                by the browser as `Sec-Fetch-Site` other than `same-origin`; otherwise the cookie is not used and protected endpoints answer
+                403 csrf_check_failed. Sign-in and sign-out through `.../auth/session` always require the header.
         components:
             securitySchemes:
                 UserToken:
@@ -28,6 +37,16 @@ nelmio_api_doc:
                     type: http
                     scheme: bearer
                     description: 'Administrator token from POST /api/v1/admin/auth/login. Some sections require the administrator role.'
+                UserSession:
+                    type: apiKey
+                    in: cookie
+                    name: site_session
+                    description: 'Browser session of a site user from POST /api/v1/auth/session. Data-changing requests need X-CSRF-Protection: 1.'
+                AdminSession:
+                    type: apiKey
+                    in: cookie
+                    name: admin_session
+                    description: 'Browser session of an administrator from POST /api/v1/admin/auth/session. Data-changing requests need X-CSRF-Protection: 1.'
     areas:
         default:
             path_patterns:

@@ -26,6 +26,7 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 #[IsGranted(AuthenticatedAdmin::ROLE_ADMINISTRATOR)]
 #[OA\Tag(name: 'Admin: Settings')]
 #[Security(name: 'AdminToken')]
+#[Security(name: 'AdminSession')]
 final class SiteSettingsAdminController extends ApiController
 {
     /**

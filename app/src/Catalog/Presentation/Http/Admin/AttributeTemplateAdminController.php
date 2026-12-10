@@ -28,6 +28,7 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 #[IsGranted(AuthenticatedAdmin::ROLE_EDITOR)]
 #[OA\Tag(name: 'Admin: Attribute templates')]
 #[Security(name: 'AdminToken')]
+#[Security(name: 'AdminSession')]
 final class AttributeTemplateAdminController extends ApiController
 {
     public function __construct(

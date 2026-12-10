@@ -31,6 +31,7 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 #[IsGranted(AuthenticatedAdmin::ROLE_EDITOR)]
 #[OA\Tag(name: 'Admin: SEO')]
 #[Security(name: 'AdminToken')]
+#[Security(name: 'AdminSession')]
 final class SeoAdminController extends ApiController
 {
     public function __construct(

@@ -31,6 +31,7 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 #[IsGranted(AuthenticatedAdmin::ROLE_EDITOR)]
 #[OA\Tag(name: 'Admin: Placements')]
 #[Security(name: 'AdminToken')]
+#[Security(name: 'AdminSession')]
 final class PlacementAdminController extends ApiController
 {
     public function __construct(

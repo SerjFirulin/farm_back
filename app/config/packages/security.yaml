@@ -17,29 +17,34 @@ security:
             pattern: ^/(_profiler(/|$)|(_wdt|assets|build)/)
             security: false
 
+        # Bearer token (clients without a browser) or the HttpOnly session cookie (browsers, see SessionCookieAuthenticator).
         admin_api:
             pattern: ^/api/v1/admin/
             stateless: true
             provider: token_only
-            entry_point: App\Shared\Presentation\Http\Security\ApiAuthenticationErrorHandler
+            entry_point: app.security.admin_session_authenticator
             access_token:
                 token_handler: App\Admin\Infrastructure\Security\AdminAccessTokenHandler
                 failure_handler: App\Shared\Presentation\Http\Security\ApiAuthenticationErrorHandler
+            custom_authenticators:
+                - app.security.admin_session_authenticator
 
         api:
             pattern: ^/api/
             stateless: true
             provider: token_only
-            entry_point: App\Shared\Presentation\Http\Security\ApiAuthenticationErrorHandler
+            entry_point: app.security.user_session_authenticator
             access_token:
                 token_handler: App\User\Infrastructure\Security\UserAccessTokenHandler
                 failure_handler: App\Shared\Presentation\Http\Security\ApiAuthenticationErrorHandler
+            custom_authenticators:
+                - app.security.user_session_authenticator
 
     # Only the first matching rule is applied.
     access_control:
-        - { path: ^/api/v1/admin/auth/login$, roles: PUBLIC_ACCESS }
+        - { path: ^/api/v1/admin/auth/(login|session)$, roles: PUBLIC_ACCESS }
         - { path: ^/api/v1/admin/, roles: ROLE_EDITOR }
-        - { path: ^/api/v1/auth/(register|login)$, roles: PUBLIC_ACCESS }
+        - { path: ^/api/v1/auth/(register|login|session)$, roles: PUBLIC_ACCESS }
         - { path: ^/api/v1/auth/, roles: ROLE_USER }
         - { path: ^/api/v1/(servers|news)/\d+/like$, roles: ROLE_USER }
 
