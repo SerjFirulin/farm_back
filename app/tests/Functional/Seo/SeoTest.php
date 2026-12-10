@@ -196,6 +196,42 @@ final class SeoTest extends CatalogAdminTestCase
         self::assertStringContainsString('/ru/news/'.$added.'</loc>', (string) $this->client->getResponse()->getContent(), 'Cache was reset.');
     }
 
+    public function testAdminListPaginatesAndFiltersByPageType(): void
+    {
+        $gameId = $this->createGame();
+        $this->admin('PUT', '/api/v1/admin/seo', ['page' => 'home', 'robots' => 'noindex,follow']);
+        self::assertResponseIsSuccessful();
+        $this->admin('PUT', '/api/v1/admin/seo', ['page' => 'news', 'robots' => 'noindex,follow']);
+        self::assertResponseIsSuccessful();
+        $this->admin('PUT', '/api/v1/admin/seo', ['page' => 'game', 'game_id' => $gameId, 'robots' => 'noindex,follow']);
+        self::assertResponseIsSuccessful();
+
+        $this->admin('GET', '/api/v1/admin/seo?page=1&per_page=50');
+        self::assertResponseIsSuccessful();
+        self::assertCount(3, $this->data());
+        self::assertSame(['page' => 1, 'per_page' => 50, 'total' => 3], $this->json()['meta']);
+
+        $this->admin('GET', '/api/v1/admin/seo?page=2&per_page=2');
+        self::assertResponseIsSuccessful();
+        self::assertCount(1, $this->data());
+        self::assertSame(['page' => 2, 'per_page' => 2, 'total' => 3], $this->json()['meta']);
+
+        $this->admin('GET', '/api/v1/admin/seo?page_type=news&page=1&per_page=50');
+        self::assertResponseIsSuccessful();
+        self::assertCount(1, $this->data());
+        self::assertSame('news', $this->first()['page']);
+        self::assertSame(['page' => 1, 'per_page' => 50, 'total' => 1], $this->json()['meta']);
+
+        $this->admin('GET', '/api/v1/admin/seo?page_type=news&page=2&per_page=1');
+        self::assertResponseIsSuccessful();
+        self::assertSame([], $this->data());
+        self::assertSame(['page' => 2, 'per_page' => 1, 'total' => 1], $this->json()['meta'] ?? null);
+
+        $this->admin('GET', '/api/v1/admin/seo?page_type=unknown');
+        self::assertResponseStatusCodeSame(422);
+        self::assertContains('page_type', $this->violationFields());
+    }
+
     public function testUnknownPagesAreRejected(): void
     {
         $this->request('GET', '/api/v1/seo');

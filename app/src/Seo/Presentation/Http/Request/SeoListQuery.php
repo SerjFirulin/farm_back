@@ -11,12 +11,12 @@ final readonly class SeoListQuery
 {
     public function __construct(
         #[Assert\Choice(callback: [SeoPageType::class, 'values'])]
-        public ?string $page = null,
+        public ?string $pageType = null,
     ) {
     }
 
     public function pageType(): ?SeoPageType
     {
-        return null === $this->page ? null : SeoPageType::from($this->page);
+        return null === $this->pageType ? null : SeoPageType::from($this->pageType);
     }
 }
