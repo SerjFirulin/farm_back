@@ -60,6 +60,36 @@ final class FeedbackTest extends CatalogAdminTestCase
         self::assertResponseStatusCodeSame(429);
     }
 
+    public function testNullCharacterIsRejectedAndNothingIsStored(): void
+    {
+        $valid = ['email' => 'player@example.com', 'subject' => 'Вопрос', 'message' => 'Текст'];
+
+        foreach (['subject', 'message'] as $field) {
+            $this->request('POST', '/api/v1/feedback', [...$valid, $field => "before\0after"]);
+            self::assertResponseStatusCodeSame(422);
+            self::assertSame('validation_failed', $this->errorCode());
+            self::assertSame([$field], $this->violationFields());
+        }
+
+        $this->admin('GET', '/api/v1/admin/feedback');
+        self::assertSame([], $this->data());
+        self::assertQueuedEmailCount(0);
+    }
+
+    public function testMultilineCyrillicTextIsStoredWhole(): void
+    {
+        $subject = 'Тема: размещение';
+        $message = "Первая строка\r\n\r\n\tВторая строка\nТретья — с кириллицей";
+
+        $this->request('POST', '/api/v1/feedback', ['email' => 'player@example.com', 'subject' => $subject, 'message' => $message]);
+        self::assertResponseStatusCodeSame(202);
+
+        $this->admin('GET', '/api/v1/admin/feedback');
+        $stored = $this->first();
+        self::assertSame($subject, $stored['subject']);
+        self::assertSame($message, $stored['message']);
+    }
+
     public function testAdministrationProcessesMessages(): void
     {
         $this->request('POST', '/api/v1/feedback', ['email' => 'player@example.com', 'subject' => 'Вопрос', 'message' => 'Текст']);
