@@ -62,6 +62,15 @@ final class ServerGroupAdminTest extends CatalogAdminTestCase
         $this->admin('POST', '/api/v1/admin/server-groups', ['game_id' => $gameId, 'code' => 'opened', 'sort_mode' => 'opening_date_desc'] + $body);
         self::assertResponseStatusCodeSame(201);
         self::assertSame('opening_date_desc', $this->data()['sort_mode']);
+
+        $this->admin('POST', '/api/v1/admin/server-groups', ['game_id' => $gameId, 'code' => 'popular', 'sort_mode' => 'likes_count_desc'] + $body);
+        self::assertResponseStatusCodeSame(201);
+        self::assertSame('likes_count_desc', $this->data()['sort_mode']);
+
+        $this->admin('PUT', $uri, $body + ['sort_mode' => 'likes_count_desc']);
+        self::assertResponseIsSuccessful();
+        $this->admin('GET', $uri);
+        self::assertSame('likes_count_desc', $this->data()['sort_mode']);
     }
 
     #[DataProvider('invalidSortModes')]
@@ -92,6 +101,7 @@ final class ServerGroupAdminTest extends CatalogAdminTestCase
     public static function invalidSortModes(): iterable
     {
         yield 'unknown' => ['opening_date'];
+        yield 'likes without direction' => ['likes_count'];
         yield 'empty' => [''];
         yield 'null' => [null];
         yield 'number' => [1];

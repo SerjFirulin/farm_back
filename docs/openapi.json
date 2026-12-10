@@ -5033,7 +5033,8 @@
                         "enum": [
                             "created_at",
                             "opening_date_asc",
-                            "opening_date_desc"
+                            "opening_date_desc",
+                            "likes_count_desc"
                         ]
                     }
                 },
@@ -6128,7 +6129,8 @@
                 "enum": [
                     "created_at",
                     "opening_date_asc",
-                    "opening_date_desc"
+                    "opening_date_desc",
+                    "likes_count_desc"
                 ]
             },
             "ServerGroupView": {

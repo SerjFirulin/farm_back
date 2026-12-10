@@ -18,6 +18,9 @@ enum ServerGroupSortMode: string
     /** By server opening date, latest first; servers without the date go last. */
     case OpeningDateDesc = 'opening_date_desc';
 
+    /** By the displayed number of server likes, most liked first. */
+    case LikesCountDesc = 'likes_count_desc';
+
     /**
      * @return list<string>
      */

@@ -136,6 +136,60 @@ final class PublicCatalogTest extends CatalogAdminTestCase
         }
     }
 
+    public function testLikesSortModeOrdersStandardPlacementsByLikes(): void
+    {
+        $gameId = $this->createGame();
+        $groupId = $this->group($gameId, 'popular', sortMode: 'likes_count_desc');
+        $servers = [
+            'Zero' => [0, '2026-12-10'],
+            'Few' => [2, '2027-01-01'],
+            'Equal new' => [10, '2026-01-01'],
+            'Most liked' => [300, null],
+            'Equal old' => [10, null],
+        ];
+        $serverIds = [];
+
+        foreach ($servers as $name => [$likes, $openingDate]) {
+            $serverIds[] = $this->server($gameId, $name, ['likes_count' => $likes, 'opening_date' => $openingDate]);
+        }
+
+        // Placed in reverse order: equal likes are resolved by the placement date, not by the server date.
+        foreach (array_reverse($serverIds) as $serverId) {
+            $this->placement($serverId, $groupId);
+        }
+
+        $this->placement($this->server($gameId, 'Premium 2', ['likes_count' => 1000]), $groupId, ['type' => 'premium', 'position' => 2]);
+        $this->placement($this->server($gameId, 'Premium 1'), $groupId, ['type' => 'premium', 'position' => 1]);
+
+        self::assertSame(['popular' => ['Premium 1', 'Premium 2', 'Most liked', 'Equal new', 'Equal old', 'Few', 'Zero']], $this->catalogServerNames());
+
+        $this->admin('PUT', '/api/v1/admin/server-groups/'.$groupId, ['code' => 'popular', 'title' => ['ru' => 'popular'], 'servers_limit' => 4, 'sort_mode' => 'likes_count_desc']);
+        self::assertResponseIsSuccessful();
+        self::assertSame(['popular' => ['Premium 1', 'Premium 2', 'Most liked', 'Equal new']], $this->catalogServerNames(), 'The limit hides the least liked servers.');
+    }
+
+    public function testLikesChangeMovesServerAtOnce(): void
+    {
+        $gameId = $this->createGame();
+        $groupId = $this->group($gameId, 'popular', sortMode: 'likes_count_desc');
+        $first = $this->server($gameId, 'First', ['likes_count' => 5]);
+        $second = $this->server($gameId, 'Second', ['likes_count' => 3]);
+        $this->placement($second, $groupId);
+        $this->placement($first, $groupId);
+        self::assertSame(['popular' => ['First', 'Second']], $this->catalogServerNames());
+
+        $this->admin('PUT', '/api/v1/admin/servers/'.$first, ['name' => 'First', 'url' => 'https://example.com', 'likes_count' => 2]);
+        self::assertResponseIsSuccessful();
+        self::assertSame(['popular' => ['Second', 'First']], $this->catalogServerNames());
+
+        foreach (['first@example.com', 'second@example.com'] as $email) {
+            $this->request('POST', '/api/v1/servers/'.$first.'/like', token: $this->userToken($email));
+            self::assertResponseIsSuccessful();
+        }
+
+        self::assertSame(['popular' => ['First', 'Second']], $this->catalogServerNames());
+    }
+
     public function testNotStartedDisabledAndEndedPlacementsAreHidden(): void
     {
         $gameId = $this->createGame();
