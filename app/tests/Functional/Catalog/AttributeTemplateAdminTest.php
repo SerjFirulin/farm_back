@@ -61,6 +61,41 @@ final class AttributeTemplateAdminTest extends CatalogAdminTestCase
         self::assertSame(['fields[0].type'], $this->violationFields());
     }
 
+    public function testNullCharacterInNameOrDescriptionIsRejectedOnCreateAndUpdate(): void
+    {
+        $gameId = $this->createGame();
+        $templateId = $this->createTemplate($gameId);
+        $this->admin('GET', '/api/v1/admin/attribute-templates/'.$templateId);
+        $before = $this->data();
+        $this->admin('GET', '/api/v1/admin/attribute-templates?game_id='.$gameId);
+        $listBefore = $this->data();
+
+        foreach (['name', 'description'] as $field) {
+            $body = ['name' => 'Шаблон', 'description' => "Первая строка\nВторая строка", 'fields' => []];
+            $body[$field] = "before\0after";
+
+            $this->admin('POST', '/api/v1/admin/attribute-templates', ['game_id' => $gameId, ...$body]);
+            self::assertResponseStatusCodeSame(422, $field);
+            self::assertSame('validation_failed', $this->errorCode());
+            self::assertSame([$field], $this->violationFields());
+
+            $this->admin('PUT', '/api/v1/admin/attribute-templates/'.$templateId, $body);
+            self::assertResponseStatusCodeSame(422, $field);
+            self::assertSame('validation_failed', $this->errorCode());
+            self::assertSame([$field], $this->violationFields());
+        }
+
+        $this->admin('GET', '/api/v1/admin/attribute-templates?game_id='.$gameId);
+        self::assertSame($listBefore, $this->data(), 'No template is created.');
+        $this->admin('GET', '/api/v1/admin/attribute-templates/'.$templateId);
+        self::assertSame($before, $this->data(), 'Rejected change is not saved.');
+
+        $description = "Первая строка\r\n\r\nВторая строка";
+        $this->admin('PUT', '/api/v1/admin/attribute-templates/'.$templateId, ['name' => 'Шаблон', 'description' => $description, 'fields' => []]);
+        self::assertResponseIsSuccessful();
+        self::assertSame($description, $this->data()['description']);
+    }
+
     public function testCreateForUnknownGameReturnsNotFound(): void
     {
         $this->admin('POST', '/api/v1/admin/attribute-templates', ['game_id' => 999, 'name' => 'T', 'fields' => []]);

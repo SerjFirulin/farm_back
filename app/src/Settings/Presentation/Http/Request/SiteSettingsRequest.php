@@ -6,6 +6,7 @@ namespace App\Settings\Presentation\Http\Request;
 
 use App\Settings\Application\SiteSettingsData;
 use App\Shared\Presentation\Http\Request\LocalizedTextRequest;
+use App\Shared\Presentation\Http\Request\NoNullCharacter;
 use Symfony\Component\Validator\Constraints as Assert;
 
 final readonly class SiteSettingsRequest
@@ -32,6 +33,7 @@ final readonly class SiteSettingsRequest
         public ?LocalizedTextRequest $defaultMetaDescription = null,
 
         #[Assert\Length(max: 10000)]
+        #[NoNullCharacter]
         public ?string $robotsTxt = null,
     ) {
     }
