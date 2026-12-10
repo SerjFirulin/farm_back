@@ -9,6 +9,7 @@ use App\Catalog\Domain\Attribute\AttributeValueInput;
 use App\Catalog\Domain\Attribute\CustomAttributeInput;
 use App\Catalog\Domain\Model\ServerProfile;
 use App\Shared\Presentation\Http\Request\LocalizedTextRequest;
+use App\Shared\Presentation\Http\Request\NoNullCharacter;
 use Symfony\Component\Validator\Constraints as Assert;
 
 final readonly class ServerRequest
@@ -20,6 +21,7 @@ final readonly class ServerRequest
     public function __construct(
         #[Assert\NotBlank(normalizer: 'trim')]
         #[Assert\Length(max: 255)]
+        #[NoNullCharacter]
         public string $name,
 
         #[Assert\NotBlank(normalizer: 'trim')]

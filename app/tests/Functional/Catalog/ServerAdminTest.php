@@ -47,6 +47,29 @@ final class ServerAdminTest extends CatalogAdminTestCase
         ], $server['custom_attributes']);
     }
 
+    public function testNullCharacterInNameIsRejectedOnCreateAndUpdate(): void
+    {
+        $gameId = $this->createGame();
+        $serverId = $this->createServer($gameId, 'Scryde');
+        $this->admin('GET', '/api/v1/admin/servers/'.$serverId);
+        $before = $this->data();
+
+        $this->admin('POST', '/api/v1/admin/servers', ['game_id' => $gameId, 'name' => "before\0after", 'url' => 'https://example.com']);
+        self::assertResponseStatusCodeSame(422);
+        self::assertSame('validation_failed', $this->errorCode());
+        self::assertSame(['name'], $this->violationFields());
+
+        $this->admin('PUT', '/api/v1/admin/servers/'.$serverId, ['name' => "before\0after", 'url' => 'https://example.com']);
+        self::assertResponseStatusCodeSame(422);
+        self::assertSame('validation_failed', $this->errorCode());
+        self::assertSame(['name'], $this->violationFields());
+
+        $this->admin('GET', '/api/v1/admin/servers?game_id='.$gameId);
+        self::assertSame(['Scryde'], array_column($this->data(), 'name'), 'No server is created.');
+        $this->admin('GET', '/api/v1/admin/servers/'.$serverId);
+        self::assertSame($before, $this->data(), 'Rejected change is not saved.');
+    }
+
     public function testAdminViewCanBeSentBackUnchanged(): void
     {
         $gameId = $this->createGame();
