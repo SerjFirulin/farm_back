@@ -19,6 +19,8 @@ final readonly class SeoEntryView
      * @param array<string, string>|null $metaDescription
      * @param array<string, string>|null $metaKeywords
      * @param array<string, string>|null $h1
+     * @param array<string, string>|null $textTitle       only for chronicle pages
+     * @param array<string, string>|null $text            only for chronicle pages; plain text, not HTML
      * @param array<string, string>|null $ogTitle
      * @param array<string, string>|null $ogDescription
      */
@@ -26,10 +28,13 @@ final readonly class SeoEntryView
         public int $id,
         public SeoPageType $page,
         public ?int $gameId,
+        public ?string $chronicle,
         public ?array $metaTitle,
         public ?array $metaDescription,
         public ?array $metaKeywords,
         public ?array $h1,
+        public ?array $textTitle,
+        public ?array $text,
         public ?array $ogTitle,
         public ?array $ogDescription,
         public ?MediaReference $ogImage,
@@ -47,10 +52,13 @@ final readonly class SeoEntryView
             $entry->id(),
             $entry->pageType(),
             $entry->game()?->id(),
+            $entry->chronicle(),
             $fields->metaTitle?->toArray(),
             $fields->metaDescription?->toArray(),
             $fields->metaKeywords?->toArray(),
             $fields->h1?->toArray(),
+            $fields->textTitle?->toArray(),
+            $fields->text?->toArray(),
             $fields->ogTitle?->toArray(),
             $fields->ogDescription?->toArray(),
             MediaReference::of($fields->ogImage, $media),

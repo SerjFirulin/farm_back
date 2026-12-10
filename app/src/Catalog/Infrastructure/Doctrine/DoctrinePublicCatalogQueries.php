@@ -182,6 +182,13 @@ final readonly class DoctrinePublicCatalogQueries implements PublicCatalogQuerie
         return new Page($servers, $total, $request);
     }
 
+    public function countVisibleServers(Game $game, \DateTimeImmutable $now, AttributeFilter $filter): int
+    {
+        $criteria = new ServerCriteria(null, ServerSort::CreatedAt, true, [$filter]);
+
+        return self::toInt($this->visibleServersQuery($game, $now, $criteria)->select('COUNT(*)')->executeQuery()->fetchOne());
+    }
+
     public function templates(Game $game): array
     {
         return $this->entities(AttributeTemplate::class, $this->entityManager->createQueryBuilder()

@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Catalog;
 
+use App\Catalog\Application\Public\AttributeFilter;
 use App\Catalog\Application\Public\CatalogCacheTags;
+use App\Catalog\Application\Public\GameChronicles;
 use App\Catalog\Application\Public\PublicCatalog;
 use App\Catalog\Application\Public\PublicCatalogQueries;
 use App\Catalog\Application\Public\PublicViewFactory;
@@ -85,6 +87,11 @@ final class PublicCatalogCacheTest extends TestCase
                 return new Page([], 0, $request);
             }
 
+            public function countVisibleServers(Game $game, \DateTimeImmutable $now, AttributeFilter $filter): int
+            {
+                return 0;
+            }
+
             public function templates(Game $game): array
             {
                 return [];
@@ -97,12 +104,13 @@ final class PublicCatalogCacheTest extends TestCase
         };
 
         $cache = new RecordingCache();
-        $catalog = new PublicCatalog($queries, new PublicViewFactory(new ServerAttributeResolver(), new class implements MediaUrls {
+        $views = new PublicViewFactory(new ServerAttributeResolver(), new class implements MediaUrls {
             public function url(MediaFile $file): string
             {
                 return 'https://cdn.test/'.$file->path();
             }
-        }, 'ru'), $cache, new MockClock($now), self::DEFAULT_TTL);
+        }, 'ru');
+        $catalog = new PublicCatalog($queries, $views, new GameChronicles($queries, $views), $cache, new MockClock($now), self::DEFAULT_TTL);
         $catalog->catalog('lineage-2', Locale::Ru);
 
         return [$catalog, $cache];

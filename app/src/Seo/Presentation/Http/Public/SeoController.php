@@ -6,6 +6,7 @@ namespace App\Seo\Presentation\Http\Public;
 
 use App\Seo\Application\Public\PublicSeoService;
 use App\Seo\Application\Public\View\PublicSeo;
+use App\Seo\Domain\Model\SeoPageType;
 use App\Seo\Presentation\Http\Request\SeoPageQuery;
 use App\Shared\Application\Exception\NotFound;
 use App\Shared\Presentation\Http\ApiController;
@@ -30,7 +31,7 @@ final class SeoController extends ApiController
     ) {
     }
 
-    #[DataResponse(PublicSeo::class, description: '404 when the game is missing or inactive, or the news is missing or not published.')]
+    #[DataResponse(PublicSeo::class, description: '404 when the game is missing or inactive, the game has no such chronicle, or the news is missing or not published.')]
     #[Route('', methods: ['GET'], format: 'json')]
     public function page(#[MapQueryString] SeoPageQuery $query): JsonResponse
     {
@@ -38,6 +39,10 @@ final class SeoController extends ApiController
             $newsId = $query->id ?? throw new NotFound('News', '');
 
             return $this->data($this->seo->newsItemSeo($newsId, $this->locale->current()));
+        }
+
+        if (SeoPageType::Chronicle === $query->pageType()) {
+            return $this->data($this->seo->chronicleSeo($query->slug ?? '', $query->chronicle ?? '', $query->listPage, $this->locale->current()));
         }
 
         return $this->data($this->seo->seo($query->pageType(), $query->slug, $this->locale->current()));

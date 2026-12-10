@@ -4,15 +4,18 @@ declare(strict_types=1);
 
 namespace App\Seo\Presentation\Http\Request;
 
+use App\Catalog\Domain\Model\AttributeOption;
 use App\Seo\Application\Admin\SeoFieldsData;
+use App\Seo\Domain\Model\SeoEntry;
 use App\Seo\Domain\Model\SeoFields;
 use App\Seo\Domain\Model\SeoPageType;
 use App\Shared\Presentation\Http\Request\LocalizedTextRequest;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
- * Manual SEO of a page: {"page": "home" | "news" | "game", "game_id": 1 (for "game"), ...fields}.
- * Omitted fields are generated automatically.
+ * Manual SEO of a page: {"page": "home" | "news" | "game" | "chronicle", "game_id": 1 (for "game" and "chronicle"),
+ * "chronicle": "interlude" (for "chronicle"), ...fields}. Omitted fields are generated automatically.
+ * "text_title" and "text" are only for "chronicle": a heading and a plain text (not HTML), never generated.
  */
 final readonly class SeoEntryRequest
 {
@@ -51,6 +54,16 @@ final readonly class SeoEntryRequest
 
         #[Assert\Choice(choices: SeoFields::ROBOTS)]
         public ?string $robots = null,
+
+        #[Assert\Length(max: SeoEntry::MAX_CHRONICLE_LENGTH)]
+        #[Assert\Regex(AttributeOption::VALUE_PATTERN)]
+        public ?string $chronicle = null,
+
+        #[Assert\Valid]
+        public ?LocalizedTextRequest $textTitle = null,
+
+        #[Assert\Valid]
+        public ?LocalizedTextRequest $text = null,
     ) {
     }
 
@@ -71,6 +84,8 @@ final readonly class SeoEntryRequest
             $this->ogImageId,
             $this->canonicalUrl,
             $this->robots,
+            $this->textTitle?->toLocalizedText(),
+            $this->text?->toLocalizedText(),
         );
     }
 }

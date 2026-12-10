@@ -6,6 +6,7 @@ namespace App\Catalog\Application\Public;
 
 use App\Catalog\Application\Public\View\Catalog;
 use App\Catalog\Application\Public\View\CatalogEntry;
+use App\Catalog\Application\Public\View\PublicChronicle;
 use App\Catalog\Application\Public\View\PublicFilter;
 use App\Catalog\Application\Public\View\PublicGame;
 use App\Catalog\Application\Public\View\PublicServer;
@@ -14,6 +15,7 @@ use App\Catalog\Domain\Model\Game;
 use App\Catalog\Domain\Model\Server;
 use App\Shared\Application\Cache\Cache;
 use App\Shared\Application\Cache\CacheEntry;
+use App\Shared\Application\Cache\CacheLifetime;
 use App\Shared\Application\Exception\NotFound;
 use App\Shared\Domain\Exception\DomainRuleViolation;
 use App\Shared\Domain\Locale;
@@ -31,6 +33,7 @@ final readonly class PublicCatalog
     public function __construct(
         private PublicCatalogQueries $queries,
         private PublicViewFactory $views,
+        private GameChronicles $chronicles,
         private Cache $cache,
         private ClockInterface $clock,
         #[Autowire(param: 'app.catalog_cache_ttl')]
@@ -108,6 +111,32 @@ final readonly class PublicCatalog
             $entry->expiresAfter($this->cacheTtl);
 
             return $this->views->filters($this->views->filterDefinitions($this->queries->templates($game)), $locale);
+        });
+    }
+
+    /**
+     * Chronicles that have visible servers, in the order of template options.
+     *
+     * @return list<PublicChronicle>
+     */
+    public function chronicles(string $slug, Locale $locale): array
+    {
+        return $this->cache->get('catalog.chronicles.'.$slug.'.'.$locale->value, function (CacheEntry $entry) use ($slug, $locale): array {
+            $game = $this->activeGame($slug);
+            $now = $this->clock->now();
+            $this->configureGameEntry($entry, $game, $now);
+
+            $chronicles = [];
+
+            foreach ($this->chronicles->all($game) as $chronicle) {
+                $serversCount = $this->chronicles->countVisibleServers($game, $chronicle, $now);
+
+                if ($serversCount > 0) {
+                    $chronicles[] = $this->views->chronicle($chronicle, $serversCount, $locale);
+                }
+            }
+
+            return $chronicles;
         });
     }
 
@@ -220,14 +249,6 @@ final readonly class PublicCatalog
     private function configureGameEntry(CacheEntry $entry, Game $game, \DateTimeImmutable $now): void
     {
         $entry->tag(CatalogCacheTags::GAMES, CatalogCacheTags::game($game->id()));
-
-        $ttl = $this->cacheTtl;
-        $nextChange = $this->queries->nextVisibilityChange($game, $now);
-
-        if (null !== $nextChange) {
-            $ttl = max(1, min($ttl, $nextChange->getTimestamp() - $now->getTimestamp()));
-        }
-
-        $entry->expiresAfter($ttl);
+        $entry->expiresAfter(CacheLifetime::until($this->cacheTtl, $now, $this->queries->nextVisibilityChange($game, $now)));
     }
 }

@@ -7,6 +7,7 @@ namespace App\Catalog\Application\Public;
 use App\Catalog\Application\Public\View\CatalogEntry;
 use App\Catalog\Application\Public\View\CatalogGroup;
 use App\Catalog\Application\Public\View\PublicAttribute;
+use App\Catalog\Application\Public\View\PublicChronicle;
 use App\Catalog\Application\Public\View\PublicFilter;
 use App\Catalog\Application\Public\View\PublicFilterOption;
 use App\Catalog\Application\Public\View\PublicGame;
@@ -43,6 +44,11 @@ final readonly class PublicViewFactory
     public function game(Game $game, Locale $locale): PublicGame
     {
         return new PublicGame($game->id(), $game->slug(), $game->name()->resolve($locale, $this->mainLocale), $this->url($game->logo()));
+    }
+
+    public function chronicle(Chronicle $chronicle, int $serversCount, Locale $locale): PublicChronicle
+    {
+        return new PublicChronicle($chronicle->code, $chronicle->name->resolve($locale, $this->mainLocale), $serversCount);
     }
 
     /**

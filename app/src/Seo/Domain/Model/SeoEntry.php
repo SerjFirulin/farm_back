@@ -14,9 +14,12 @@ use App\Shared\Domain\LocalizedText;
  */
 class SeoEntry
 {
+    /** The page key holds 64 characters; the rest is left for "chronicle:{game id}:". */
+    public const int MAX_CHRONICLE_LENGTH = 43;
+
     private ?int $id = null;
 
-    /** "home", "news" or "game:{id}"; unique. */
+    /** "home", "news", "game:{id}" or "chronicle:{game id}:{code}"; unique. */
     private string $pageKey;
 
     private ?LocalizedText $metaTitle = null;
@@ -37,29 +40,57 @@ class SeoEntry
 
     private ?string $robots = null;
 
+    private ?LocalizedText $textTitle = null;
+
+    private ?LocalizedText $text = null;
+
     private \DateTimeImmutable $updatedAt;
 
     public function __construct(
         private SeoPageType $pageType,
         private ?Game $game,
+        private ?string $chronicle,
         SeoFields $fields,
         \DateTimeImmutable $now,
     ) {
-        if ((SeoPageType::Game === $pageType) !== (null !== $game)) {
-            throw new DomainRuleViolation('invalid_seo_page', 'A game is required for the game page and not allowed for other pages.');
-        }
-
-        $this->pageKey = self::key($pageType, $game);
+        $this->pageKey = self::key($pageType, $game, $chronicle);
         $this->change($fields, $now);
     }
 
-    public static function key(SeoPageType $pageType, ?Game $game): string
+    /**
+     * @throws DomainRuleViolation when the game or the chronicle does not match the page type
+     */
+    public static function key(SeoPageType $pageType, ?Game $game, ?string $chronicle): string
     {
-        return null === $game ? $pageType->value : $pageType->value.':'.$game->id();
+        $isChronicle = SeoPageType::Chronicle === $pageType;
+
+        if (($isChronicle || SeoPageType::Game === $pageType) !== (null !== $game)) {
+            throw new DomainRuleViolation('invalid_seo_page', 'A game is required for the game and chronicle pages and not allowed for other pages.');
+        }
+
+        if ($isChronicle !== (null !== $chronicle)) {
+            throw new DomainRuleViolation('invalid_seo_page', 'A chronicle is required for the chronicle page and not allowed for other pages.');
+        }
+
+        $key = $pageType->value;
+
+        if (null !== $game) {
+            $key .= ':'.$game->id();
+        }
+
+        if (null !== $chronicle) {
+            $key .= ':'.$chronicle;
+        }
+
+        return $key;
     }
 
     public function change(SeoFields $fields, \DateTimeImmutable $now): void
     {
+        if (SeoPageType::Chronicle !== $this->pageType && (null !== $fields->textTitle || null !== $fields->text)) {
+            throw new DomainRuleViolation('invalid_seo_page', 'A heading and a text are allowed only for the chronicle page.');
+        }
+
         $this->metaTitle = $fields->metaTitle;
         $this->metaDescription = $fields->metaDescription;
         $this->metaKeywords = $fields->metaKeywords;
@@ -69,6 +100,8 @@ class SeoEntry
         $this->ogImage = $fields->ogImage;
         $this->canonicalUrl = $fields->canonicalUrl;
         $this->robots = $fields->robots;
+        $this->textTitle = $fields->textTitle;
+        $this->text = $fields->text;
         $this->updatedAt = $now;
     }
 
@@ -91,6 +124,11 @@ class SeoEntry
         return $this->game;
     }
 
+    public function chronicle(): ?string
+    {
+        return $this->chronicle;
+    }
+
     public function fields(): SeoFields
     {
         return new SeoFields(
@@ -103,6 +141,8 @@ class SeoEntry
             $this->ogImage,
             $this->canonicalUrl,
             $this->robots,
+            $this->textTitle,
+            $this->text,
         );
     }
 

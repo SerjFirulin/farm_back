@@ -21,6 +21,9 @@
         <field name="ogDescription" column="og_description" type="localized_text" nullable="true"/>
         <field name="canonicalUrl" column="canonical_url" type="string" length="2048" nullable="true"/>
         <field name="robots" type="string" length="32" nullable="true"/>
+        <field name="chronicle" type="string" length="43" nullable="true"/>
+        <field name="textTitle" column="text_title" type="localized_text" nullable="true"/>
+        <field name="text" type="localized_text" nullable="true"/>
         <field name="updatedAt" column="updated_at" type="datetime_immutable"/>
 
         <many-to-one field="game" target-entity="App\Catalog\Domain\Model\Game">
