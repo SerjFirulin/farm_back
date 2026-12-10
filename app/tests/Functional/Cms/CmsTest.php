@@ -46,6 +46,48 @@ final class CmsTest extends CatalogAdminTestCase
         self::assertResponseStatusCodeSame(404);
     }
 
+    public function testPublicContentIsSanitizedAndStoredContentIsNot(): void
+    {
+        $content = [
+            'ru' => '<p>О <strong>проекте</strong></p><img src="data:," onerror="void 0"><script>void 0</script>',
+            'en' => '<p><a href="javascript:void 0">About</a></p><iframe src="/admin"></iframe><svg onload="void 0"></svg>',
+        ];
+        $public = [
+            'ru' => '<p>О <strong>проекте</strong></p><img src="data:," />',
+            'en' => '<p><a>About</a></p>',
+        ];
+        $this->admin('POST', '/api/v1/admin/pages', ['slug' => 'about', 'title' => ['ru' => 'О проекте'], 'content' => $content, 'status' => 'published']);
+        self::assertResponseStatusCodeSame(201);
+        $pageId = $this->intAt($this->data(), 'id');
+        $this->admin('POST', '/api/v1/admin/content-blocks', ['code' => 'intro', 'content' => $content]);
+        self::assertResponseStatusCodeSame(201);
+        $blockId = $this->intAt($this->data(), 'id');
+
+        foreach ($public as $locale => $expected) {
+            foreach (['first request', 'cached'] as $attempt) {
+                $this->request('GET', '/api/v1/pages/about', headers: ['Accept-Language' => $locale]);
+                self::assertSame($expected, $this->data()['content'], $attempt);
+                $this->request('GET', '/api/v1/content-blocks', headers: ['Accept-Language' => $locale]);
+                self::assertSame($expected, $this->first()['content'], $attempt);
+            }
+        }
+
+        $this->admin('GET', '/api/v1/admin/pages/'.$pageId);
+        self::assertSame($content, $this->data()['content']);
+        $this->admin('GET', '/api/v1/admin/content-blocks/'.$blockId);
+        self::assertSame($content, $this->data()['content']);
+    }
+
+    public function testPlainTextIsNotChanged(): void
+    {
+        $text = "R&D: 1 < 2 > 0 &amp;\nвторая строка";
+        $this->admin('POST', '/api/v1/admin/pages', ['slug' => 'rules', 'title' => ['ru' => 'Правила'], 'content' => ['ru' => $text], 'status' => 'published']);
+        self::assertResponseStatusCodeSame(201);
+
+        $this->request('GET', '/api/v1/pages/rules');
+        self::assertSame($text, $this->data()['content']);
+    }
+
     public function testContentBlocks(): void
     {
         $this->admin('POST', '/api/v1/admin/content-blocks', ['code' => 'home_outro', 'content' => ['ru' => 'Низ'], 'position' => 2]);

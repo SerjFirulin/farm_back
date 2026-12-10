@@ -127,6 +127,18 @@ final class SeoTest extends CatalogAdminTestCase
         self::assertResponseStatusCodeSame(422, 'Manual SEO of a single news is set in the news.');
     }
 
+    public function testNewsSeoIsGeneratedFromStoredText(): void
+    {
+        $plain = $this->createNews(['title' => ['ru' => 'Итоги осады'], 'content' => ['ru' => "R&D \"x\": 1 < 2\nвторая строка"]]);
+        self::assertSame(
+            ['Итоги осады — новости игровых серверов', 'R&D "x": 1 < 2 вторая строка', 'Итоги осады, новости игровых серверов'],
+            $this->newsSeo($plain, 'ru'),
+        );
+
+        $html = $this->createNews(['title' => ['ru' => 'Итоги осады'], 'content' => ['ru' => '<script>void 0</script><h2>Замок</h2><p onclick="void 0">R&amp;D = 1</p>']]);
+        self::assertSame('Замок. R&D = 1', $this->newsSeo($html, 'ru')[1]);
+    }
+
     public function testManualNewsSeoWinsInItsLanguageOnly(): void
     {
         $news = [

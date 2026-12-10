@@ -262,6 +262,45 @@ final class NewsTest extends CatalogAdminTestCase
         self::assertResponseStatusCodeSame(404, 'Cache was reset.');
     }
 
+    public function testPublicContentIsSanitizedAndStoredContentIsNot(): void
+    {
+        $content = [
+            'ru' => '<h2>Осада</h2><p onclick="void 0">Итоги <strong>дня</strong></p><script>void 0</script><img src="/uploads/a.webp" onerror="void 0">',
+            'en' => '<ul><li><a href="javascript:void 0">Siege</a></li></ul><iframe src="/admin"></iframe><svg onload="void 0"></svg>',
+        ];
+        $public = [
+            'ru' => '<h2>Осада</h2><p>Итоги <strong>дня</strong></p><img src="/uploads/a.webp" />',
+            'en' => '<ul><li><a>Siege</a></li></ul>',
+        ];
+        $id = $this->news(['status' => 'published', 'content' => $content]);
+        self::assertSame($content, $this->data()['content']);
+
+        foreach ($public as $locale => $expected) {
+            foreach (['first request', 'cached'] as $attempt) {
+                $this->request('GET', '/api/v1/news/'.$id, headers: ['Accept-Language' => $locale]);
+                self::assertSame($expected, $this->data()['content'], $attempt);
+                $this->request('GET', '/api/v1/news', headers: ['Accept-Language' => $locale]);
+                self::assertSame($expected, $this->first()['content'], $attempt);
+            }
+        }
+
+        $this->admin('GET', '/api/v1/admin/news/'.$id);
+        self::assertSame($content, $this->data()['content']);
+        $this->admin('GET', '/api/v1/admin/news');
+        self::assertSame($content, $this->first()['content']);
+    }
+
+    public function testPlainTextsAreNotChanged(): void
+    {
+        $text = "R&D: 1 < 2 > 0, \"x\" &amp;\n\nвторой абзац";
+        $id = $this->news(['status' => 'published', 'content' => ['ru' => $text], 'short_description' => ['ru' => '<b>Кратко</b> & ясно'], 'title' => ['ru' => '<i>Осада</i> & замок']]);
+
+        $this->request('GET', '/api/v1/news/'.$id);
+        self::assertSame($text, $this->data()['content']);
+        self::assertSame('<b>Кратко</b> & ясно', $this->data()['short_description'], 'The site shows it as plain text.');
+        self::assertSame('<i>Осада</i> & замок', $this->data()['title'], 'The site shows it as plain text.');
+    }
+
     public function testAdminChangesRefreshPublicList(): void
     {
         $id = $this->news(['status' => 'published']);

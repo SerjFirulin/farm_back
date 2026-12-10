@@ -6810,6 +6810,7 @@
                         "type": "string"
                     },
                     "content": {
+                        "title": "Plain text or HTML without scripts and other unsafe markup; HTML when it matches /<[a-z][\\s\\S]*>/i.",
                         "type": "string"
                     },
                     "updated_at": {
@@ -6833,6 +6834,7 @@
                         "nullable": true
                     },
                     "content": {
+                        "title": "Plain text or HTML without scripts and other unsafe markup; HTML when it matches /<[a-z][\\s\\S]*>/i.",
                         "type": "string",
                         "nullable": true
                     },
@@ -7089,6 +7091,7 @@
                         "nullable": true
                     },
                     "content": {
+                        "title": "Plain text or HTML without scripts and other unsafe markup; HTML when it matches /<[a-z][\\s\\S]*>/i.",
                         "type": "string"
                     },
                     "image_url": {

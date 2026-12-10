@@ -11,6 +11,7 @@ use App\News\Domain\Model\News;
 use App\Shared\Application\Cache\Cache;
 use App\Shared\Application\Cache\CacheEntry;
 use App\Shared\Application\Exception\NotFound;
+use App\Shared\Application\Html\RichTextSanitizer;
 use App\Shared\Domain\Locale;
 use App\Shared\Domain\Pagination\Page;
 use App\Shared\Domain\Pagination\PageRequest;
@@ -29,6 +30,7 @@ final readonly class PublicNews
         private PublicNewsQueries $queries,
         private NewsLikesLookup $likes,
         private MediaUrls $media,
+        private RichTextSanitizer $richText,
         private Cache $cache,
         private ClockInterface $clock,
         #[Autowire(param: 'app.catalog_cache_ttl')]
@@ -103,7 +105,7 @@ final readonly class PublicNews
             $news->id(),
             $news->title()->resolve($locale, $this->mainLocale),
             $news->shortDescription()?->resolve($locale, $this->mainLocale),
-            $news->content()->resolve($locale, $this->mainLocale),
+            $this->richText->sanitize($news->content()->resolve($locale, $this->mainLocale)),
             null === $news->image() ? null : $this->media->url($news->image()),
             $news->likesCount(),
             $news->publishedAt() ?? throw new \LogicException('Published news has a publication date.'),

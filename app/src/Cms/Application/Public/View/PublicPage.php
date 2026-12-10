@@ -9,6 +9,7 @@ final readonly class PublicPage
     public function __construct(
         public string $slug,
         public string $title,
+        /** Plain text or HTML without scripts and other unsafe markup; HTML when it matches /<[a-z][\s\S]*>/i. */
         public string $content,
         public \DateTimeImmutable $updatedAt,
     ) {

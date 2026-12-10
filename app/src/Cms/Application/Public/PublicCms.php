@@ -14,6 +14,7 @@ use App\Media\Application\MediaUrls;
 use App\Shared\Application\Cache\Cache;
 use App\Shared\Application\Cache\CacheEntry;
 use App\Shared\Application\Exception\NotFound;
+use App\Shared\Application\Html\RichTextSanitizer;
 use App\Shared\Domain\Locale;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
@@ -28,6 +29,7 @@ final readonly class PublicCms
         private PageRepository $pages,
         private ContentBlockRepository $blocks,
         private MediaUrls $media,
+        private RichTextSanitizer $richText,
         private Cache $cache,
         #[Autowire(param: 'app.catalog_cache_ttl')]
         private int $cacheTtl,
@@ -47,7 +49,7 @@ final readonly class PublicCms
             return new PublicPage(
                 $page->slug(),
                 $page->title()->resolve($locale, $this->mainLocale),
-                $page->content()->resolve($locale, $this->mainLocale),
+                $this->richText->sanitize($page->content()->resolve($locale, $this->mainLocale)),
                 $page->updatedAt(),
             );
         });
@@ -62,13 +64,20 @@ final readonly class PublicCms
             $entry->tag(CmsCacheTags::CMS);
             $entry->expiresAfter($this->cacheTtl);
 
-            return array_map(fn (ContentBlock $block): PublicContentBlock => new PublicContentBlock(
-                $block->code(),
-                $block->title()?->resolve($locale, $this->mainLocale),
-                $block->content()?->resolve($locale, $this->mainLocale),
-                null === $block->image() ? null : $this->media->url($block->image()),
-                $block->position(),
-            ), $this->blocks->active());
+            return array_map(fn (ContentBlock $block): PublicContentBlock => $this->block($block, $locale), $this->blocks->active());
         });
+    }
+
+    private function block(ContentBlock $block, Locale $locale): PublicContentBlock
+    {
+        $content = $block->content()?->resolve($locale, $this->mainLocale);
+
+        return new PublicContentBlock(
+            $block->code(),
+            $block->title()?->resolve($locale, $this->mainLocale),
+            null === $content ? null : $this->richText->sanitize($content),
+            null === $block->image() ? null : $this->media->url($block->image()),
+            $block->position(),
+        );
     }
 }
