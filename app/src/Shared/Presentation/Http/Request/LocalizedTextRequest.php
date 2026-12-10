@@ -15,10 +15,12 @@ final readonly class LocalizedTextRequest
     public function __construct(
         #[Assert\NotBlank(normalizer: 'trim')]
         #[Assert\Length(max: self::MAX_LENGTH)]
+        #[NoNullCharacter]
         public string $ru,
 
         #[Assert\NotBlank(allowNull: true, normalizer: 'trim')]
         #[Assert\Length(max: self::MAX_LENGTH)]
+        #[NoNullCharacter]
         public ?string $en = null,
     ) {
     }

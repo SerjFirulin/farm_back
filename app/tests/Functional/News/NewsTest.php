@@ -118,6 +118,44 @@ final class NewsTest extends CatalogAdminTestCase
         self::assertSame(['ru' => str_repeat('я', 255), 'en' => str_repeat('a', 255)], $this->data()['meta_title'], 'Rejected changes are not saved.');
     }
 
+    public function testNullCharacterIsRejectedInEveryText(): void
+    {
+        $fields = ['title', 'content', 'short_description', 'meta_title', 'meta_description', 'meta_keywords'];
+        $id = $this->news(['status' => 'draft', 'meta_title' => ['ru' => 'Ручной']]);
+        $this->admin('GET', '/api/v1/admin/news/'.$id);
+        $before = $this->data();
+
+        foreach ($fields as $field) {
+            foreach (['ru', 'en'] as $language) {
+                $this->admin('PUT', '/api/v1/admin/news/'.$id, $this->body([
+                    'status' => 'published',
+                    $field => ['ru' => 'Другой', $language => "a\0b"],
+                ]));
+                self::assertResponseStatusCodeSame(422);
+                self::assertSame('validation_failed', $this->errorCode());
+                self::assertSame([$field.'.'.$language], $this->violationFields());
+            }
+        }
+
+        $this->admin('GET', '/api/v1/admin/news/'.$id);
+        self::assertSame($before, $this->data(), 'Rejected changes are not saved.');
+    }
+
+    public function testMultilineTextsAreAccepted(): void
+    {
+        $text = ['ru' => "Первая строка\r\n\r\n\tВторая\nстрока", 'en' => "First line\nSecond line"];
+        $texts = array_fill_keys(['title', 'content', 'short_description', 'meta_title', 'meta_description', 'meta_keywords'], $text);
+        $id = $this->news(['status' => 'draft']);
+
+        $this->admin('PUT', '/api/v1/admin/news/'.$id, $this->body(['status' => 'draft', ...$texts]));
+        self::assertResponseIsSuccessful();
+
+        $this->admin('GET', '/api/v1/admin/news/'.$id);
+        foreach ($texts as $field => $expected) {
+            self::assertSame($expected, $this->data()[$field]);
+        }
+    }
+
     public function testManualSeoIsChangedOnlyByAdministration(): void
     {
         $id = $this->news(['status' => 'published']);
