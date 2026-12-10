@@ -75,6 +75,11 @@ final readonly class PublicSeoService
      */
     public function seo(SeoPageType $pageType, ?string $gameSlug, Locale $locale): PublicSeo
     {
+        // The slug goes into the cache key, which forbids characters such as ":" and "/"; such a game cannot exist.
+        if (SeoPageType::Game === $pageType && 1 !== preg_match(Game::SLUG_PATTERN, $gameSlug ?? '')) {
+            throw new NotFound('Game', $gameSlug ?? '');
+        }
+
         $key = \sprintf('seo.%s.%s.%s', $pageType->value, $gameSlug ?? '-', $locale->value);
 
         return $this->cache->get($key, function (CacheEntry $entry) use ($pageType, $gameSlug, $locale): PublicSeo {
@@ -84,7 +89,7 @@ final readonly class PublicSeoService
             $game = null;
 
             if (SeoPageType::Game === $pageType) {
-                $game = $this->catalog->findActiveGame($gameSlug ?? '') ?? throw new NotFound('Game', $gameSlug ?? '');
+                $game = $this->catalog->findActiveGame($gameSlug) ?? throw new NotFound('Game', $gameSlug);
             }
 
             return $this->resolve($pageType, $game, $locale);
