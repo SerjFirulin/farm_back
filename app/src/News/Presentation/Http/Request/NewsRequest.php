@@ -6,6 +6,7 @@ namespace App\News\Presentation\Http\Request;
 
 use App\News\Application\Admin\NewsData;
 use App\News\Domain\Model\NewsContent;
+use App\News\Domain\Model\NewsSeo;
 use App\News\Domain\Model\NewsStatus;
 use App\Shared\Presentation\Http\Request\LocalizedTextRequest;
 use App\Shared\Presentation\Http\Request\LongLocalizedTextRequest;
@@ -36,6 +37,18 @@ final readonly class NewsRequest
         /** Uploaded image id; null removes the image. */
         #[Assert\Positive]
         public ?int $imageId = null,
+
+        /** Manual SEO title; an empty language is generated on the site. */
+        #[Assert\Valid]
+        public ?NewsSeoTitleRequest $metaTitle = null,
+
+        /** Manual SEO description; an empty language is generated on the site. */
+        #[Assert\Valid]
+        public ?NewsSeoTextRequest $metaDescription = null,
+
+        /** Manual SEO keywords, comma-separated; an empty language is generated on the site. */
+        #[Assert\Valid]
+        public ?NewsSeoTextRequest $metaKeywords = null,
     ) {
     }
 
@@ -43,6 +56,7 @@ final readonly class NewsRequest
     {
         return new NewsData(
             new NewsContent($this->title->toLocalizedText(), $this->shortDescription?->toLocalizedText(), $this->content->toLocalizedText()),
+            new NewsSeo($this->metaTitle?->toLocalizedText(), $this->metaDescription?->toLocalizedText(), $this->metaKeywords?->toLocalizedText()),
             NewsStatus::from($this->status),
             $this->publishedAt,
             $this->likesCount,

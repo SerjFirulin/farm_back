@@ -5276,6 +5276,40 @@
                 },
                 "type": "object"
             },
+            "NewsSeoTitleRequest": {
+                "properties": {
+                    "ru": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null,
+                        "maxLength": 255
+                    },
+                    "en": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null,
+                        "maxLength": 255
+                    }
+                },
+                "type": "object"
+            },
+            "NewsSeoTextRequest": {
+                "properties": {
+                    "ru": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null,
+                        "maxLength": 500
+                    },
+                    "en": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null,
+                        "maxLength": 500
+                    }
+                },
+                "type": "object"
+            },
             "NewsRequest": {
                 "required": [
                     "title",
@@ -5330,6 +5364,54 @@
                         "default": null,
                         "minimum": 0,
                         "exclusiveMinimum": true
+                    },
+                    "meta_title": {
+                        "title": "Manual SEO title; an empty language is generated on the site.",
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/NewsSeoTitleRequest"
+                            },
+                            {
+                                "type": "object",
+                                "nullable": true,
+                                "enum": [
+                                    null
+                                ]
+                            }
+                        ],
+                        "default": null
+                    },
+                    "meta_description": {
+                        "title": "Manual SEO description; an empty language is generated on the site.",
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/NewsSeoTextRequest"
+                            },
+                            {
+                                "type": "object",
+                                "nullable": true,
+                                "enum": [
+                                    null
+                                ]
+                            }
+                        ],
+                        "default": null
+                    },
+                    "meta_keywords": {
+                        "title": "Manual SEO keywords, comma-separated; an empty language is generated on the site.",
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/NewsSeoTextRequest"
+                            },
+                            {
+                                "type": "object",
+                                "nullable": true,
+                                "enum": [
+                                    null
+                                ]
+                            }
+                        ],
+                        "default": null
                     }
                 },
                 "type": "object"
@@ -6753,6 +6835,27 @@
                                 ]
                             }
                         ]
+                    },
+                    "meta_title": {
+                        "type": "object",
+                        "nullable": true,
+                        "additionalProperties": {
+                            "type": "string"
+                        }
+                    },
+                    "meta_description": {
+                        "type": "object",
+                        "nullable": true,
+                        "additionalProperties": {
+                            "type": "string"
+                        }
+                    },
+                    "meta_keywords": {
+                        "type": "object",
+                        "nullable": true,
+                        "additionalProperties": {
+                            "type": "string"
+                        }
                     },
                     "created_at": {
                         "type": "string",

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+    <embeddable name="App\News\Domain\Model\NewsSeo">
+        <field name="metaTitle" column="meta_title" type="localized_text" nullable="true"/>
+        <field name="metaDescription" column="meta_description" type="localized_text" nullable="true"/>
+        <field name="metaKeywords" column="meta_keywords" type="localized_text" nullable="true"/>
+    </embeddable>
+</doctrine-mapping>

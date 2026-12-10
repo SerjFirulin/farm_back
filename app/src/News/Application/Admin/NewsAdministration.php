@@ -28,7 +28,7 @@ final readonly class NewsAdministration
     public function create(NewsData $data): News
     {
         $now = $this->clock->now();
-        $news = new News($data->content, $data->status, $data->publishedAt, $data->likesCount, $now);
+        $news = new News($data->content, $data->seo, $data->status, $data->publishedAt, $data->likesCount, $now);
         $news->changeImage($this->media->find($data->imageId), $now);
         $this->news->save($news);
         $this->cache->invalidateTags([NewsCacheTags::NEWS]);
@@ -40,7 +40,7 @@ final readonly class NewsAdministration
     {
         $news = $this->get($id);
         $now = $this->clock->now();
-        $news->update($data->content, $data->status, $data->publishedAt, $data->likesCount, $now);
+        $news->update($data->content, $data->seo, $data->status, $data->publishedAt, $data->likesCount, $now);
         $news->changeImage($this->media->find($data->imageId), $now);
         $this->news->save($news);
         $this->cache->invalidateTags([NewsCacheTags::NEWS]);

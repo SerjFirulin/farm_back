@@ -19,6 +19,7 @@
         <field name="updatedAt" column="updated_at" type="datetime_immutable"/>
 
         <embedded name="content" class="App\News\Domain\Model\NewsContent" use-column-prefix="false"/>
+        <embedded name="seo" class="App\News\Domain\Model\NewsSeo" use-column-prefix="false"/>
 
         <many-to-one field="image" target-entity="App\Media\Domain\Model\MediaFile">
             <join-column name="image_id" referenced-column-name="id" nullable="true"/>

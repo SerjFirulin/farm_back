@@ -313,6 +313,7 @@ const { data, error } = await apiClient('ru').GET('/api/v1/games/{slug}/catalog'
 ```html
 <title>{meta_title}</title>
 <meta name="description" content="{meta_description}">
+<meta name="keywords" content="{meta_keywords}">
 <meta name="robots" content="{robots}">
 <link rel="canonical" href="{canonical_url}">
 <!-- для каждого alternates[i]: -->
@@ -322,7 +323,7 @@ const { data, error } = await apiClient('ru').GET('/api/v1/games/{slug}/catalog'
 <meta property="og:image" content="{og_image_url}">
 ```
 
-У страницы новости (`news_item`) `meta_title`, `og_title` и `h1` — заголовок новости, `meta_description` и `og_description` — краткое описание (если его нет — описание по умолчанию из настроек), `og_image_url` — картинка новости. Неопубликованная новость — `404`.
+У страницы новости (`news_item`) `meta_title`, `meta_description` и `meta_keywords` всегда заполнены: это значение из админки на языке запроса, а если его нет — собранное из новости. `og_title` и `og_description` равны `meta_title` и `meta_description`, `h1` — полный заголовок новости, `og_image_url` — картинка новости. Значения — обычный текст: экранируйте их при выводе, не вставляйте как HTML. Неопубликованная новость — `404`.
 
 Пустые (`null`) поля не выводите. `h1` — заголовок страницы. canonical и hreflang появляются, когда администратор задал адрес сайта в настройках.
 
@@ -393,6 +394,10 @@ const { data, error } = await apiClient('ru').GET('/api/v1/games/{slug}/catalog'
 - `custom_attributes: [{key, type, label, value, position}]` — свои поля сервера вне шаблона (`text`, `number`, `boolean`, `date`).
 
 Ошибки значений — `422 invalid_attributes`, `violations[].field` = `attributes.{key}`.
+
+### SEO новости
+
+Поля `meta_title` (до 255 символов), `meta_description` и `meta_keywords` (до 500) в `news`: `{"ru": "...", "en": "..."}` или `null`. Можно заполнить любой один язык; `null`, пустая строка и пробелы — «сформировать автоматически». Ответ содержит только ручные значения. `PUT` заменяет новость целиком: не переданное поле очистится, поэтому отправляйте все три.
 
 ### Группы каталога
 
