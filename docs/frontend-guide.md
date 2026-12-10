@@ -65,6 +65,7 @@ docker compose exec php php bin/console app:admin:create admin@example.com --rol
 | Новости | `/{locale}/news` |
 | Новость | `/{locale}/news/{id}` → `/ru/news/5` |
 | Страница игры | `/{locale}/games/{slug}` → `/ru/games/lineage-2` |
+| Страница хроники | `/{locale}/games/{slug}/{chronicle}` → `/ru/games/lineage-2/interlude`, дальше `?page=2` |
 
 На эти адреса бэкенд строит canonical, hreflang и sitemap. Отдельных страниц серверов нет. Фильтры каталога — GET-параметры страницы игры.
 
@@ -287,7 +288,21 @@ const { data, error } = await apiClient('ru').GET('/api/v1/games/{slug}/catalog'
 
    Неизвестный фильтр или значение — `422 invalid_filters`. Отправляйте только то, что пришло из `/filters`.
 
-Страница с параметрами фильтра не индексируется отдельно: canonical из `/seo` всегда указывает на страницу игры без параметров.
+Страница с параметрами фильтра не индексируется отдельно: canonical из `/seo` всегда указывает на страницу игры без параметров. Для поиска у хроник есть свои страницы.
+
+### Страницы хроник
+
+| Что | Запрос |
+|---|---|
+| Ссылки на хроники (только те, где есть серверы) | `GET /api/v1/games/{slug}/chronicles` → `[{code, name, servers_count}]` |
+| Данные страницы | `GET /api/v1/games/{slug}/chronicles/{chronicle}` → `game`, `code`, `name`, `servers_count`, `text_title`, `text` |
+| Серверы страницы | `GET /api/v1/games/{slug}/servers?chronicles={chronicle}&sort=likes_count&order=desc&page=1&per_page=30` |
+| SEO страницы | `GET /api/v1/seo?page=chronicle&slug={slug}&chronicle={chronicle}&list_page=1` |
+
+1. Сначала запросите данные страницы: неизвестная хроника, другой регистр или выключенная игра — `404`. `/servers` на неизвестную хронику отвечает `422`.
+2. `text` — **обычный текст, не HTML**: выводите его текстовыми узлами, абзацы разделяет пустая строка. `text_title` — заголовок H2. Оба показывайте под списком и только на первой странице.
+3. Номер страницы из адреса — целое от 1 до 2147483647, иначе считайте его первой страницей. Передавайте его в `/servers` как `page`, в `/seo` как `list_page`.
+4. `servers_count: 0` — хроника пустая: покажите сообщение. `robots` из `/seo` будет `noindex,follow`.
 
 ### Лайки
 
@@ -308,7 +323,7 @@ const { data, error } = await apiClient('ru').GET('/api/v1/games/{slug}/catalog'
 
 ### SEO
 
-`GET /api/v1/seo?page=home|news|game|news_item` (для `game` добавьте `&slug=...`, для `news_item` — `&id=...`) → `meta_title`, `meta_description`, `meta_keywords`, `h1`, `canonical_url`, `robots`, `og_title`, `og_description`, `og_image_url`, `alternates`.
+`GET /api/v1/seo?page=home|news|game|chronicle|news_item` (для `game` добавьте `&slug=...`, для `chronicle` — `&slug=...&chronicle=...&list_page=...`, для `news_item` — `&id=...`) → `meta_title`, `meta_description`, `meta_keywords`, `h1`, `canonical_url`, `robots`, `og_title`, `og_description`, `og_image_url`, `alternates`.
 
 ```html
 <title>{meta_title}</title>
@@ -394,6 +409,12 @@ const { data, error } = await apiClient('ru').GET('/api/v1/games/{slug}/catalog'
 - `custom_attributes: [{key, type, label, value, position}]` — свои поля сервера вне шаблона (`text`, `number`, `boolean`, `date`).
 
 Ошибки значений — `422 invalid_attributes`, `violations[].field` = `attributes.{key}`.
+
+### SEO страницы хроники
+
+`PUT seo` с `page: "chronicle"`, `game_id` и `chronicle` (код хроники, до 43 символов). Кроме обычных SEO-полей принимает `text_title` и `text`: `{"ru": "...", "en": "..."}` или `null`, обычный текст, не HTML. Для других страниц `chronicle`, `text_title` и `text` не передавайте или передавайте `null`, иначе `422 invalid_seo_page`. `PUT` заменяет запись целиком.
+
+Коды хроник для формы берите из `GET attribute-templates?game_id=`: варианты поля `chronicles` с `filterable: true`. Если у игры нет такой хроники — `422 unknown_chronicle`. Если хронику убрали из шаблона, её запись остаётся в списке, и её можно удалить. Фильтр списка: `GET seo?page_type=chronicle`.
 
 ### SEO новости
 

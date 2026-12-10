@@ -18,6 +18,8 @@ final readonly class SeoFieldsData
         public ?int $ogImageId,
         public ?string $canonicalUrl,
         public ?string $robots,
+        public ?LocalizedText $textTitle,
+        public ?LocalizedText $text,
     ) {
     }
 }

@@ -7,6 +7,7 @@ namespace App\Catalog\Presentation\Http\Public;
 use App\Catalog\Application\Public\PublicCatalog;
 use App\Catalog\Application\Public\ServerSort;
 use App\Catalog\Application\Public\View\Catalog;
+use App\Catalog\Application\Public\View\PublicChronicle;
 use App\Catalog\Application\Public\View\PublicFilter;
 use App\Catalog\Application\Public\View\PublicGame;
 use App\Catalog\Application\Public\View\PublicServer;
@@ -68,6 +69,16 @@ final class GameCatalogController extends ApiController
     public function filters(string $slug): JsonResponse
     {
         return $this->data($this->catalog->filters($slug, $this->locale->current()));
+    }
+
+    /**
+     * Chronicles with at least one visible server, for links to chronicle pages.
+     */
+    #[DataResponse(PublicChronicle::class, description: 'Only chronicles with visible servers. 404 when the game is missing or inactive.', isList: true)]
+    #[Route('/{slug}/chronicles', requirements: ['slug' => self::SLUG], methods: ['GET'])]
+    public function chronicles(string $slug): JsonResponse
+    {
+        return $this->data($this->catalog->chronicles($slug, $this->locale->current()));
     }
 
     /**

@@ -8,7 +8,8 @@ use App\Seo\Domain\Model\SeoPageType;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
- * ?page=home | news | game&slug=lineage-2 | news_item&id=5 (slug only for the game page, id only for a single news).
+ * ?page=home | news | game&slug=lineage-2 | chronicle&slug=lineage-2&chronicle=interlude&list_page=2 | news_item&id=5.
+ * "page" is the page type, so the page number of the chronicle server list is "list_page".
  */
 final readonly class SeoPageQuery
 {
@@ -27,6 +28,11 @@ final readonly class SeoPageQuery
 
         #[Assert\Range(min: 1, max: self::MAX_ID)]
         public ?int $id = null,
+
+        public ?string $chronicle = null,
+
+        #[Assert\Range(min: 1, max: self::MAX_ID)]
+        public int $listPage = 1,
     ) {
     }
 

@@ -2021,6 +2021,49 @@
                 }
             }
         },
+        "/api/v1/games/{slug}/chronicles": {
+            "get": {
+                "tags": [
+                    "Catalog"
+                ],
+                "summary": "Chronicles with at least one visible server, for links to chronicle pages.",
+                "operationId": "get_app_catalog_presentation_http_public_gamecatalog_chronicles",
+                "parameters": [
+                    {
+                        "name": "slug",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "[a-z0-9]+(?:-[a-z0-9]+)*"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Only chronicles with visible servers. 404 when the game is missing or inactive.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/PublicChronicle"
+                                            }
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/games/{slug}/servers": {
             "get": {
                 "tags": [
@@ -3739,7 +3782,8 @@
                             "enum": [
                                 "home",
                                 "news",
-                                "game"
+                                "game",
+                                "chronicle"
                             ]
                         }
                     }
@@ -3814,7 +3858,7 @@
                 },
                 "responses": {
                     "200": {
-                        "description": "422 invalid_seo_page when game_id does not match the page.",
+                        "description": "422 invalid_seo_page when game_id, chronicle or the text does not match the page; 422 unknown_chronicle when the game has no such chronicle.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -3911,6 +3955,55 @@
                 ]
             }
         },
+        "/api/v1/games/{slug}/chronicles/{chronicle}": {
+            "get": {
+                "tags": [
+                    "Catalog"
+                ],
+                "summary": "Chronicle page. Its servers: GET /games/{slug}/servers?chronicles={chronicle}&sort=likes_count&order=desc.",
+                "operationId": "get_app_seo_presentation_http_public_chroniclepage_page",
+                "parameters": [
+                    {
+                        "name": "slug",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "[a-z0-9]+(?:-[a-z0-9]+)*"
+                        }
+                    },
+                    {
+                        "name": "chronicle",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "[a-z0-9]+(?:[-_][a-z0-9]+)*"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The text is plain, not HTML. 404 when the game is missing or inactive, or has no such chronicle (case-sensitive).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/PublicChroniclePage"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/seo": {
             "get": {
                 "tags": [
@@ -3929,6 +4022,7 @@
                                 "home",
                                 "news",
                                 "game",
+                                "chronicle",
                                 "news_item"
                             ]
                         }
@@ -3955,11 +4049,32 @@
                             "maximum": 2147483647,
                             "minimum": 1
                         }
+                    },
+                    {
+                        "name": "chronicle",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "nullable": true,
+                            "default": null
+                        }
+                    },
+                    {
+                        "name": "list_page",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "default": 1,
+                            "maximum": 2147483647,
+                            "minimum": 1
+                        }
                     }
                 ],
                 "responses": {
                     "200": {
-                        "description": "404 when the game is missing or inactive, or the news is missing or not published.",
+                        "description": "404 when the game is missing or inactive, the game has no such chronicle, or the news is missing or not published.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -5440,7 +5555,8 @@
                         "enum": [
                             "home",
                             "news",
-                            "game"
+                            "game",
+                            "chronicle"
                         ]
                     }
                 },
@@ -5456,7 +5572,8 @@
                         "enum": [
                             "home",
                             "news",
-                            "game"
+                            "game",
+                            "chronicle"
                         ]
                     },
                     "game_id": {
@@ -5579,6 +5696,43 @@
                             "index,nofollow",
                             "noindex,nofollow"
                         ]
+                    },
+                    "chronicle": {
+                        "type": "string",
+                        "pattern": "[a-z0-9]+(?:[-_][a-z0-9]+)*",
+                        "nullable": true,
+                        "default": null,
+                        "maxLength": 43
+                    },
+                    "text_title": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/LocalizedTextRequest"
+                            },
+                            {
+                                "type": "object",
+                                "nullable": true,
+                                "enum": [
+                                    null
+                                ]
+                            }
+                        ],
+                        "default": null
+                    },
+                    "text": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/LocalizedTextRequest"
+                            },
+                            {
+                                "type": "object",
+                                "nullable": true,
+                                "enum": [
+                                    null
+                                ]
+                            }
+                        ],
+                        "default": null
                     }
                 },
                 "type": "object"
@@ -5592,6 +5746,7 @@
                             "home",
                             "news",
                             "game",
+                            "chronicle",
                             "news_item"
                         ]
                     },
@@ -5605,6 +5760,17 @@
                         "type": "integer",
                         "nullable": true,
                         "default": null,
+                        "maximum": 2147483647,
+                        "minimum": 1
+                    },
+                    "chronicle": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null
+                    },
+                    "list_page": {
+                        "type": "integer",
+                        "default": 1,
                         "maximum": 2147483647,
                         "minimum": 1
                     }
@@ -6499,6 +6665,25 @@
                 },
                 "type": "object"
             },
+            "PublicChronicle": {
+                "required": [
+                    "code",
+                    "name",
+                    "servers_count"
+                ],
+                "properties": {
+                    "code": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "servers_count": {
+                        "type": "integer"
+                    }
+                },
+                "type": "object"
+            },
             "PageStatus": {
                 "type": "string",
                 "enum": [
@@ -6929,7 +7114,8 @@
                 "enum": [
                     "home",
                     "news",
-                    "game"
+                    "game",
+                    "chronicle"
                 ]
             },
             "SeoEntryView": {
@@ -6947,6 +7133,10 @@
                     },
                     "game_id": {
                         "type": "integer",
+                        "nullable": true
+                    },
+                    "chronicle": {
+                        "type": "string",
                         "nullable": true
                     },
                     "meta_title": {
@@ -6971,6 +7161,20 @@
                         }
                     },
                     "h1": {
+                        "type": "object",
+                        "nullable": true,
+                        "additionalProperties": {
+                            "type": "string"
+                        }
+                    },
+                    "text_title": {
+                        "type": "object",
+                        "nullable": true,
+                        "additionalProperties": {
+                            "type": "string"
+                        }
+                    },
+                    "text": {
                         "type": "object",
                         "nullable": true,
                         "additionalProperties": {
@@ -7016,6 +7220,37 @@
                     "updated_at": {
                         "type": "string",
                         "format": "date-time"
+                    }
+                },
+                "type": "object"
+            },
+            "PublicChroniclePage": {
+                "required": [
+                    "game",
+                    "code",
+                    "name",
+                    "servers_count"
+                ],
+                "properties": {
+                    "game": {
+                        "$ref": "#/components/schemas/PublicGame"
+                    },
+                    "code": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "servers_count": {
+                        "type": "integer"
+                    },
+                    "text_title": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "text": {
+                        "type": "string",
+                        "nullable": true
                     }
                 },
                 "type": "object"

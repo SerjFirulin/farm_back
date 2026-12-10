@@ -51,11 +51,11 @@ final class SeoAdminController extends ApiController
     /**
      * Creates or replaces the SEO of the page given in the body.
      */
-    #[DataResponse(SeoEntryView::class, description: '422 invalid_seo_page when game_id does not match the page.')]
+    #[DataResponse(SeoEntryView::class, description: '422 invalid_seo_page when game_id, chronicle or the text does not match the page; 422 unknown_chronicle when the game has no such chronicle.')]
     #[Route('', methods: ['PUT'])]
     public function save(#[MapRequestPayload] SeoEntryRequest $request): JsonResponse
     {
-        return $this->data($this->view($this->seo->save($request->pageType(), $request->gameId, $request->toData())));
+        return $this->data($this->view($this->seo->save($request->pageType(), $request->gameId, $request->chronicle, $request->toData())));
     }
 
     #[DataResponse(SeoEntryView::class)]

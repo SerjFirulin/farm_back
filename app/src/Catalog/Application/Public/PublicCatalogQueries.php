@@ -48,6 +48,8 @@ interface PublicCatalogQueries
      */
     public function searchVisibleServers(Game $game, \DateTimeImmutable $now, ServerCriteria $criteria, PageRequest $request): Page;
 
+    public function countVisibleServers(Game $game, \DateTimeImmutable $now, AttributeFilter $filter): int;
+
     /**
      * @return list<AttributeTemplate>
      */
