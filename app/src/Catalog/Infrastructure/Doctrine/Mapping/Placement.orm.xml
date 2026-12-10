@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+    <entity name="App\Catalog\Domain\Model\Placement" table="placements">
+        <indexes>
+            <!-- Lookup of ended active placements by the expiration job. -->
+            <index name="idx_placements_status_expires_at" columns="status,expires_at"/>
+        </indexes>
+
+        <unique-constraints>
+            <!-- One active placement per server and group. The predicate is written in the form PostgreSQL
+                 normalizes it to, otherwise schema comparison reports a permanent difference. -->
+            <unique-constraint name="uniq_placements_active_server_group" columns="server_id,group_id">
+                <options>
+                    <option name="where">((status)::text = 'active'::text)</option>
+                </options>
+            </unique-constraint>
+        </unique-constraints>
+
+        <id name="id" type="integer">
+            <generator strategy="IDENTITY"/>
+        </id>
+
+        <field name="status" type="string" length="16" enum-type="App\Catalog\Domain\Model\PlacementStatus"/>
+        <field name="createdAt" column="created_at" type="datetime_immutable"/>
+        <field name="updatedAt" column="updated_at" type="datetime_immutable"/>
+
+        <embedded name="terms" class="App\Catalog\Domain\Model\PlacementTerms" use-column-prefix="false"/>
+
+        <many-to-one field="server" target-entity="App\Catalog\Domain\Model\Server">
+            <join-column name="server_id" referenced-column-name="id" nullable="false"/>
+        </many-to-one>
+
+        <many-to-one field="group" target-entity="App\Catalog\Domain\Model\ServerGroup">
+            <join-column name="group_id" referenced-column-name="id" nullable="false"/>
+        </many-to-one>
+    </entity>
+</doctrine-mapping>

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+    <entity name="App\Catalog\Domain\Model\Server" table="servers">
+        <id name="id" type="integer">
+            <generator strategy="IDENTITY"/>
+        </id>
+
+        <field name="attributeValues" column="attribute_values" type="json">
+            <options>
+                <option name="jsonb">true</option>
+            </options>
+        </field>
+        <field name="customAttributes" column="custom_attributes" type="json">
+            <options>
+                <option name="jsonb">true</option>
+            </options>
+        </field>
+        <field name="active" column="is_active" type="boolean"/>
+        <field name="createdAt" column="created_at" type="datetime_immutable"/>
+        <field name="updatedAt" column="updated_at" type="datetime_immutable"/>
+
+        <embedded name="profile" class="App\Catalog\Domain\Model\ServerProfile" use-column-prefix="false"/>
+
+        <many-to-one field="game" target-entity="App\Catalog\Domain\Model\Game">
+            <join-column name="game_id" referenced-column-name="id" nullable="false"/>
+        </many-to-one>
+
+        <many-to-one field="template" target-entity="App\Catalog\Domain\Model\AttributeTemplate">
+            <join-column name="template_id" referenced-column-name="id" nullable="true"/>
+        </many-to-one>
+
+        <many-to-one field="logo" target-entity="App\Media\Domain\Model\MediaFile">
+            <join-column name="logo_id" referenced-column-name="id" nullable="true"/>
+        </many-to-one>
+    </entity>
+</doctrine-mapping>

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+    <entity name="App\News\Domain\Model\News" table="news">
+        <indexes>
+            <!-- Public list: published news ordered by publication date. -->
+            <index name="idx_news_status_published_at" columns="status,published_at"/>
+        </indexes>
+
+        <id name="id" type="integer">
+            <generator strategy="IDENTITY"/>
+        </id>
+
+        <field name="status" type="string" length="16" enum-type="App\News\Domain\Model\NewsStatus"/>
+        <field name="publishedAt" column="published_at" type="datetime_immutable" nullable="true"/>
+        <field name="likesCount" column="likes_count" type="integer"/>
+        <field name="createdAt" column="created_at" type="datetime_immutable"/>
+        <field name="updatedAt" column="updated_at" type="datetime_immutable"/>
+
+        <embedded name="content" class="App\News\Domain\Model\NewsContent" use-column-prefix="false"/>
+
+        <many-to-one field="image" target-entity="App\Media\Domain\Model\MediaFile">
+            <join-column name="image_id" referenced-column-name="id" nullable="true"/>
+        </many-to-one>
+    </entity>
+</doctrine-mapping>

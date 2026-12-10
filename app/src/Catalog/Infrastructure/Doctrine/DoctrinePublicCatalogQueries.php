@@ -1,0 +1,276 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Infrastructure\Doctrine;
+
+use App\Catalog\Application\Public\AttributeFilter;
+use App\Catalog\Application\Public\PublicCatalogQueries;
+use App\Catalog\Application\Public\ServerCriteria;
+use App\Catalog\Application\Public\ServerSort;
+use App\Catalog\Domain\Model\AttributeTemplate;
+use App\Catalog\Domain\Model\AttributeType;
+use App\Catalog\Domain\Model\Game;
+use App\Catalog\Domain\Model\Placement;
+use App\Catalog\Domain\Model\PlacementStatus;
+use App\Catalog\Domain\Model\PlacementType;
+use App\Catalog\Domain\Model\Server;
+use App\Catalog\Domain\Model\ServerGroup;
+use App\Shared\Domain\Pagination\Page;
+use App\Shared\Domain\Pagination\PageRequest;
+use Doctrine\DBAL\Query\QueryBuilder;
+use Doctrine\DBAL\Types\Types;
+use Doctrine\ORM\EntityManagerInterface;
+
+final readonly class DoctrinePublicCatalogQueries implements PublicCatalogQueries
+{
+    private const array SORT_COLUMNS = [
+        ServerSort::CreatedAt->value => 's.created_at',
+        ServerSort::OpeningDate->value => 's.opening_date',
+        ServerSort::LikesCount->value => 's.likes_count',
+        ServerSort::Online->value => 's.online',
+        ServerSort::Name->value => 'LOWER(s.name)',
+    ];
+
+    public function __construct(
+        private EntityManagerInterface $entityManager,
+    ) {
+    }
+
+    public function activeGames(): array
+    {
+        return $this->entities(Game::class, $this->entityManager->createQueryBuilder()
+            ->select('g', 'l')
+            ->from(Game::class, 'g')
+            ->leftJoin('g.logo', 'l')
+            ->where('g.active = true')
+            ->orderBy('g.position', 'ASC')
+            ->addOrderBy('g.id', 'ASC')
+            ->getQuery()
+            ->getResult());
+    }
+
+    public function findActiveGame(string $slug): ?Game
+    {
+        return $this->entityManager->getRepository(Game::class)->findOneBy(['slug' => $slug, 'active' => true]);
+    }
+
+    public function activeGroups(Game $game): array
+    {
+        return $this->entities(ServerGroup::class, $this->entityManager->createQueryBuilder()
+            ->select('g')
+            ->from(ServerGroup::class, 'g')
+            ->where('g.game = :game')
+            ->andWhere('g.active = true')
+            ->orderBy('g.position', 'ASC')
+            ->addOrderBy('g.id', 'ASC')
+            ->setParameter('game', $game)
+            ->getQuery()
+            ->getResult());
+    }
+
+    public function currentPlacements(Game $game, \DateTimeImmutable $now): array
+    {
+        return $this->entities(Placement::class, $this->entityManager->createQueryBuilder()
+            ->select('p', 's', 'g', 't', 'sl')
+            ->addSelect('CASE WHEN p.terms.type = :premium THEN 0 ELSE 1 END AS HIDDEN typeOrder')
+            ->from(Placement::class, 'p')
+            ->join('p.server', 's')
+            ->join('p.group', 'g')
+            ->leftJoin('s.template', 't')
+            ->leftJoin('s.logo', 'sl')
+            ->where('g.game = :game')
+            ->andWhere('g.active = true')
+            ->andWhere('s.active = true')
+            ->andWhere('p.status = :active')
+            ->andWhere('p.terms.startsAt <= :now')
+            ->andWhere('p.terms.expiresAt > :now')
+            ->orderBy('g.position', 'ASC')
+            ->addOrderBy('g.id', 'ASC')
+            ->addOrderBy('typeOrder', 'ASC')
+            ->addOrderBy('p.terms.position', 'ASC')
+            ->addOrderBy('p.createdAt', 'DESC')
+            ->addOrderBy('p.id', 'DESC')
+            ->setParameter('game', $game)
+            ->setParameter('premium', PlacementType::Premium->value)
+            ->setParameter('active', PlacementStatus::Active->value)
+            ->setParameter('now', $now, Types::DATETIME_IMMUTABLE)
+            ->getQuery()
+            ->getResult());
+    }
+
+    public function findVisibleServer(int $id, \DateTimeImmutable $now): ?Server
+    {
+        $server = $this->entityManager->find(Server::class, $id);
+
+        if (null === $server || !$server->game()->isActive()) {
+            return null;
+        }
+
+        $visible = $this->visibleServersQuery($server->game(), $now, new ServerCriteria(null, ServerSort::CreatedAt, true, []))
+            ->select('1')
+            ->andWhere('s.id = :serverId')
+            ->setParameter('serverId', $id)
+            ->executeQuery()
+            ->fetchOne();
+
+        return false === $visible ? null : $server;
+    }
+
+    public function searchVisibleServers(Game $game, \DateTimeImmutable $now, ServerCriteria $criteria, PageRequest $request): Page
+    {
+        $query = $this->visibleServersQuery($game, $now, $criteria);
+
+        $total = self::toInt((clone $query)->select('COUNT(*)')->executeQuery()->fetchOne());
+
+        $ids = (clone $query)
+            ->select('s.id')
+            ->orderBy(self::SORT_COLUMNS[$criteria->sort->value].($criteria->descending ? ' DESC NULLS LAST' : ' ASC NULLS LAST'))
+            ->addOrderBy('s.id', $criteria->descending ? 'DESC' : 'ASC')
+            ->setFirstResult($request->offset())
+            ->setMaxResults($request->perPage)
+            ->executeQuery()
+            ->fetchFirstColumn();
+
+        $ids = array_map(self::toInt(...), $ids);
+
+        if ([] === $ids) {
+            return new Page([], $total, $request);
+        }
+
+        $byId = [];
+
+        foreach ($this->entities(Server::class, $this->entityManager->createQueryBuilder()
+            ->select('s', 't', 'l')
+            ->from(Server::class, 's')
+            ->leftJoin('s.template', 't')
+            ->leftJoin('s.logo', 'l')
+            ->where('s.id IN (:ids)')
+            ->setParameter('ids', $ids)
+            ->getQuery()
+            ->getResult()) as $server) {
+            $byId[$server->id()] = $server;
+        }
+
+        $servers = [];
+
+        foreach ($ids as $id) {
+            if (isset($byId[$id])) {
+                $servers[] = $byId[$id];
+            }
+        }
+
+        return new Page($servers, $total, $request);
+    }
+
+    public function templates(Game $game): array
+    {
+        return $this->entities(AttributeTemplate::class, $this->entityManager->createQueryBuilder()
+            ->select('t')
+            ->from(AttributeTemplate::class, 't')
+            ->where('t.game = :game')
+            ->orderBy('t.id', 'ASC')
+            ->setParameter('game', $game)
+            ->getQuery()
+            ->getResult());
+    }
+
+    public function nextVisibilityChange(Game $game, \DateTimeImmutable $now): ?\DateTimeImmutable
+    {
+        $next = $this->entityManager->getConnection()->createQueryBuilder()
+            ->select('MIN(CASE WHEN p.starts_at > :now THEN p.starts_at ELSE p.expires_at END)')
+            ->from('placements', 'p')
+            ->join('p', 'server_groups', 'g', 'g.id = p.group_id')
+            ->where('g.game_id = :game')
+            ->andWhere('p.status = :active')
+            ->andWhere('p.expires_at > :now')
+            ->setParameter('game', $game->id())
+            ->setParameter('active', PlacementStatus::Active->value)
+            ->setParameter('now', $now, Types::DATETIME_IMMUTABLE)
+            ->executeQuery()
+            ->fetchOne();
+
+        if (!\is_string($next)) {
+            return null;
+        }
+
+        return new \DateTimeImmutable($next, $now->getTimezone());
+    }
+
+    private function visibleServersQuery(Game $game, \DateTimeImmutable $now, ServerCriteria $criteria): QueryBuilder
+    {
+        $query = $this->entityManager->getConnection()->createQueryBuilder()
+            ->from('servers', 's')
+            ->where('s.game_id = :game')
+            ->andWhere('s.is_active = true')
+            ->andWhere(
+                'EXISTS (SELECT 1 FROM placements p JOIN server_groups g ON g.id = p.group_id
+                    WHERE p.server_id = s.id AND p.status = :active AND p.starts_at <= :now AND p.expires_at > :now AND g.is_active = true)',
+            )
+            ->setParameter('game', $game->id())
+            ->setParameter('active', PlacementStatus::Active->value)
+            ->setParameter('now', $now, Types::DATETIME_IMMUTABLE);
+
+        if (null !== $criteria->search) {
+            $query->andWhere('LOWER(s.name) LIKE :search')
+                ->setParameter('search', '%'.addcslashes(mb_strtolower($criteria->search), '%_\\').'%');
+        }
+
+        foreach ($criteria->filters as $index => $filter) {
+            $alternatives = [];
+
+            foreach ($filter->values as $valueIndex => $value) {
+                $parameter = \sprintf('filter_%d_%d', $index, $valueIndex);
+                $alternatives[] = \sprintf('s.attribute_values @> CAST(:%s AS jsonb)', $parameter);
+                $query->setParameter($parameter, json_encode(self::containment($filter, $value), \JSON_THROW_ON_ERROR));
+            }
+
+            $query->andWhere('('.implode(' OR ', $alternatives).')');
+        }
+
+        return $query;
+    }
+
+    /**
+     * @return array<string, string|bool|list<string|bool>>
+     */
+    private static function containment(AttributeFilter $filter, string|bool $value): array
+    {
+        return [$filter->key => AttributeType::MultiSelect === $filter->type ? [$value] : $value];
+    }
+
+    private static function toInt(mixed $value): int
+    {
+        if (\is_int($value) || (\is_string($value) && ctype_digit($value))) {
+            return (int) $value;
+        }
+
+        throw new \LogicException('Expected an integer from the database.');
+    }
+
+    /**
+     * @template T of object
+     *
+     * @param class-string<T> $class
+     *
+     * @return list<T>
+     */
+    private function entities(string $class, mixed $result): array
+    {
+        if (!\is_array($result)) {
+            throw new \LogicException('Query must return a list of entities.');
+        }
+
+        $entities = [];
+
+        foreach ($result as $entity) {
+            if (!$entity instanceof $class) {
+                throw new \LogicException(\sprintf('Expected %s in query result.', $class));
+            }
+
+            $entities[] = $entity;
+        }
+
+        return $entities;
+    }
+}

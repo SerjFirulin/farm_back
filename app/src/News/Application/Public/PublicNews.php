@@ -1,0 +1,113 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\News\Application\Public;
+
+use App\Media\Application\MediaUrls;
+use App\News\Application\NewsCacheTags;
+use App\News\Application\Public\View\PublicNewsItem;
+use App\News\Domain\Model\News;
+use App\Shared\Application\Cache\Cache;
+use App\Shared\Application\Cache\CacheEntry;
+use App\Shared\Application\Exception\NotFound;
+use App\Shared\Domain\Locale;
+use App\Shared\Domain\Pagination\Page;
+use App\Shared\Domain\Pagination\PageRequest;
+use Psr\Clock\ClockInterface;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
+
+/**
+ * Public news list and single news. Both are cached per language for everyone; the "liked" flag of the
+ * current user is added to the cached data with a separate lookup.
+ */
+final readonly class PublicNews
+{
+    private Locale $mainLocale;
+
+    public function __construct(
+        private PublicNewsQueries $queries,
+        private NewsLikesLookup $likes,
+        private MediaUrls $media,
+        private Cache $cache,
+        private ClockInterface $clock,
+        #[Autowire(param: 'app.catalog_cache_ttl')]
+        private int $cacheTtl,
+        #[Autowire(param: 'kernel.default_locale')]
+        string $mainLocale,
+    ) {
+        $this->mainLocale = Locale::from($mainLocale);
+    }
+
+    /**
+     * @return Page<PublicNewsItem>
+     */
+    public function list(Locale $locale, PageRequest $request, ?int $userId): Page
+    {
+        $key = \sprintf('news.list.%s.%d.%d', $locale->value, $request->page, $request->perPage);
+
+        $page = $this->cache->get($key, function (CacheEntry $entry) use ($locale, $request): Page {
+            $now = $this->clock->now();
+            $entry->tag(NewsCacheTags::NEWS);
+
+            $ttl = $this->cacheTtl;
+            $nextPublication = $this->queries->nextPublication($now);
+
+            if (null !== $nextPublication) {
+                $ttl = max(1, min($ttl, $nextPublication->getTimestamp() - $now->getTimestamp()));
+            }
+
+            $entry->expiresAfter($ttl);
+            $published = $this->queries->published($now, $request);
+
+            return new Page(array_map(fn (News $news): PublicNewsItem => $this->item($news, $locale), $published->items), $published->total, $published->request);
+        });
+
+        if (null === $userId || [] === $page->items) {
+            return $page;
+        }
+
+        $liked = array_flip($this->likes->likedNewsIds($userId, array_map(static fn (PublicNewsItem $item): int => $item->id, $page->items)));
+
+        return new Page(
+            array_map(static fn (PublicNewsItem $item): PublicNewsItem => $item->withLiked(isset($liked[$item->id])), $page->items),
+            $page->total,
+            $page->request,
+        );
+    }
+
+    /**
+     * @throws NotFound when the news does not exist or is not published
+     */
+    public function get(int $id, Locale $locale, ?int $userId): PublicNewsItem
+    {
+        $item = $this->cache->get(\sprintf('news.item.%d.%s', $id, $locale->value), function (CacheEntry $entry) use ($id, $locale): PublicNewsItem {
+            $entry->tag(NewsCacheTags::NEWS);
+            $entry->expiresAfter($this->cacheTtl);
+
+            $news = $this->queries->findPublished($id, $this->clock->now()) ?? throw new NotFound('News', $id);
+
+            return $this->item($news, $locale);
+        });
+
+        if (null === $userId) {
+            return $item;
+        }
+
+        return $item->withLiked([] !== $this->likes->likedNewsIds($userId, [$id]));
+    }
+
+    private function item(News $news, Locale $locale): PublicNewsItem
+    {
+        return new PublicNewsItem(
+            $news->id(),
+            $news->title()->resolve($locale, $this->mainLocale),
+            $news->shortDescription()?->resolve($locale, $this->mainLocale),
+            $news->content()->resolve($locale, $this->mainLocale),
+            null === $news->image() ? null : $this->media->url($news->image()),
+            $news->likesCount(),
+            $news->publishedAt() ?? throw new \LogicException('Published news has a publication date.'),
+            false,
+        );
+    }
+}

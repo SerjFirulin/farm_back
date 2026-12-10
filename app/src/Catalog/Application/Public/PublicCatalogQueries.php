@@ -1,0 +1,60 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Application\Public;
+
+use App\Catalog\Domain\Model\AttributeTemplate;
+use App\Catalog\Domain\Model\Game;
+use App\Catalog\Domain\Model\Placement;
+use App\Catalog\Domain\Model\Server;
+use App\Catalog\Domain\Model\ServerGroup;
+use App\Shared\Domain\Pagination\Page;
+use App\Shared\Domain\Pagination\PageRequest;
+
+/**
+ * Read side of the public catalog. A server is visible when it is active and has a current placement:
+ * active status, started (starts_at <= now) and not ended (expires_at > now), in an active group.
+ */
+interface PublicCatalogQueries
+{
+    /**
+     * @return list<Game> active games ordered by position, then id
+     */
+    public function activeGames(): array;
+
+    public function findActiveGame(string $slug): ?Game;
+
+    /**
+     * @return list<ServerGroup> active groups ordered by position, then id
+     */
+    public function activeGroups(Game $game): array;
+
+    /**
+     * Current placements of visible servers in active groups, ordered within each group:
+     * premium by position, then standard by placement creation date, newest first.
+     *
+     * @return list<Placement>
+     */
+    public function currentPlacements(Game $game, \DateTimeImmutable $now): array;
+
+    /**
+     * The server if it is currently shown in the catalog of an active game.
+     */
+    public function findVisibleServer(int $id, \DateTimeImmutable $now): ?Server;
+
+    /**
+     * @return Page<Server>
+     */
+    public function searchVisibleServers(Game $game, \DateTimeImmutable $now, ServerCriteria $criteria, PageRequest $request): Page;
+
+    /**
+     * @return list<AttributeTemplate>
+     */
+    public function templates(Game $game): array;
+
+    /**
+     * Nearest moment after $now when a placement of the game starts or ends, i.e. visibility changes.
+     */
+    public function nextVisibilityChange(Game $game, \DateTimeImmutable $now): ?\DateTimeImmutable;
+}

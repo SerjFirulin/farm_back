@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+    <embeddable name="App\Catalog\Domain\Model\ServerProfile">
+        <field name="name" type="string" length="255"/>
+        <field name="url" type="string" length="2048"/>
+        <field name="description" type="localized_text" nullable="true"/>
+        <field name="likesCount" column="likes_count" type="integer"/>
+        <field name="online" type="integer"/>
+        <field name="maxOnline" column="max_online" type="integer" nullable="true"/>
+        <field name="openingDate" column="opening_date" type="date_immutable" nullable="true"/>
+    </embeddable>
+</doctrine-mapping>

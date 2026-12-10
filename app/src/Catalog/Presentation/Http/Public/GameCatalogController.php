@@ -1,0 +1,111 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Presentation\Http\Public;
+
+use App\Catalog\Application\Public\PublicCatalog;
+use App\Catalog\Application\Public\ServerSort;
+use App\Catalog\Application\Public\View\Catalog;
+use App\Catalog\Application\Public\View\PublicFilter;
+use App\Catalog\Application\Public\View\PublicGame;
+use App\Catalog\Application\Public\View\PublicServer;
+use App\Catalog\Presentation\Http\Request\ServerSearchQuery;
+use App\Shared\Presentation\Http\ApiController;
+use App\Shared\Presentation\Http\ApiProblemException;
+use App\Shared\Presentation\Http\OpenApi\DataResponse;
+use App\Shared\Presentation\Http\OpenApi\ListResponse;
+use App\Shared\Presentation\Http\Request\PaginationQuery;
+use App\Shared\Presentation\Http\RequestLocale;
+use OpenApi\Attributes as OA;
+use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Attribute\MapQueryString;
+use Symfony\Component\Routing\Attribute\Route;
+
+/**
+ * Public catalog. Texts are returned in the Accept-Language language with fallback to the main language.
+ */
+#[Route('/api/v1/games', format: 'json')]
+#[OA\Tag(name: 'Catalog')]
+final class GameCatalogController extends ApiController
+{
+    private const string SLUG = '[a-z0-9]+(?:-[a-z0-9]+)*';
+
+    public function __construct(
+        private readonly PublicCatalog $catalog,
+        private readonly RequestLocale $locale,
+    ) {
+    }
+
+    #[DataResponse(PublicGame::class, isList: true)]
+    #[Route('', methods: ['GET'])]
+    public function games(): JsonResponse
+    {
+        return $this->data($this->catalog->games($this->locale->current()));
+    }
+
+    #[DataResponse(PublicGame::class)]
+    #[Route('/{slug}', requirements: ['slug' => self::SLUG], methods: ['GET'])]
+    public function game(string $slug): JsonResponse
+    {
+        return $this->data($this->catalog->game($slug, $this->locale->current()));
+    }
+
+    /**
+     * Game page grouped into catalog blocks.
+     */
+    #[DataResponse(Catalog::class)]
+    #[Route('/{slug}/catalog', requirements: ['slug' => self::SLUG], methods: ['GET'])]
+    public function catalog(string $slug): JsonResponse
+    {
+        return $this->data($this->catalog->catalog($slug, $this->locale->current()));
+    }
+
+    #[DataResponse(PublicFilter::class, isList: true)]
+    #[Route('/{slug}/filters', requirements: ['slug' => self::SLUG], methods: ['GET'])]
+    public function filters(string $slug): JsonResponse
+    {
+        return $this->data($this->catalog->filters($slug, $this->locale->current()));
+    }
+
+    /**
+     * Visible servers of the game. Attribute filters are passed as GET parameters: ?chronicles=high-five,interlude&pvp=true.
+     */
+    #[ListResponse(PublicServer::class, 'Attribute filters from /filters are extra GET parameters: ?chronicles=high-five,interlude&pvp=true. 422 invalid_filters.')]
+    #[Route('/{slug}/servers', requirements: ['slug' => self::SLUG], methods: ['GET'])]
+    public function servers(
+        string $slug,
+        Request $request,
+        #[MapQueryString] PaginationQuery $pagination = new PaginationQuery(),
+        #[MapQueryString] ServerSearchQuery $query = new ServerSearchQuery(),
+    ): JsonResponse {
+        $filters = [];
+
+        foreach ($request->query->all() as $name => $value) {
+            if (\in_array($name, ServerSearchQuery::RESERVED, true)) {
+                continue;
+            }
+
+            if (!\is_string($value)) {
+                throw new ApiProblemException(Response::HTTP_BAD_REQUEST, 'invalid_filter_format', \sprintf('Filter "%s" must be a comma-separated string.', $name));
+            }
+
+            $filters[(string) $name] = $value;
+        }
+
+        return $this->paginated(
+            $this->catalog->servers(
+                $slug,
+                $this->locale->current(),
+                $query->search,
+                ServerSort::from($query->sort),
+                'desc' === $query->order,
+                $filters,
+                $pagination->toPageRequest(),
+            ),
+            static fn (mixed $server): mixed => $server,
+        );
+    }
+}

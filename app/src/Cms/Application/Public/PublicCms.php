@@ -1,0 +1,74 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Cms\Application\Public;
+
+use App\Cms\Application\CmsCacheTags;
+use App\Cms\Application\Public\View\PublicContentBlock;
+use App\Cms\Application\Public\View\PublicPage;
+use App\Cms\Domain\ContentBlockRepository;
+use App\Cms\Domain\Model\ContentBlock;
+use App\Cms\Domain\PageRepository;
+use App\Media\Application\MediaUrls;
+use App\Shared\Application\Cache\Cache;
+use App\Shared\Application\Cache\CacheEntry;
+use App\Shared\Application\Exception\NotFound;
+use App\Shared\Domain\Locale;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
+
+/**
+ * Published pages and active content blocks in the request language, cached until the CMS changes.
+ */
+final readonly class PublicCms
+{
+    private Locale $mainLocale;
+
+    public function __construct(
+        private PageRepository $pages,
+        private ContentBlockRepository $blocks,
+        private MediaUrls $media,
+        private Cache $cache,
+        #[Autowire(param: 'app.catalog_cache_ttl')]
+        private int $cacheTtl,
+        #[Autowire(param: 'kernel.default_locale')]
+        string $mainLocale,
+    ) {
+        $this->mainLocale = Locale::from($mainLocale);
+    }
+
+    public function page(string $slug, Locale $locale): PublicPage
+    {
+        return $this->cache->get('cms.page.'.$slug.'.'.$locale->value, function (CacheEntry $entry) use ($slug, $locale): PublicPage {
+            $page = $this->pages->findPublishedBySlug($slug) ?? throw new NotFound('Page', $slug);
+            $entry->tag(CmsCacheTags::CMS);
+            $entry->expiresAfter($this->cacheTtl);
+
+            return new PublicPage(
+                $page->slug(),
+                $page->title()->resolve($locale, $this->mainLocale),
+                $page->content()->resolve($locale, $this->mainLocale),
+                $page->updatedAt(),
+            );
+        });
+    }
+
+    /**
+     * @return list<PublicContentBlock>
+     */
+    public function blocks(Locale $locale): array
+    {
+        return $this->cache->get('cms.blocks.'.$locale->value, function (CacheEntry $entry) use ($locale): array {
+            $entry->tag(CmsCacheTags::CMS);
+            $entry->expiresAfter($this->cacheTtl);
+
+            return array_map(fn (ContentBlock $block): PublicContentBlock => new PublicContentBlock(
+                $block->code(),
+                $block->title()?->resolve($locale, $this->mainLocale),
+                $block->content()?->resolve($locale, $this->mainLocale),
+                null === $block->image() ? null : $this->media->url($block->image()),
+                $block->position(),
+            ), $this->blocks->active());
+        });
+    }
+}

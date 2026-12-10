@@ -1,0 +1,59 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Seo\Presentation\Http\Public;
+
+use App\Seo\Application\Public\PublicSeoService;
+use App\Seo\Application\Public\View\PublicSeo;
+use App\Seo\Presentation\Http\Request\SeoPageQuery;
+use App\Shared\Application\Exception\NotFound;
+use App\Shared\Presentation\Http\ApiController;
+use App\Shared\Presentation\Http\OpenApi\DataResponse;
+use App\Shared\Presentation\Http\RequestLocale;
+use OpenApi\Attributes as OA;
+use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Attribute\MapQueryString;
+use Symfony\Component\Routing\Attribute\Route;
+
+/**
+ * SEO for the frontend. The frontend serves sitemap.xml and robots.txt of its domain from these endpoints.
+ */
+#[Route('/api/v1/seo')]
+#[OA\Tag(name: 'SEO')]
+final class SeoController extends ApiController
+{
+    public function __construct(
+        private readonly PublicSeoService $seo,
+        private readonly RequestLocale $locale,
+    ) {
+    }
+
+    #[DataResponse(PublicSeo::class, description: '404 when the game is missing or inactive, or the news is missing or not published.')]
+    #[Route('', methods: ['GET'], format: 'json')]
+    public function page(#[MapQueryString] SeoPageQuery $query): JsonResponse
+    {
+        if (SeoPageQuery::NEWS_ITEM === $query->page) {
+            $newsId = $query->id ?? throw new NotFound('News', '');
+
+            return $this->data($this->seo->newsItemSeo($newsId, $this->locale->current()));
+        }
+
+        return $this->data($this->seo->seo($query->pageType(), $query->slug, $this->locale->current()));
+    }
+
+    #[OA\Response(response: 200, description: 'sitemap.xml; 404 until the site URL is set in the settings.', content: new OA\MediaType(mediaType: 'application/xml', schema: new OA\Schema(type: 'string')))]
+    #[Route('/sitemap.xml', methods: ['GET'], format: 'xml')]
+    public function sitemap(): Response
+    {
+        return new Response($this->seo->sitemap(), Response::HTTP_OK, ['Content-Type' => 'application/xml; charset=UTF-8']);
+    }
+
+    #[OA\Response(response: 200, description: 'robots.txt', content: new OA\MediaType(mediaType: 'text/plain', schema: new OA\Schema(type: 'string')))]
+    #[Route('/robots.txt', methods: ['GET'], format: 'txt')]
+    public function robots(): Response
+    {
+        return new Response($this->seo->robots(), Response::HTTP_OK, ['Content-Type' => 'text/plain; charset=UTF-8']);
+    }
+}

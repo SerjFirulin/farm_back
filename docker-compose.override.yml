@@ -1,0 +1,11 @@
+# Local Linux/WSL setup: PHP runs as the owner of the project files, so that php-fpm,
+# console commands and the scheduler can all write var/ and public/uploads.
+services:
+  php:
+    user: "1000:1000"
+    environment:
+      HOME: /tmp
+  scheduler:
+    user: "1000:1000"
+    environment:
+      HOME: /tmp

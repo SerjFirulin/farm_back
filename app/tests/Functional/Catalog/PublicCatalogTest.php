@@ -1,0 +1,318 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Functional\Catalog;
+
+final class PublicCatalogTest extends CatalogAdminTestCase
+{
+    public function testGamesListShowsActiveGamesInRequestLanguage(): void
+    {
+        $this->admin('POST', '/api/v1/admin/games', ['slug' => 'minecraft', 'name' => ['ru' => 'Майнкрафт'], 'position' => 2]);
+        $this->admin('POST', '/api/v1/admin/games', ['slug' => 'lineage-2', 'name' => ['ru' => 'Линейдж 2', 'en' => 'Lineage 2'], 'position' => 1]);
+        $this->admin('POST', '/api/v1/admin/games', ['slug' => 'cs2', 'name' => ['ru' => 'CS2'], 'is_active' => false]);
+
+        $this->request('GET', '/api/v1/games', headers: ['Accept-Language' => 'en']);
+
+        self::assertResponseIsSuccessful();
+        self::assertSame([
+            ['id' => 2, 'slug' => 'lineage-2', 'name' => 'Lineage 2', 'logo_url' => null],
+            ['id' => 1, 'slug' => 'minecraft', 'name' => 'Майнкрафт', 'logo_url' => null],
+        ], $this->data());
+
+        $this->request('GET', '/api/v1/games/cs2');
+        self::assertResponseStatusCodeSame(404);
+    }
+
+    public function testCatalogGroupsServersByPlacements(): void
+    {
+        $gameId = $this->createGame();
+        $upcoming = $this->createGroup($gameId, 'upcoming');
+        $popular = $this->group($gameId, 'popular', position: 2, serversLimit: 2);
+        $this->group($gameId, 'hidden', active: false);
+
+        $scryde = $this->createServer($gameId, 'Scryde');
+        $asterios = $this->createServer($gameId, 'Asterios');
+        $elmorelab = $this->createServer($gameId, 'Elmorelab');
+        $inactive = $this->server($gameId, 'Inactive', active: false);
+
+        $this->placement($asterios, $upcoming);
+        $this->placement($elmorelab, $upcoming);
+        $this->placement($scryde, $upcoming, ['type' => 'premium', 'position' => 2]);
+        $this->placement($inactive, $upcoming);
+        $this->placement($scryde, $popular, ['type' => 'premium', 'position' => 1]);
+        $this->placement($asterios, $popular);
+        $this->placement($elmorelab, $popular);
+        $this->placement($asterios, $popular, [
+            'starts_at' => (new \DateTimeImmutable('+1 day'))->format(\DATE_ATOM),
+            'expires_at' => (new \DateTimeImmutable('+2 days'))->format(\DATE_ATOM),
+        ], expectedStatus: 409);
+
+        $this->request('GET', '/api/v1/games/lineage-2/catalog');
+
+        self::assertResponseIsSuccessful();
+        $catalog = $this->data();
+        self::assertSame(['id' => $gameId, 'slug' => 'lineage-2', 'name' => 'Lineage 2', 'logo_url' => null], $catalog['game']);
+        self::assertIsArray($catalog['groups']);
+        self::assertSame(['upcoming', 'popular'], array_column($catalog['groups'], 'code'));
+
+        [$upcomingGroup, $popularGroup] = $catalog['groups'];
+        self::assertIsArray($upcomingGroup);
+        self::assertIsArray($popularGroup);
+        self::assertSame(['Scryde', 'Elmorelab', 'Asterios'], $this->serverNames($upcomingGroup));
+        self::assertSame(['Scryde', 'Elmorelab'], $this->serverNames($popularGroup), 'Limited to 2 servers.');
+        self::assertIsArray($upcomingGroup['servers']);
+        $firstEntry = $upcomingGroup['servers'][0];
+        self::assertIsArray($firstEntry);
+        self::assertSame(['premium', 2], [$firstEntry['placement_type'], $firstEntry['position']]);
+    }
+
+    public function testNotStartedDisabledAndEndedPlacementsAreHidden(): void
+    {
+        $gameId = $this->createGame();
+        $groupId = $this->createGroup($gameId);
+        $future = $this->createServer($gameId, 'Future');
+        $disabled = $this->createServer($gameId, 'Disabled');
+        $ended = $this->createServer($gameId, 'Ended');
+        $current = $this->createServer($gameId, 'Current');
+
+        $this->placement($future, $groupId, [
+            'starts_at' => (new \DateTimeImmutable('+1 day'))->format(\DATE_ATOM),
+            'expires_at' => (new \DateTimeImmutable('+30 days'))->format(\DATE_ATOM),
+        ]);
+        $this->admin('POST', '/api/v1/admin/placements/'.$this->placement($disabled, $groupId).'/disable');
+        $this->placement($ended, $groupId);
+        $this->placement($current, $groupId);
+        $this->connection()->executeStatement("UPDATE placements SET expires_at = NOW() - INTERVAL '1 minute' WHERE server_id = ?", [$ended]);
+        static::getContainer()->get('app.tagged_cache')->clear();
+
+        $this->request('GET', '/api/v1/games/lineage-2/catalog');
+        $groups = $this->data()['groups'];
+        self::assertIsArray($groups);
+        self::assertIsArray($groups[0]);
+        self::assertSame(['Current'], $this->serverNames($groups[0]));
+
+        $this->request('GET', '/api/v1/games/lineage-2/servers');
+        self::assertSame(['Current'], array_column($this->data(), 'name'));
+    }
+
+    public function testServerCardHasLocalizedAttributesFromCurrentTemplate(): void
+    {
+        $gameId = $this->createGame();
+        $templateId = $this->createTemplate($gameId);
+        $serverId = $this->server($gameId, 'Scryde', [
+            'template_id' => $templateId,
+            'description' => ['ru' => 'Описание', 'en' => 'Description'],
+            'attributes' => [
+                ['key' => 'rates', 'value' => ['ru' => 'x5 (рус)', 'en' => 'x5']],
+                ['key' => 'chronicles', 'value' => 'high-five'],
+                ['key' => 'modes', 'value' => ['pvp']],
+            ],
+        ]);
+        $this->placement($serverId, $this->createGroup($gameId));
+
+        $this->request('GET', '/api/v1/games/lineage-2/servers', headers: ['Accept-Language' => 'en']);
+
+        $server = $this->data()[0] ?? null;
+        self::assertIsArray($server);
+        self::assertSame('Description', $server['description']);
+        self::assertSame([
+            ['key' => 'rates', 'type' => 'text', 'label' => 'Rates', 'value' => 'x5', 'value_label' => null],
+            ['key' => 'chronicles', 'type' => 'select', 'label' => 'Chronicles', 'value' => 'high-five', 'value_label' => 'High Five'],
+            ['key' => 'modes', 'type' => 'multi_select', 'label' => 'Режимы', 'value' => ['pvp'], 'value_label' => ['PvP']],
+        ], $server['attributes']);
+    }
+
+    public function testAdminChangesInvalidateCache(): void
+    {
+        $gameId = $this->createGame();
+        $templateId = $this->createTemplate($gameId);
+        $serverId = $this->server($gameId, 'Scryde', [
+            'template_id' => $templateId,
+            'attributes' => [['key' => 'rates', 'value' => ['ru' => 'x5']]],
+        ]);
+        $this->placement($serverId, $this->createGroup($gameId));
+
+        $this->request('GET', '/api/v1/games/lineage-2/catalog', headers: ['Accept-Language' => 'ru']);
+        self::assertSame('Рейты', $this->firstAttributeLabel());
+
+        $this->admin('PUT', '/api/v1/admin/attribute-templates/'.$templateId, [
+            'name' => 'Lineage 2',
+            'fields' => [['key' => 'rates', 'type' => 'text', 'label' => ['ru' => 'Рейты опыта'], 'required' => true]],
+        ]);
+        $this->request('GET', '/api/v1/games/lineage-2/catalog', headers: ['Accept-Language' => 'ru']);
+        self::assertSame('Рейты опыта', $this->firstAttributeLabel());
+
+        $this->admin('PUT', '/api/v1/admin/servers/'.$serverId, [
+            'template_id' => $templateId,
+            'name' => 'Scryde',
+            'url' => 'https://example.com',
+            'online' => 777,
+            'attributes' => [['key' => 'rates', 'value' => ['ru' => 'x5']]],
+        ]);
+        $this->request('GET', '/api/v1/games/lineage-2/catalog');
+        self::assertSame(777, $this->firstCatalogServer()['online']);
+
+        $this->admin('PUT', '/api/v1/admin/servers/'.$serverId, ['name' => 'Scryde', 'url' => 'https://example.com', 'template_id' => $templateId, 'is_active' => false, 'attributes' => [['key' => 'rates', 'value' => ['ru' => 'x5']]]]);
+        $this->request('GET', '/api/v1/games/lineage-2/catalog');
+        $groups = $this->data()['groups'];
+        self::assertIsArray($groups);
+        self::assertIsArray($groups[0]);
+        self::assertSame([], $groups[0]['servers']);
+    }
+
+    public function testServersAreFilteredSortedAndPaginated(): void
+    {
+        $gameId = $this->createGame();
+        $templateId = $this->createTemplate($gameId);
+        $groupId = $this->createGroup($gameId);
+        $servers = [
+            'Scryde' => ['high-five', ['pvp'], 300],
+            'Asterios' => ['interlude', ['pve'], 100],
+            'Elmorelab' => ['interlude', ['pvp', 'pve'], 200],
+        ];
+
+        foreach ($servers as $name => [$chronicles, $modes, $likes]) {
+            $this->placement($this->server($gameId, $name, [
+                'template_id' => $templateId,
+                'likes_count' => $likes,
+                'attributes' => [
+                    ['key' => 'rates', 'value' => ['ru' => 'x1']],
+                    ['key' => 'chronicles', 'value' => $chronicles],
+                    ['key' => 'modes', 'value' => $modes],
+                ],
+            ]), $groupId);
+        }
+
+        $this->request('GET', '/api/v1/games/lineage-2/servers?chronicles=interlude&sort=likes_count&order=asc');
+        self::assertSame(['Asterios', 'Elmorelab'], array_column($this->data(), 'name'));
+
+        $this->request('GET', '/api/v1/games/lineage-2/servers?chronicles=interlude,high-five&modes=pvp&sort=likes_count');
+        self::assertSame(['Scryde', 'Elmorelab'], array_column($this->data(), 'name'));
+
+        $this->request('GET', '/api/v1/games/lineage-2/servers?search=STER');
+        self::assertSame(['Asterios'], array_column($this->data(), 'name'));
+
+        $this->request('GET', '/api/v1/games/lineage-2/servers?sort=name&order=asc&per_page=2&page=2');
+        self::assertSame(['Scryde'], array_column($this->data(), 'name'));
+        self::assertSame(['page' => 2, 'per_page' => 2, 'total' => 3], $this->json()['meta'] ?? null);
+    }
+
+    public function testRejectsUnknownFiltersAndValues(): void
+    {
+        $gameId = $this->createGame();
+        $this->createTemplate($gameId);
+
+        $this->request('GET', '/api/v1/games/lineage-2/servers?rates=x5&chronicles=classic&color=red');
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertSame('invalid_filters', $this->errorCode());
+        self::assertSame(['chronicles', 'color', 'rates'], $this->violationFields());
+
+        $this->request('GET', '/api/v1/games/lineage-2/servers?sort=price');
+        self::assertResponseStatusCodeSame(422);
+        self::assertSame(['sort'], $this->violationFields());
+    }
+
+    public function testFiltersDescribeFilterableTemplateFields(): void
+    {
+        $gameId = $this->createGame();
+        $this->createTemplate($gameId);
+
+        $this->request('GET', '/api/v1/games/lineage-2/filters', headers: ['Accept-Language' => 'en']);
+
+        self::assertResponseIsSuccessful();
+        self::assertSame([
+            [
+                'key' => 'chronicles',
+                'type' => 'select',
+                'label' => 'Chronicles',
+                'options' => [['value' => 'high-five', 'label' => 'High Five'], ['value' => 'interlude', 'label' => 'Interlude']],
+            ],
+            [
+                'key' => 'modes',
+                'type' => 'multi_select',
+                'label' => 'Режимы',
+                'options' => [['value' => 'pvp', 'label' => 'PvP'], ['value' => 'pve', 'label' => 'PvE']],
+            ],
+        ], $this->data());
+    }
+
+    /**
+     * @param array<string, mixed> $overrides
+     */
+    private function placement(int $serverId, int $groupId, array $overrides = [], int $expectedStatus = 201): int
+    {
+        $this->admin('POST', '/api/v1/admin/placements', $this->placementBody($serverId, $groupId, $overrides));
+        self::assertResponseStatusCodeSame($expectedStatus);
+
+        return 201 === $expectedStatus ? $this->intAt($this->data(), 'id') : 0;
+    }
+
+    /**
+     * @param array<string, mixed> $fields
+     */
+    private function server(int $gameId, string $name, array $fields = [], bool $active = true): int
+    {
+        $this->admin('POST', '/api/v1/admin/servers', ['game_id' => $gameId, 'name' => $name, 'url' => 'https://example.com', 'is_active' => $active] + $fields);
+        self::assertResponseStatusCodeSame(201);
+
+        return $this->intAt($this->data(), 'id');
+    }
+
+    private function group(int $gameId, string $code, int $position = 0, ?int $serversLimit = null, bool $active = true): int
+    {
+        $this->admin('POST', '/api/v1/admin/server-groups', [
+            'game_id' => $gameId,
+            'code' => $code,
+            'title' => ['ru' => $code],
+            'position' => $position,
+            'servers_limit' => $serversLimit,
+            'is_active' => $active,
+        ]);
+        self::assertResponseStatusCodeSame(201);
+
+        return $this->intAt($this->data(), 'id');
+    }
+
+    /**
+     * @param array<mixed> $group
+     *
+     * @return list<mixed>
+     */
+    private function serverNames(array $group): array
+    {
+        self::assertIsArray($group['servers']);
+
+        return array_values(array_map(
+            static fn (mixed $entry): mixed => \is_array($entry) && \is_array($entry['server'] ?? null) ? $entry['server']['name'] ?? null : null,
+            $group['servers'],
+        ));
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    private function firstCatalogServer(): array
+    {
+        $groups = $this->data()['groups'] ?? null;
+        self::assertIsArray($groups);
+        $group = $groups[0] ?? null;
+        self::assertIsArray($group);
+        self::assertIsArray($group['servers']);
+        $entry = $group['servers'][0] ?? null;
+        self::assertIsArray($entry);
+        self::assertIsArray($entry['server']);
+
+        return $entry['server'];
+    }
+
+    private function firstAttributeLabel(): mixed
+    {
+        $attributes = $this->firstCatalogServer()['attributes'];
+        self::assertIsArray($attributes);
+        self::assertIsArray($attributes[0]);
+
+        return $attributes[0]['label'];
+    }
+}

@@ -1,0 +1,167 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Functional\News;
+
+use App\Tests\Functional\Catalog\CatalogAdminTestCase;
+
+final class NewsTest extends CatalogAdminTestCase
+{
+    public function testAdminCrud(): void
+    {
+        $this->admin('POST', '/api/v1/admin/news', $this->body(['status' => 'draft']));
+        self::assertResponseStatusCodeSame(201);
+        $news = $this->data();
+        self::assertSame(['ru' => 'Новость', 'en' => 'News'], $news['title']);
+        self::assertSame('draft', $news['status']);
+        self::assertNull($news['published_at']);
+        $id = $this->intAt($news, 'id');
+
+        $this->admin('PUT', '/api/v1/admin/news/'.$id, $this->body(['status' => 'published', 'likes_count' => 40]));
+        self::assertResponseIsSuccessful();
+        self::assertSame('published', $this->data()['status']);
+        self::assertNotNull($this->data()['published_at'], 'Publishing without a date publishes now.');
+        self::assertSame(40, $this->data()['likes_count']);
+
+        $this->admin('GET', '/api/v1/admin/news?status=published');
+        self::assertSame([$id], array_column($this->data(), 'id'));
+
+        $this->admin('DELETE', '/api/v1/admin/news/'.$id);
+        self::assertResponseStatusCodeSame(204);
+        $this->admin('GET', '/api/v1/admin/news/'.$id);
+        self::assertResponseStatusCodeSame(404);
+    }
+
+    public function testValidation(): void
+    {
+        $this->admin('POST', '/api/v1/admin/news', ['title' => ['ru' => ' ', 'en' => 'News'], 'content' => ['ru' => ''], 'status' => 'archived', 'likes_count' => -1]);
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertSame(['title.ru', 'content.ru', 'status', 'likes_count'], $this->violationFields());
+
+        $this->admin('POST', '/api/v1/admin/news', $this->body(['status' => 'draft', 'title' => ['ru' => str_repeat('а', 256)]]));
+        self::assertResponseStatusCodeSame(422);
+        self::assertSame('invalid_news_title', $this->errorCode());
+    }
+
+    public function testPublicListShowsPublishedNewsInRequestLanguage(): void
+    {
+        $this->news(['status' => 'published', 'published_at' => (new \DateTimeImmutable('-2 days'))->format(\DATE_ATOM), 'title' => ['ru' => 'Старая']]);
+        $this->news(['status' => 'published', 'published_at' => (new \DateTimeImmutable('-1 hour'))->format(\DATE_ATOM)]);
+        $this->news(['status' => 'draft']);
+        $this->news(['status' => 'published', 'published_at' => (new \DateTimeImmutable('+1 day'))->format(\DATE_ATOM), 'title' => ['ru' => 'Запланированная']]);
+
+        $this->request('GET', '/api/v1/news', headers: ['Accept-Language' => 'en']);
+
+        self::assertResponseIsSuccessful();
+        $items = $this->data();
+        self::assertSame(['News', 'Старая'], array_column($items, 'title'));
+        self::assertSame(['page' => 1, 'per_page' => 20, 'total' => 2], $this->json()['meta'] ?? null);
+        self::assertIsArray($items[0]);
+        self::assertSame('Short', $items[0]['short_description']);
+        self::assertSame('Text', $items[0]['content']);
+        self::assertFalse($items[0]['liked']);
+    }
+
+    public function testUserLikesPublishedNewsOnceAndSeesLikedFlag(): void
+    {
+        $published = $this->news(['status' => 'published', 'likes_count' => 10]);
+        $other = $this->news(['status' => 'published']);
+        $draft = $this->news(['status' => 'draft']);
+        $token = $this->userToken('player@example.com');
+
+        $this->request('POST', '/api/v1/news/'.$published.'/like', token: $token);
+        self::assertResponseIsSuccessful();
+        self::assertSame(['likes_count' => 11, 'liked' => true], $this->data());
+
+        $this->request('POST', '/api/v1/news/'.$published.'/like', token: $token);
+        self::assertResponseStatusCodeSame(409);
+        self::assertSame('already_liked', $this->errorCode());
+
+        $this->request('POST', '/api/v1/news/'.$draft.'/like', token: $token);
+        self::assertResponseStatusCodeSame(404);
+
+        $this->request('POST', '/api/v1/news/'.$published.'/like');
+        self::assertResponseStatusCodeSame(401);
+
+        $this->request('GET', '/api/v1/news', token: $token);
+        $liked = array_column($this->data(), 'liked', 'id');
+        self::assertSame([$other => false, $published => true], $liked);
+        self::assertSame([0, 11], array_column($this->data(), 'likes_count'));
+
+        $this->request('GET', '/api/v1/news');
+        self::assertSame([false, false], array_column($this->data(), 'liked'), 'Guests share the cached page without likes.');
+    }
+
+    public function testPublicNewsItem(): void
+    {
+        $id = $this->news(['status' => 'published', 'likes_count' => 10]);
+        $draft = $this->news(['status' => 'draft']);
+        $scheduled = $this->news(['status' => 'published', 'published_at' => (new \DateTimeImmutable('+1 day'))->format(\DATE_ATOM)]);
+
+        $this->request('GET', '/api/v1/news', headers: ['Accept-Language' => 'en']);
+        $listed = $this->data()[0] ?? null;
+        $this->request('GET', '/api/v1/news/'.$id, headers: ['Accept-Language' => 'en']);
+        self::assertResponseIsSuccessful();
+        self::assertSame($listed, $this->data(), 'Same representation as in the list.');
+        self::assertSame('News', $this->data()['title']);
+
+        foreach ([$draft, $scheduled, 999999, '99999999999999999999'] as $hidden) {
+            $this->request('GET', '/api/v1/news/'.$hidden);
+            self::assertResponseStatusCodeSame(404);
+        }
+
+        $token = $this->userToken('player@example.com');
+        $this->request('GET', '/api/v1/news/'.$id, token: $token);
+        self::assertFalse($this->data()['liked']);
+
+        $this->request('POST', '/api/v1/news/'.$id.'/like', token: $token);
+        $this->request('GET', '/api/v1/news/'.$id, token: $token);
+        self::assertTrue($this->data()['liked']);
+        self::assertSame(11, $this->data()['likes_count']);
+
+        $this->request('GET', '/api/v1/news/'.$id);
+        self::assertFalse($this->data()['liked'], 'Guests do not see the like of another user.');
+
+        $this->admin('PUT', '/api/v1/admin/news/'.$id, $this->body(['status' => 'draft']));
+        $this->request('GET', '/api/v1/news/'.$id);
+        self::assertResponseStatusCodeSame(404, 'Cache was reset.');
+    }
+
+    public function testAdminChangesRefreshPublicList(): void
+    {
+        $id = $this->news(['status' => 'published']);
+        $this->request('GET', '/api/v1/news');
+        self::assertCount(1, $this->data());
+
+        $this->admin('PUT', '/api/v1/admin/news/'.$id, $this->body(['status' => 'draft']));
+        $this->request('GET', '/api/v1/news');
+        self::assertCount(0, $this->data());
+    }
+
+    /**
+     * @param array<string, mixed> $overrides
+     *
+     * @return array<string, mixed>
+     */
+    private function body(array $overrides): array
+    {
+        return array_replace([
+            'title' => ['ru' => 'Новость', 'en' => 'News'],
+            'short_description' => ['ru' => 'Кратко', 'en' => 'Short'],
+            'content' => ['ru' => 'Текст', 'en' => 'Text'],
+        ], $overrides);
+    }
+
+    /**
+     * @param array<string, mixed> $overrides
+     */
+    private function news(array $overrides): int
+    {
+        $this->admin('POST', '/api/v1/admin/news', $this->body($overrides));
+        self::assertResponseStatusCodeSame(201);
+
+        return $this->intAt($this->data(), 'id');
+    }
+}

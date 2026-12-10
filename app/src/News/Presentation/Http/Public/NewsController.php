@@ -1,0 +1,55 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\News\Presentation\Http\Public;
+
+use App\News\Application\Public\PublicNews;
+use App\News\Application\Public\View\PublicNewsItem;
+use App\Shared\Presentation\Http\ApiController;
+use App\Shared\Presentation\Http\OpenApi\DataResponse;
+use App\Shared\Presentation\Http\OpenApi\ListResponse;
+use App\Shared\Presentation\Http\Request\PaginationQuery;
+use App\Shared\Presentation\Http\RequestLocale;
+use App\User\Infrastructure\Security\AuthenticatedUser;
+use OpenApi\Attributes as OA;
+use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpKernel\Attribute\MapQueryString;
+use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Http\Attribute\CurrentUser;
+
+#[Route('/api/v1/news', format: 'json')]
+#[OA\Tag(name: 'News')]
+final class NewsController extends ApiController
+{
+    public function __construct(
+        private readonly PublicNews $news,
+        private readonly RequestLocale $locale,
+    ) {
+    }
+
+    /**
+     * Published news, newest first. With a user token each item tells whether the user has liked it.
+     */
+    #[ListResponse(PublicNewsItem::class, 'Send a user token (optional) to get the liked flag.')]
+    #[Route('', methods: ['GET'])]
+    public function list(
+        #[CurrentUser] ?AuthenticatedUser $identity = null,
+        #[MapQueryString] PaginationQuery $pagination = new PaginationQuery(),
+    ): JsonResponse {
+        return $this->paginated(
+            $this->news->list($this->locale->current(), $pagination->toPageRequest(), $identity?->userId),
+            static fn (mixed $item): mixed => $item,
+        );
+    }
+
+    /**
+     * One published news. With a user token it tells whether the user has liked it.
+     */
+    #[DataResponse(PublicNewsItem::class, description: 'Send a user token (optional) to get the liked flag. 404 when the news is missing or not published.')]
+    #[Route('/{id<\d{1,9}>}', methods: ['GET'])]
+    public function get(int $id, #[CurrentUser] ?AuthenticatedUser $identity = null): JsonResponse
+    {
+        return $this->data($this->news->get($id, $this->locale->current(), $identity?->userId));
+    }
+}

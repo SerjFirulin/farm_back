@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+    <embeddable name="App\News\Domain\Model\NewsContent">
+        <field name="title" type="localized_text"/>
+        <field name="shortDescription" column="short_description" type="localized_text" nullable="true"/>
+        <field name="content" type="localized_text"/>
+    </embeddable>
+</doctrine-mapping>

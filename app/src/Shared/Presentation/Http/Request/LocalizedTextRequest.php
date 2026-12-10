@@ -1,0 +1,32 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Shared\Presentation\Http\Request;
+
+use App\Shared\Domain\LocalizedText;
+use Symfony\Component\Validator\Constraints as Assert;
+
+/**
+ * {"ru": "...", "en": "..."}: the Russian text is the required base, English is optional.
+ */
+final readonly class LocalizedTextRequest
+{
+    public function __construct(
+        #[Assert\NotBlank(normalizer: 'trim')]
+        #[Assert\Length(max: self::MAX_LENGTH)]
+        public string $ru,
+
+        #[Assert\NotBlank(allowNull: true, normalizer: 'trim')]
+        #[Assert\Length(max: self::MAX_LENGTH)]
+        public ?string $en = null,
+    ) {
+    }
+
+    public const int MAX_LENGTH = 10000;
+
+    public function toLocalizedText(): LocalizedText
+    {
+        return new LocalizedText(['ru' => $this->ru, 'en' => $this->en]);
+    }
+}

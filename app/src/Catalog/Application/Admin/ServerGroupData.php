@@ -1,0 +1,19 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Application\Admin;
+
+use App\Shared\Domain\LocalizedText;
+
+final readonly class ServerGroupData
+{
+    public function __construct(
+        public string $code,
+        public LocalizedText $title,
+        public int $position,
+        public bool $active,
+        public ?int $serversLimit,
+    ) {
+    }
+}

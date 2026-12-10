@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+    <entity name="App\Cms\Domain\Model\Page" table="cms_pages">
+        <unique-constraints>
+            <unique-constraint name="uniq_cms_pages_slug" columns="slug"/>
+        </unique-constraints>
+
+        <id name="id" type="integer">
+            <generator strategy="IDENTITY"/>
+        </id>
+
+        <field name="slug" type="string" length="100"/>
+        <field name="title" type="localized_text"/>
+        <field name="content" type="localized_text"/>
+        <field name="status" type="string" length="16" enum-type="App\Cms\Domain\Model\PageStatus"/>
+        <field name="createdAt" column="created_at" type="datetime_immutable"/>
+        <field name="updatedAt" column="updated_at" type="datetime_immutable"/>
+    </entity>
+</doctrine-mapping>

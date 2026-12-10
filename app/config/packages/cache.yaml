@@ -1,0 +1,16 @@
+framework:
+    cache:
+        prefix_seed: serversside/app
+        app: cache.adapter.redis
+        default_redis_provider: '%env(REDIS_URL)%'
+        pools:
+            # Read-model cache with tag invalidation (public catalog). Lifetime is set per item.
+            app.tagged_cache:
+                adapter: cache.app
+                tags: true
+
+when@test:
+    framework:
+        cache:
+            # Survives kernel reboots between test requests, so rate limits can be tested; tests clear it in setUp().
+            app: cache.adapter.filesystem

@@ -1,0 +1,217 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Functional\Seo;
+
+use App\Tests\Functional\Catalog\CatalogAdminTestCase;
+
+final class SeoTest extends CatalogAdminTestCase
+{
+    private string $administrator;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->administrator = $this->administratorToken();
+    }
+
+    public function testGeneratedSeoUsesSettingsAndPageData(): void
+    {
+        $this->configureSite();
+        $this->createGame();
+
+        $this->request('GET', '/api/v1/seo?page=game&slug=lineage-2', headers: ['Accept-Language' => 'en']);
+        self::assertResponseIsSuccessful();
+        $seo = $this->data();
+        self::assertSame('Lineage 2 — Server Top', $seo['meta_title']);
+        self::assertSame('Best servers', $seo['meta_description']);
+        self::assertSame('Lineage 2', $seo['h1']);
+        self::assertSame('https://example.com/en/games/lineage-2', $seo['canonical_url']);
+        self::assertSame('index,follow', $seo['robots']);
+        self::assertSame($seo['meta_title'], $seo['og_title']);
+        self::assertSame([
+            ['hreflang' => 'ru', 'url' => 'https://example.com/ru/games/lineage-2'],
+            ['hreflang' => 'en', 'url' => 'https://example.com/en/games/lineage-2'],
+            ['hreflang' => 'x-default', 'url' => 'https://example.com/ru/games/lineage-2'],
+        ], $seo['alternates']);
+
+        $this->request('GET', '/api/v1/seo?page=home', headers: ['Accept-Language' => 'ru']);
+        self::assertSame('Каталог серверов', $this->data()['meta_title']);
+        self::assertSame('Топ серверов', $this->data()['h1']);
+        self::assertSame('https://example.com/ru', $this->data()['canonical_url']);
+    }
+
+    public function testManualSeoOverridesGeneratedValues(): void
+    {
+        $this->configureSite();
+        $gameId = $this->createGame();
+        $this->request('GET', '/api/v1/seo?page=game&slug=lineage-2', headers: ['Accept-Language' => 'ru']);
+
+        $this->admin('PUT', '/api/v1/admin/seo', [
+            'page' => 'game',
+            'game_id' => $gameId,
+            'meta_title' => ['ru' => 'Серверы Lineage 2', 'en' => 'Lineage 2 servers'],
+            'robots' => 'noindex,follow',
+        ]);
+        self::assertResponseIsSuccessful();
+        $entryId = $this->intAt($this->data(), 'id');
+
+        $this->request('GET', '/api/v1/seo?page=game&slug=lineage-2', headers: ['Accept-Language' => 'ru']);
+        self::assertSame('Серверы Lineage 2', $this->data()['meta_title'], 'Cache was reset.');
+        self::assertSame('noindex,follow', $this->data()['robots']);
+        self::assertSame('Lineage 2', $this->data()['h1'], 'Fields without manual value stay generated.');
+
+        $this->admin('PUT', '/api/v1/admin/seo', ['page' => 'game', 'game_id' => $gameId, 'h1' => ['ru' => 'Заголовок']]);
+        self::assertSame($entryId, $this->data()['id'], 'One entry per page.');
+
+        $this->admin('PUT', '/api/v1/admin/seo', ['page' => 'home', 'game_id' => $gameId]);
+        self::assertResponseStatusCodeSame(422);
+        self::assertSame('invalid_seo_page', $this->errorCode());
+
+        $this->admin('PUT', '/api/v1/admin/seo', ['page' => 'news', 'robots' => 'all']);
+        self::assertResponseStatusCodeSame(422);
+
+        $this->admin('DELETE', '/api/v1/admin/seo/'.$entryId);
+        self::assertResponseStatusCodeSame(204);
+        $this->request('GET', '/api/v1/seo?page=game&slug=lineage-2', headers: ['Accept-Language' => 'ru']);
+        self::assertSame('Lineage 2 — Топ серверов', $this->data()['meta_title']);
+    }
+
+    public function testNewsItemSeoUsesNewsData(): void
+    {
+        $this->configureSite();
+        $id = $this->createNews(['short_description' => ['ru' => 'Кратко', 'en' => 'Short']]);
+        $withoutDescription = $this->createNews([]);
+        $draft = $this->createNews(['status' => 'draft']);
+
+        $this->request('GET', '/api/v1/seo?page=news_item&id='.$id, headers: ['Accept-Language' => 'en']);
+        self::assertResponseIsSuccessful();
+        self::assertSame([
+            'meta_title' => 'News',
+            'meta_description' => 'Short',
+            'meta_keywords' => null,
+            'h1' => 'News',
+            'canonical_url' => 'https://example.com/en/news/'.$id,
+            'robots' => 'index,follow',
+            'og_title' => 'News',
+            'og_description' => 'Short',
+            'og_image_url' => null,
+            'alternates' => [
+                ['hreflang' => 'ru', 'url' => 'https://example.com/ru/news/'.$id],
+                ['hreflang' => 'en', 'url' => 'https://example.com/en/news/'.$id],
+                ['hreflang' => 'x-default', 'url' => 'https://example.com/ru/news/'.$id],
+            ],
+        ], $this->data());
+
+        $this->request('GET', '/api/v1/seo?page=news_item&id='.$withoutDescription, headers: ['Accept-Language' => 'en']);
+        self::assertSame('Best servers', $this->data()['meta_description'], 'Default description from the settings.');
+
+        $this->admin('PUT', '/api/v1/admin/news/'.$id, ['title' => ['ru' => 'Другая'], 'content' => ['ru' => 'Текст'], 'status' => 'published']);
+        self::assertResponseIsSuccessful();
+        $this->request('GET', '/api/v1/seo?page=news_item&id='.$id, headers: ['Accept-Language' => 'en']);
+        self::assertSame('Другая', $this->data()['meta_title'], 'Cache was reset.');
+
+        foreach (['&id='.$draft, '&id=999999', ''] as $query) {
+            $this->request('GET', '/api/v1/seo?page=news_item'.$query);
+            self::assertResponseStatusCodeSame(404);
+        }
+
+        foreach (['0', '2147483648'] as $invalidId) {
+            $this->request('GET', '/api/v1/seo?page=news_item&id='.$invalidId);
+            self::assertResponseStatusCodeSame(422);
+        }
+
+        $this->admin('PUT', '/api/v1/admin/seo', ['page' => 'news_item']);
+        self::assertResponseStatusCodeSame(422, 'A single news has no manual SEO.');
+    }
+
+    public function testSitemapListsPublishedNews(): void
+    {
+        $this->configureSite();
+        $published = $this->createNews([]);
+        $draft = $this->createNews(['status' => 'draft']);
+        $scheduled = $this->createNews(['published_at' => (new \DateTimeImmutable('+1 day'))->format(\DATE_ATOM)]);
+
+        $this->request('GET', '/api/v1/seo/sitemap.xml');
+        self::assertResponseIsSuccessful();
+        $xml = (string) $this->client->getResponse()->getContent();
+        self::assertStringContainsString('<loc>https://example.com/ru/news/'.$published.'</loc>', $xml);
+        self::assertStringContainsString('<loc>https://example.com/en/news/'.$published.'</loc>', $xml);
+        self::assertStringContainsString('hreflang="x-default" href="https://example.com/ru/news/'.$published.'"', $xml);
+        self::assertStringContainsString('<lastmod>', $xml);
+        self::assertStringNotContainsString('/news/'.$draft.'<', $xml);
+        self::assertStringNotContainsString('/news/'.$scheduled.'<', $xml);
+
+        $added = $this->createNews([]);
+        $this->request('GET', '/api/v1/seo/sitemap.xml');
+        self::assertStringContainsString('/ru/news/'.$added.'</loc>', (string) $this->client->getResponse()->getContent(), 'Cache was reset.');
+    }
+
+    public function testUnknownPagesAreRejected(): void
+    {
+        $this->request('GET', '/api/v1/seo');
+        self::assertResponseStatusCodeSame(422);
+
+        $this->request('GET', '/api/v1/seo?page=game&slug=missing');
+        self::assertResponseStatusCodeSame(404);
+    }
+
+    public function testSitemapAndRobots(): void
+    {
+        $this->request('GET', '/api/v1/seo/sitemap.xml');
+        self::assertResponseStatusCodeSame(404, 'Site URL is not configured yet.');
+
+        $this->request('GET', '/api/v1/seo/robots.txt');
+        self::assertSame("User-agent: *\nAllow: /\n", $this->client->getResponse()->getContent());
+
+        $this->configureSite();
+        $this->createGame();
+        $this->admin('POST', '/api/v1/admin/games', ['slug' => 'hidden', 'name' => ['ru' => 'Hidden'], 'is_active' => false]);
+
+        $this->request('GET', '/api/v1/seo/sitemap.xml');
+        self::assertResponseIsSuccessful();
+        self::assertResponseHeaderSame('Content-Type', 'application/xml; charset=UTF-8');
+        $xml = (string) $this->client->getResponse()->getContent();
+        self::assertNotFalse(simplexml_load_string($xml));
+        self::assertStringContainsString('<loc>https://example.com/ru</loc>', $xml);
+        self::assertStringContainsString('<loc>https://example.com/en/news</loc>', $xml);
+        self::assertStringContainsString('<loc>https://example.com/en/games/lineage-2</loc>', $xml);
+        self::assertStringContainsString('hreflang="x-default" href="https://example.com/ru/games/lineage-2"', $xml);
+        self::assertStringNotContainsString('hidden', $xml);
+
+        $this->request('GET', '/api/v1/seo/robots.txt');
+        self::assertSame("User-agent: *\nAllow: /\n\nSitemap: https://example.com/sitemap.xml\n", $this->client->getResponse()->getContent());
+
+        $this->request('PUT', '/api/v1/admin/settings', ['site_url' => 'https://example.com', 'robots_txt' => "User-agent: *\nDisallow: /"], $this->administrator);
+        $this->request('GET', '/api/v1/seo/robots.txt');
+        self::assertSame("User-agent: *\nDisallow: /", $this->client->getResponse()->getContent());
+    }
+
+    /**
+     * @param array<string, mixed> $overrides
+     */
+    private function createNews(array $overrides): int
+    {
+        $this->admin('POST', '/api/v1/admin/news', array_replace([
+            'title' => ['ru' => 'Новость', 'en' => 'News'],
+            'content' => ['ru' => 'Текст', 'en' => 'Text'],
+            'status' => 'published',
+        ], $overrides));
+        self::assertResponseStatusCodeSame(201);
+
+        return $this->intAt($this->data(), 'id');
+    }
+
+    private function configureSite(): void
+    {
+        $this->request('PUT', '/api/v1/admin/settings', [
+            'site_name' => ['ru' => 'Топ серверов', 'en' => 'Server Top'],
+            'site_url' => 'https://example.com',
+            'default_meta_title' => ['ru' => 'Каталог серверов'],
+            'default_meta_description' => ['ru' => 'Лучшие серверы', 'en' => 'Best servers'],
+        ], $this->administrator);
+        self::assertResponseIsSuccessful();
+    }
+}

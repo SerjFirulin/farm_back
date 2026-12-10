@@ -1,0 +1,41 @@
+# see https://symfony.com/doc/current/reference/configuration/framework.html
+framework:
+    secret: '%env(APP_SECRET)%'
+
+    # Note that the session will be started ONLY if you read or write from it.
+    session: true
+
+    enabled_locales: [ru, en]
+    set_locale_from_accept_language: true
+    set_content_language_from_locale: true
+
+    serializer:
+        name_converter: 'serializer.name_converter.camel_case_to_snake_case'
+
+    rate_limiter:
+        user_login:
+            policy: sliding_window
+            limit: 5
+            interval: '1 minute'
+        user_registration:
+            policy: sliding_window
+            limit: 10
+            interval: '1 hour'
+        admin_login:
+            policy: sliding_window
+            limit: 5
+            interval: '1 minute'
+        likes:
+            policy: sliding_window
+            limit: 30
+            interval: '1 minute'
+        feedback:
+            policy: sliding_window
+            limit: 5
+            interval: '1 hour'
+
+when@test:
+    framework:
+        test: true
+        session:
+            storage_factory_id: session.storage.factory.mock_file

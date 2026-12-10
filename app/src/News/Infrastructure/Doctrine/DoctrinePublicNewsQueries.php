@@ -1,0 +1,83 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\News\Infrastructure\Doctrine;
+
+use App\News\Application\Public\PublicNewsQueries;
+use App\News\Domain\Model\News;
+use App\News\Domain\Model\NewsStatus;
+use App\Shared\Domain\Pagination\Page;
+use App\Shared\Domain\Pagination\PageRequest;
+use App\Shared\Infrastructure\Doctrine\QueryPaginator;
+use Doctrine\DBAL\Types\Types;
+use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\QueryBuilder;
+
+final readonly class DoctrinePublicNewsQueries implements PublicNewsQueries
+{
+    public function __construct(
+        private EntityManagerInterface $entityManager,
+    ) {
+    }
+
+    public function published(\DateTimeImmutable $now, PageRequest $request): Page
+    {
+        $queryBuilder = $this->publishedQuery($now)
+            ->orderBy('n.publishedAt', 'DESC')
+            ->addOrderBy('n.id', 'DESC');
+
+        return QueryPaginator::paginate($queryBuilder, News::class, $request);
+    }
+
+    public function findPublished(int $id, \DateTimeImmutable $now): ?News
+    {
+        $news = $this->publishedQuery($now)
+            ->andWhere('n.id = :id')
+            ->setParameter('id', $id)
+            ->getQuery()
+            ->getOneOrNullResult();
+
+        return $news instanceof News ? $news : null;
+    }
+
+    public function publishedForSitemap(\DateTimeImmutable $now): array
+    {
+        /** @var list<array{id: int, updatedAt: \DateTimeImmutable}> $rows scalar fields hydrated by their mapped types */
+        $rows = $this->publishedQuery($now)
+            ->select('n.id', 'n.updatedAt')
+            ->orderBy('n.publishedAt', 'DESC')
+            ->addOrderBy('n.id', 'DESC')
+            ->getQuery()
+            ->getArrayResult();
+
+        return $rows;
+    }
+
+    public function nextPublication(\DateTimeImmutable $now): ?\DateTimeImmutable
+    {
+        $next = $this->entityManager->createQueryBuilder()
+            ->select('MIN(n.publishedAt)')
+            ->from(News::class, 'n')
+            ->where('n.status = :published')
+            ->andWhere('n.publishedAt > :now')
+            ->setParameter('published', NewsStatus::Published->value)
+            ->setParameter('now', $now, Types::DATETIME_IMMUTABLE)
+            ->getQuery()
+            ->getSingleScalarResult();
+
+        return \is_string($next) ? new \DateTimeImmutable($next, $now->getTimezone()) : null;
+    }
+
+    private function publishedQuery(\DateTimeImmutable $now): QueryBuilder
+    {
+        return $this->entityManager->createQueryBuilder()
+            ->select('n', 'i')
+            ->from(News::class, 'n')
+            ->leftJoin('n.image', 'i')
+            ->where('n.status = :published')
+            ->andWhere('n.publishedAt <= :now')
+            ->setParameter('published', NewsStatus::Published->value)
+            ->setParameter('now', $now, Types::DATETIME_IMMUTABLE);
+    }
+}

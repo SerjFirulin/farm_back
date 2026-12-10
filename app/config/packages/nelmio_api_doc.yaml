@@ -1,0 +1,34 @@
+nelmio_api_doc:
+    # Swagger UI uses the bundle's own files (public/bundles) instead of unpinned CDN scripts.
+    html_config:
+        assets_mode: bundle
+    documentation:
+        info:
+            title: 'Gaming servers catalog API'
+            version: '1.0.0'
+            description: |
+                Backend of the gaming servers catalog.
+
+                **Formats.** Success: `{"data": ...}`; lists add `{"meta": {"page", "per_page", "total"}}`.
+                Errors: `{"error": {"code", "message", "violations"?: [{"field", "message"}]}}` — 401 unauthorized / invalid_token,
+                403 forbidden / account_blocked, 404 not_found, 409 conflicts, 422 validation_failed or a business rule code, 429 too_many_requests.
+                Field names are snake_case.
+
+                **Language.** Send `Accept-Language: ru` or `en`; texts fall back to Russian. Administration endpoints return all translations.
+
+                **Authentication.** `Authorization: Bearer <token>`. Site users get a token from `POST /api/v1/auth/login`,
+                administrators from `POST /api/v1/admin/auth/login`; tokens of one kind are not accepted by the other API.
+        components:
+            securitySchemes:
+                UserToken:
+                    type: http
+                    scheme: bearer
+                    description: 'Site user token from POST /api/v1/auth/login.'
+                AdminToken:
+                    type: http
+                    scheme: bearer
+                    description: 'Administrator token from POST /api/v1/admin/auth/login. Some sections require the administrator role.'
+    areas:
+        default:
+            path_patterns:
+                - ^/api/v1/

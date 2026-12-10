@@ -1,0 +1,26 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\News\Application\Public\View;
+
+final readonly class PublicNewsItem
+{
+    public function __construct(
+        public int $id,
+        public string $title,
+        public ?string $shortDescription,
+        public string $content,
+        public ?string $imageUrl,
+        public int $likesCount,
+        public \DateTimeImmutable $publishedAt,
+        /** Whether the current user has liked the news; false for guests. */
+        public bool $liked,
+    ) {
+    }
+
+    public function withLiked(bool $liked): self
+    {
+        return new self($this->id, $this->title, $this->shortDescription, $this->content, $this->imageUrl, $this->likesCount, $this->publishedAt, $liked);
+    }
+}

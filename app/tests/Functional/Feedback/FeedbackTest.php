@@ -1,0 +1,88 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Functional\Feedback;
+
+use App\Tests\Functional\Catalog\CatalogAdminTestCase;
+use Symfony\Component\Mime\Email;
+
+final class FeedbackTest extends CatalogAdminTestCase
+{
+    public function testMessageIsStoredAndAdministrationIsNotified(): void
+    {
+        $this->request('PUT', '/api/v1/admin/settings', ['feedback_emails' => ['owner@example.com', 'manager@example.com']], $this->administratorToken());
+
+        $this->request('POST', '/api/v1/feedback', ['email' => 'Player@Example.com', 'subject' => 'Размещение', 'message' => 'Хочу разместить сервер']);
+
+        self::assertResponseStatusCodeSame(202);
+        self::assertSame(['accepted' => true], $this->data());
+        self::assertQueuedEmailCount(1);
+        $email = self::getMailerMessage();
+        self::assertInstanceOf(Email::class, $email);
+        self::assertEmailAddressContains($email, 'to', 'owner@example.com');
+        self::assertEmailAddressContains($email, 'reply-to', 'player@example.com');
+        self::assertEmailTextBodyContains($email, 'Хочу разместить сервер');
+
+        $this->admin('GET', '/api/v1/admin/feedback?status=new');
+        self::assertSame(['player@example.com'], array_column($this->data(), 'email'));
+    }
+
+    public function testWithoutRecipientsNothingIsSent(): void
+    {
+        $this->request('POST', '/api/v1/feedback', ['email' => 'player@example.com', 'subject' => 'Вопрос', 'message' => 'Текст']);
+
+        self::assertResponseStatusCodeSame(202);
+        self::assertQueuedEmailCount(0);
+    }
+
+    public function testHoneypotSubmissionsAreDroppedSilently(): void
+    {
+        $this->request('POST', '/api/v1/feedback', ['email' => 'bot@example.com', 'subject' => 'Buy', 'message' => 'Spam', 'website' => 'http://spam.example']);
+
+        self::assertResponseStatusCodeSame(202);
+        $this->admin('GET', '/api/v1/admin/feedback');
+        self::assertSame([], $this->data());
+    }
+
+    public function testValidationAndRateLimit(): void
+    {
+        $this->request('POST', '/api/v1/feedback', ['email' => 'not-an-email', 'subject' => '', 'message' => ' ']);
+        self::assertResponseStatusCodeSame(422);
+        self::assertSame(['email', 'subject', 'message'], $this->violationFields());
+
+        for ($i = 1; $i <= 4; ++$i) {
+            $this->request('POST', '/api/v1/feedback', ['email' => 'player@example.com', 'subject' => 'S', 'message' => 'M']);
+            self::assertResponseStatusCodeSame(202);
+        }
+
+        $this->request('POST', '/api/v1/feedback', ['email' => 'player@example.com', 'subject' => 'S', 'message' => 'M']);
+        self::assertResponseStatusCodeSame(429);
+    }
+
+    public function testAdministrationProcessesMessages(): void
+    {
+        $this->request('POST', '/api/v1/feedback', ['email' => 'player@example.com', 'subject' => 'Вопрос', 'message' => 'Текст']);
+        $this->admin('GET', '/api/v1/admin/feedback');
+        $id = $this->intAt($this->first(), 'id');
+
+        $this->admin('POST', '/api/v1/admin/feedback/'.$id.'/comments', ['text' => 'Связался в Telegram']);
+        self::assertResponseStatusCodeSame(201);
+
+        $this->admin('PUT', '/api/v1/admin/feedback/'.$id.'/status', ['status' => 'processed']);
+        self::assertResponseIsSuccessful();
+        $message = $this->data();
+        self::assertSame('processed', $message['status']);
+        self::assertIsArray($message['comments']);
+        self::assertSame([['editor@example.com', 'Связался в Telegram']], array_map(
+            static fn (mixed $comment): array => \is_array($comment) ? [$comment['author'] ?? null, $comment['text'] ?? null] : [],
+            $message['comments'],
+        ));
+
+        $this->admin('GET', '/api/v1/admin/feedback?status=new');
+        self::assertSame([], $this->data());
+
+        $this->admin('PUT', '/api/v1/admin/feedback/'.$id.'/status', ['status' => 'archived']);
+        self::assertResponseStatusCodeSame(422);
+    }
+}
