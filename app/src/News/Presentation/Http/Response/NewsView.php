@@ -10,7 +10,7 @@ use App\News\Domain\Model\News;
 use App\News\Domain\Model\NewsStatus;
 
 /**
- * Administration view with all translations.
+ * Administration view with all translations. Meta fields hold only manual SEO; null is generated on the site.
  */
 final readonly class NewsView
 {
@@ -18,6 +18,9 @@ final readonly class NewsView
      * @param array<string, string>      $title
      * @param array<string, string>|null $shortDescription
      * @param array<string, string>      $content
+     * @param array<string, string>|null $metaTitle
+     * @param array<string, string>|null $metaDescription
+     * @param array<string, string>|null $metaKeywords
      */
     public function __construct(
         public int $id,
@@ -28,6 +31,9 @@ final readonly class NewsView
         public ?\DateTimeImmutable $publishedAt,
         public int $likesCount,
         public ?MediaReference $image,
+        public ?array $metaTitle,
+        public ?array $metaDescription,
+        public ?array $metaKeywords,
         public \DateTimeImmutable $createdAt,
         public \DateTimeImmutable $updatedAt,
     ) {
@@ -44,6 +50,9 @@ final readonly class NewsView
             $news->publishedAt(),
             $news->likesCount(),
             MediaReference::of($news->image(), $media),
+            $news->seo()->metaTitle?->toArray(),
+            $news->seo()->metaDescription?->toArray(),
+            $news->seo()->metaKeywords?->toArray(),
             $news->createdAt(),
             $news->updatedAt(),
         );

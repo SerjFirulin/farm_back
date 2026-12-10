@@ -45,6 +45,101 @@ final class NewsTest extends CatalogAdminTestCase
         self::assertSame('invalid_news_title', $this->errorCode());
     }
 
+    public function testManualSeoIsOptionalPerFieldAndLanguage(): void
+    {
+        $empty = ['meta_title' => null, 'meta_description' => null, 'meta_keywords' => null];
+        $id = $this->news(['status' => 'published']);
+        self::assertSame($empty, $this->seoFields($this->data()));
+
+        $manual = [
+            'meta_title' => ['ru' => '', 'en' => ' English only '],
+            'meta_description' => ['ru' => "\u{A0}<b>Описание</b> \"x\"\u{A0}", 'en' => null],
+            'meta_keywords' => ['ru' => 'один, два', 'en' => 'one, two'],
+        ];
+        $saved = [
+            'meta_title' => ['en' => 'English only'],
+            'meta_description' => ['ru' => '<b>Описание</b> "x"'],
+            'meta_keywords' => ['ru' => 'один, два', 'en' => 'one, two'],
+        ];
+        $this->admin('PUT', '/api/v1/admin/news/'.$id, $this->body(['status' => 'published', ...$manual]));
+        self::assertResponseIsSuccessful();
+        self::assertSame($saved, $this->seoFields($this->data()));
+
+        $this->admin('GET', '/api/v1/admin/news/'.$id);
+        self::assertSame($saved, $this->seoFields($this->data()));
+        $this->admin('GET', '/api/v1/admin/news');
+        self::assertSame($saved, $this->seoFields($this->first()));
+
+        $this->admin('PUT', '/api/v1/admin/news/'.$id, $this->body(['status' => 'published', ...$saved]));
+        self::assertSame($saved, $this->seoFields($this->data()), 'The response can be sent back unchanged.');
+
+        $this->admin('PUT', '/api/v1/admin/news/'.$id, $this->body([
+            'status' => 'published',
+            'meta_title' => ['ru' => '', 'en' => " \u{A0}"],
+            'meta_description' => ['ru' => null, 'en' => null],
+            'meta_keywords' => new \stdClass(),
+        ]));
+        self::assertResponseIsSuccessful();
+        self::assertSame($empty, $this->seoFields($this->data()));
+
+        self::assertSame($saved, $this->seoFields($this->createWith($manual)), 'SEO can be set on creation.');
+        $created = $this->intAt($this->data(), 'id');
+        $this->admin('PUT', '/api/v1/admin/news/'.$created, $this->body(['status' => 'draft']));
+        self::assertSame($empty, $this->seoFields($this->data()), 'PUT replaces the news: omitted fields are cleared.');
+    }
+
+    public function testManualSeoLimits(): void
+    {
+        $atLimit = [
+            'meta_title' => ['ru' => ' '.str_repeat('я', 255).' ', 'en' => str_repeat('a', 255)],
+            'meta_description' => ['ru' => str_repeat('я', 500)],
+            'meta_keywords' => ['en' => str_repeat('a', 500)],
+        ];
+        $id = $this->intAt($this->createWith($atLimit), 'id');
+
+        $this->admin('PUT', '/api/v1/admin/news/'.$id, $this->body([
+            'status' => 'draft',
+            'meta_title' => ['ru' => str_repeat('я', 256), 'en' => str_repeat('a', 256)],
+            'meta_description' => ['ru' => str_repeat('я', 501), 'en' => str_repeat('a', 501)],
+            'meta_keywords' => ['ru' => str_repeat('я', 501), 'en' => str_repeat('a', 501)],
+        ]));
+        self::assertResponseStatusCodeSame(422);
+        self::assertSame('validation_failed', $this->errorCode());
+        self::assertSame(
+            ['meta_title.ru', 'meta_title.en', 'meta_description.ru', 'meta_description.en', 'meta_keywords.ru', 'meta_keywords.en'],
+            $this->violationFields(),
+        );
+
+        $this->admin('PUT', '/api/v1/admin/news/'.$id, $this->body(['status' => 'draft', 'meta_title' => 'text', 'meta_keywords' => ['en' => 5]]));
+        self::assertResponseStatusCodeSame(422);
+        self::assertSame(['meta_title', 'meta_keywords.en'], $this->violationFields());
+
+        $this->admin('GET', '/api/v1/admin/news/'.$id);
+        self::assertSame(['ru' => str_repeat('я', 255), 'en' => str_repeat('a', 255)], $this->data()['meta_title'], 'Rejected changes are not saved.');
+    }
+
+    public function testManualSeoIsChangedOnlyByAdministration(): void
+    {
+        $id = $this->news(['status' => 'published']);
+        $body = $this->body(['status' => 'published', 'meta_title' => ['ru' => 'Ручной']]);
+
+        foreach ([null, $this->userToken('player@example.com')] as $token) {
+            $this->request('PUT', '/api/v1/admin/news/'.$id, $body, $token);
+            self::assertResponseStatusCodeSame(401);
+            $this->request('POST', '/api/v1/admin/news', $body, $token);
+            self::assertResponseStatusCodeSame(401);
+        }
+
+        $this->admin('GET', '/api/v1/admin/news/'.$id);
+        self::assertNull($this->data()['meta_title']);
+
+        foreach ([$this->adminToken, $this->administratorToken()] as $token) {
+            $this->request('PUT', '/api/v1/admin/news/'.$id, $body, $token);
+            self::assertResponseIsSuccessful();
+            self::assertSame(['ru' => 'Ручной'], $this->data()['meta_title']);
+        }
+    }
+
     public function testPublicListShowsPublishedNewsInRequestLanguage(): void
     {
         $this->news(['status' => 'published', 'published_at' => (new \DateTimeImmutable('-2 days'))->format(\DATE_ATOM), 'title' => ['ru' => 'Старая']]);
@@ -152,6 +247,29 @@ final class NewsTest extends CatalogAdminTestCase
             'short_description' => ['ru' => 'Кратко', 'en' => 'Short'],
             'content' => ['ru' => 'Текст', 'en' => 'Text'],
         ], $overrides);
+    }
+
+    /**
+     * @param array<string, mixed> $seo
+     *
+     * @return array<mixed>
+     */
+    private function createWith(array $seo): array
+    {
+        $this->admin('POST', '/api/v1/admin/news', $this->body(['status' => 'draft', ...$seo]));
+        self::assertResponseStatusCodeSame(201);
+
+        return $this->data();
+    }
+
+    /**
+     * @param array<mixed> $news
+     *
+     * @return array<mixed>
+     */
+    private function seoFields(array $news): array
+    {
+        return array_intersect_key($news, ['meta_title' => true, 'meta_description' => true, 'meta_keywords' => true]);
     }
 
     /**

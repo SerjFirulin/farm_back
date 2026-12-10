@@ -18,6 +18,8 @@ class News
 
     private NewsContent $content;
 
+    private NewsSeo $seo;
+
     private NewsStatus $status;
 
     private ?\DateTimeImmutable $publishedAt;
@@ -30,16 +32,16 @@ class News
 
     private \DateTimeImmutable $updatedAt;
 
-    public function __construct(NewsContent $content, NewsStatus $status, ?\DateTimeImmutable $publishedAt, int $likesCount, \DateTimeImmutable $now)
+    public function __construct(NewsContent $content, NewsSeo $seo, NewsStatus $status, ?\DateTimeImmutable $publishedAt, int $likesCount, \DateTimeImmutable $now)
     {
-        $this->apply($content, $status, $publishedAt, $likesCount, $now);
+        $this->apply($content, $seo, $status, $publishedAt, $likesCount, $now);
         $this->createdAt = $now;
         $this->updatedAt = $now;
     }
 
-    public function update(NewsContent $content, NewsStatus $status, ?\DateTimeImmutable $publishedAt, int $likesCount, \DateTimeImmutable $now): void
+    public function update(NewsContent $content, NewsSeo $seo, NewsStatus $status, ?\DateTimeImmutable $publishedAt, int $likesCount, \DateTimeImmutable $now): void
     {
-        $this->apply($content, $status, $publishedAt, $likesCount, $now);
+        $this->apply($content, $seo, $status, $publishedAt, $likesCount, $now);
         $this->updatedAt = $now;
     }
 
@@ -78,6 +80,11 @@ class News
         return $this->content->content;
     }
 
+    public function seo(): NewsSeo
+    {
+        return $this->seo;
+    }
+
     public function status(): NewsStatus
     {
         return $this->status;
@@ -106,13 +113,14 @@ class News
     /**
      * Publishing without a date publishes immediately.
      */
-    private function apply(NewsContent $content, NewsStatus $status, ?\DateTimeImmutable $publishedAt, int $likesCount, \DateTimeImmutable $now): void
+    private function apply(NewsContent $content, NewsSeo $seo, NewsStatus $status, ?\DateTimeImmutable $publishedAt, int $likesCount, \DateTimeImmutable $now): void
     {
         if ($likesCount < 0) {
             throw new DomainRuleViolation('invalid_counter', 'Likes count must not be negative.');
         }
 
         $this->content = $content;
+        $this->seo = $seo;
         $this->status = $status;
         $this->publishedAt = NewsStatus::Published === $status ? ($publishedAt ?? $now) : $publishedAt;
         $this->likesCount = $likesCount;

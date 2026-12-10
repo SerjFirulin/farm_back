@@ -12,7 +12,7 @@ use Symfony\Component\Validator\Constraints as Assert;
  */
 final readonly class SeoPageQuery
 {
-    /** Not a SeoPageType: a single news has no manual SEO in the administration panel. */
+    /** Not a SeoPageType: the manual SEO of a single news is stored in the news itself. */
     public const string NEWS_ITEM = 'news_item';
 
     private const int MAX_ID = 2_147_483_647;

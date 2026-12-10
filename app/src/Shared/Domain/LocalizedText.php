@@ -46,6 +46,28 @@ final readonly class LocalizedText
         $this->values = $normalized;
     }
 
+    /**
+     * For texts where every language may be empty: blank translations are dropped.
+     *
+     * @param array<string, string|null> $values locale code => text
+     *
+     * @return self|null null when no translation is left
+     */
+    public static function fromOptional(array $values): ?self
+    {
+        $filled = [];
+
+        foreach ($values as $locale => $text) {
+            $trimmed = mb_trim($text ?? '');
+
+            if ('' !== $trimmed) {
+                $filled[$locale] = $trimmed;
+            }
+        }
+
+        return [] === $filled ? null : new self($filled);
+    }
+
     public function in(Locale $locale): ?string
     {
         return $this->values[$locale->value] ?? null;
