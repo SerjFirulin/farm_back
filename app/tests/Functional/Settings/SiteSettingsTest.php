@@ -41,6 +41,23 @@ final class SiteSettingsTest extends CatalogAdminTestCase
         self::assertSame('invalid_site_url', $this->errorCode());
     }
 
+    public function testNullCharacterInRobotsTxtIsRejectedAndMultilineTextIsStored(): void
+    {
+        $token = $this->administratorToken();
+        $robots = "User-agent: *\r\nDisallow: /admin\nAllow: /";
+        $this->request('PUT', '/api/v1/admin/settings', ['robots_txt' => $robots], $token);
+        self::assertResponseIsSuccessful();
+        self::assertSame($robots, $this->data()['robots_txt']);
+
+        $this->request('PUT', '/api/v1/admin/settings', ['robots_txt' => "User-agent: *\0Disallow: /"], $token);
+        self::assertResponseStatusCodeSame(422);
+        self::assertSame('validation_failed', $this->errorCode());
+        self::assertSame(['robots_txt'], $this->violationFields());
+
+        $this->request('GET', '/api/v1/admin/settings', token: $token);
+        self::assertSame($robots, $this->data()['robots_txt'], 'Rejected change is not saved.');
+    }
+
     public function testCacheCanBeClearedForGameOrWholeSite(): void
     {
         $token = $this->administratorToken();

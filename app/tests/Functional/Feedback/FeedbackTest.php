@@ -90,6 +90,31 @@ final class FeedbackTest extends CatalogAdminTestCase
         self::assertSame($message, $stored['message']);
     }
 
+    public function testNullCharacterInCommentIsRejectedAndMultilineTextIsStored(): void
+    {
+        $this->request('POST', '/api/v1/feedback', ['email' => 'player@example.com', 'subject' => 'Вопрос', 'message' => 'Текст']);
+        $this->admin('GET', '/api/v1/admin/feedback');
+        $id = $this->intAt($this->first(), 'id');
+
+        $this->admin('POST', '/api/v1/admin/feedback/'.$id.'/comments', ['text' => "before\0after"]);
+        self::assertResponseStatusCodeSame(422);
+        self::assertSame('validation_failed', $this->errorCode());
+        self::assertSame(['text'], $this->violationFields());
+
+        $this->admin('GET', '/api/v1/admin/feedback/'.$id);
+        self::assertSame([], $this->data()['comments'], 'No comment is created.');
+
+        $text = "Первая строка\r\n\r\n\tВторая строка\nТретья — с кириллицей";
+        $this->admin('POST', '/api/v1/admin/feedback/'.$id.'/comments', ['text' => $text]);
+        self::assertResponseStatusCodeSame(201);
+        $this->admin('GET', '/api/v1/admin/feedback/'.$id);
+        $comments = $this->data()['comments'];
+        self::assertIsArray($comments);
+        $comment = $comments[0] ?? null;
+        self::assertIsArray($comment);
+        self::assertSame($text, $comment['text']);
+    }
+
     public function testAdministrationProcessesMessages(): void
     {
         $this->request('POST', '/api/v1/feedback', ['email' => 'player@example.com', 'subject' => 'Вопрос', 'message' => 'Текст']);
