@@ -6,8 +6,8 @@ namespace App\Cms\Presentation\Http\Request;
 
 use App\Cms\Application\Admin\PageData;
 use App\Cms\Domain\Model\PageStatus;
-use App\Shared\Presentation\Http\Request\LocalizedTextRequest;
 use App\Shared\Presentation\Http\Request\LongLocalizedTextRequest;
+use App\Shared\Presentation\Http\Request\ShortLocalizedTextRequest;
 use Symfony\Component\Validator\Constraints as Assert;
 
 final readonly class PageRequest
@@ -18,7 +18,7 @@ final readonly class PageRequest
         public string $slug,
 
         #[Assert\Valid]
-        public LocalizedTextRequest $title,
+        public ShortLocalizedTextRequest $title,
 
         #[Assert\Valid]
         public LongLocalizedTextRequest $content,

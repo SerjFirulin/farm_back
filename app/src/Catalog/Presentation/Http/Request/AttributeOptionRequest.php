@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Catalog\Presentation\Http\Request;
 
 use App\Catalog\Domain\Model\AttributeOption;
-use App\Shared\Presentation\Http\Request\LocalizedTextRequest;
+use App\Shared\Presentation\Http\Request\ShortLocalizedTextRequest;
 use Symfony\Component\Validator\Constraints as Assert;
 
 final readonly class AttributeOptionRequest
@@ -16,7 +16,7 @@ final readonly class AttributeOptionRequest
         public string $value,
 
         #[Assert\Valid]
-        public LocalizedTextRequest $label,
+        public ShortLocalizedTextRequest $label,
     ) {
     }
 

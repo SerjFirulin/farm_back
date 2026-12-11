@@ -5120,20 +5120,20 @@
                 },
                 "type": "object"
             },
-            "LocalizedTextRequest": {
+            "ShortLocalizedTextRequest": {
                 "required": [
                     "ru"
                 ],
                 "properties": {
                     "ru": {
                         "type": "string",
-                        "maxLength": 10000
+                        "maxLength": 255
                     },
                     "en": {
                         "type": "string",
                         "nullable": true,
                         "default": null,
-                        "maxLength": 10000
+                        "maxLength": 255
                     }
                 },
                 "type": "object"
@@ -5149,7 +5149,7 @@
                         "maxLength": 100
                     },
                     "label": {
-                        "$ref": "#/components/schemas/LocalizedTextRequest"
+                        "$ref": "#/components/schemas/ShortLocalizedTextRequest"
                     }
                 },
                 "type": "object"
@@ -5176,7 +5176,7 @@
                         ]
                     },
                     "label": {
-                        "$ref": "#/components/schemas/LocalizedTextRequest"
+                        "$ref": "#/components/schemas/ShortLocalizedTextRequest"
                     },
                     "required": {
                         "type": "boolean",
@@ -5250,7 +5250,7 @@
                         "maxLength": 100
                     },
                     "name": {
-                        "$ref": "#/components/schemas/LocalizedTextRequest"
+                        "$ref": "#/components/schemas/ShortLocalizedTextRequest"
                     },
                     "position": {
                         "type": "integer",
@@ -5371,6 +5371,24 @@
                 },
                 "type": "object"
             },
+            "LocalizedTextRequest": {
+                "required": [
+                    "ru"
+                ],
+                "properties": {
+                    "ru": {
+                        "type": "string",
+                        "maxLength": 10000
+                    },
+                    "en": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null,
+                        "maxLength": 10000
+                    }
+                },
+                "type": "object"
+            },
             "AttributeValueRequest": {
                 "required": [
                     "key"
@@ -5405,7 +5423,7 @@
                         ]
                     },
                     "label": {
-                        "$ref": "#/components/schemas/LocalizedTextRequest"
+                        "$ref": "#/components/schemas/ShortLocalizedTextRequest"
                     },
                     "value": {
                         "default": null
@@ -5522,7 +5540,7 @@
                         "maxLength": 64
                     },
                     "title": {
-                        "$ref": "#/components/schemas/LocalizedTextRequest"
+                        "$ref": "#/components/schemas/ShortLocalizedTextRequest"
                     },
                     "position": {
                         "type": "integer",
@@ -5640,7 +5658,7 @@
                         "maxLength": 100
                     },
                     "title": {
-                        "$ref": "#/components/schemas/LocalizedTextRequest"
+                        "$ref": "#/components/schemas/ShortLocalizedTextRequest"
                     },
                     "content": {
                         "$ref": "#/components/schemas/LongLocalizedTextRequest"
@@ -5667,7 +5685,7 @@
                     "title": {
                         "oneOf": [
                             {
-                                "$ref": "#/components/schemas/LocalizedTextRequest"
+                                "$ref": "#/components/schemas/ShortLocalizedTextRequest"
                             },
                             {
                                 "type": "object",
@@ -5970,6 +5988,24 @@
                 },
                 "type": "object"
             },
+            "SummaryLocalizedTextRequest": {
+                "required": [
+                    "ru"
+                ],
+                "properties": {
+                    "ru": {
+                        "type": "string",
+                        "maxLength": 500
+                    },
+                    "en": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null,
+                        "maxLength": 500
+                    }
+                },
+                "type": "object"
+            },
             "SeoEntryRequest": {
                 "required": [
                     "page"
@@ -5994,7 +6030,7 @@
                     "meta_title": {
                         "oneOf": [
                             {
-                                "$ref": "#/components/schemas/LocalizedTextRequest"
+                                "$ref": "#/components/schemas/ShortLocalizedTextRequest"
                             },
                             {
                                 "type": "object",
@@ -6009,7 +6045,7 @@
                     "meta_description": {
                         "oneOf": [
                             {
-                                "$ref": "#/components/schemas/LocalizedTextRequest"
+                                "$ref": "#/components/schemas/SummaryLocalizedTextRequest"
                             },
                             {
                                 "type": "object",
@@ -6024,7 +6060,7 @@
                     "meta_keywords": {
                         "oneOf": [
                             {
-                                "$ref": "#/components/schemas/LocalizedTextRequest"
+                                "$ref": "#/components/schemas/SummaryLocalizedTextRequest"
                             },
                             {
                                 "type": "object",
@@ -6039,7 +6075,7 @@
                     "h1": {
                         "oneOf": [
                             {
-                                "$ref": "#/components/schemas/LocalizedTextRequest"
+                                "$ref": "#/components/schemas/ShortLocalizedTextRequest"
                             },
                             {
                                 "type": "object",
@@ -6054,7 +6090,7 @@
                     "og_title": {
                         "oneOf": [
                             {
-                                "$ref": "#/components/schemas/LocalizedTextRequest"
+                                "$ref": "#/components/schemas/ShortLocalizedTextRequest"
                             },
                             {
                                 "type": "object",
@@ -6069,7 +6105,7 @@
                     "og_description": {
                         "oneOf": [
                             {
-                                "$ref": "#/components/schemas/LocalizedTextRequest"
+                                "$ref": "#/components/schemas/SummaryLocalizedTextRequest"
                             },
                             {
                                 "type": "object",
@@ -6107,7 +6143,6 @@
                     },
                     "chronicle": {
                         "type": "string",
-                        "pattern": "[a-z0-9]+(?:[-_][a-z0-9]+)*",
                         "nullable": true,
                         "default": null,
                         "maxLength": 43
@@ -6115,7 +6150,7 @@
                     "text_title": {
                         "oneOf": [
                             {
-                                "$ref": "#/components/schemas/LocalizedTextRequest"
+                                "$ref": "#/components/schemas/ShortLocalizedTextRequest"
                             },
                             {
                                 "type": "object",
@@ -6191,7 +6226,7 @@
                     "site_name": {
                         "oneOf": [
                             {
-                                "$ref": "#/components/schemas/LocalizedTextRequest"
+                                "$ref": "#/components/schemas/ShortLocalizedTextRequest"
                             },
                             {
                                 "type": "object",
@@ -6220,7 +6255,7 @@
                     "default_meta_title": {
                         "oneOf": [
                             {
-                                "$ref": "#/components/schemas/LocalizedTextRequest"
+                                "$ref": "#/components/schemas/ShortLocalizedTextRequest"
                             },
                             {
                                 "type": "object",
@@ -6235,7 +6270,7 @@
                     "default_meta_description": {
                         "oneOf": [
                             {
-                                "$ref": "#/components/schemas/LocalizedTextRequest"
+                                "$ref": "#/components/schemas/SummaryLocalizedTextRequest"
                             },
                             {
                                 "type": "object",
