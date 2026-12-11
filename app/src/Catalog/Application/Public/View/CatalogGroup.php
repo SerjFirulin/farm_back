@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Catalog\Application\Public\View;
 
+use App\Catalog\Domain\Model\ServerGroupDisplayMode;
+
 final readonly class CatalogGroup
 {
     /**
@@ -13,6 +15,7 @@ final readonly class CatalogGroup
         public int $id,
         public string $code,
         public string $title,
+        public ServerGroupDisplayMode $displayMode,
         public array $servers,
     ) {
     }

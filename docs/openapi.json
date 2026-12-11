@@ -5547,6 +5547,14 @@
                             "opening_date_desc",
                             "likes_count_desc"
                         ]
+                    },
+                    "display_mode": {
+                        "type": "string",
+                        "default": "list",
+                        "enum": [
+                            "list",
+                            "cards"
+                        ]
                     }
                 },
                 "type": "object"
@@ -6791,6 +6799,13 @@
                     "likes_count_desc"
                 ]
             },
+            "ServerGroupDisplayMode": {
+                "type": "string",
+                "enum": [
+                    "list",
+                    "cards"
+                ]
+            },
             "ServerGroupView": {
                 "required": [
                     "id",
@@ -6800,6 +6815,7 @@
                     "position",
                     "is_active",
                     "sort_mode",
+                    "display_mode",
                     "created_at",
                     "updated_at"
                 ],
@@ -6831,6 +6847,9 @@
                     },
                     "sort_mode": {
                         "$ref": "#/components/schemas/ServerGroupSortMode"
+                    },
+                    "display_mode": {
+                        "$ref": "#/components/schemas/ServerGroupDisplayMode"
                     },
                     "created_at": {
                         "type": "string",
@@ -6984,6 +7003,7 @@
                     "id",
                     "code",
                     "title",
+                    "display_mode",
                     "servers"
                 ],
                 "properties": {
@@ -6995,6 +7015,9 @@
                     },
                     "title": {
                         "type": "string"
+                    },
+                    "display_mode": {
+                        "$ref": "#/components/schemas/ServerGroupDisplayMode"
                     },
                     "servers": {
                         "type": "array",
