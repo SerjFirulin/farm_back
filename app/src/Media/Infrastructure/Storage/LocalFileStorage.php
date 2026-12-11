@@ -13,6 +13,8 @@ use Symfony\Component\Filesystem\Filesystem;
  */
 final readonly class LocalFileStorage implements FileStorage
 {
+    private const int FILE_MODE = 0644;
+
     public function __construct(
         private Filesystem $filesystem,
         #[Autowire(param: 'app.media_directory')]
@@ -24,7 +26,10 @@ final readonly class LocalFileStorage implements FileStorage
 
     public function store(string $sourceFile, string $path): void
     {
-        $this->filesystem->copy($sourceFile, $this->absolute($path));
+        $target = $this->absolute($path);
+        $this->filesystem->copy($sourceFile, $target);
+        // copy() keeps the 0600 mode of the PHP upload temp file; the web server must be able to read the image.
+        $this->filesystem->chmod($target, self::FILE_MODE);
     }
 
     public function delete(string $path): void
