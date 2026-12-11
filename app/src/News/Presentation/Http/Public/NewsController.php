@@ -6,6 +6,7 @@ namespace App\News\Presentation\Http\Public;
 
 use App\News\Application\Public\PublicNews;
 use App\News\Application\Public\View\PublicNewsItem;
+use App\News\Application\Public\View\PublicNewsListItem;
 use App\Shared\Presentation\Http\ApiController;
 use App\Shared\Presentation\Http\OpenApi\DataResponse;
 use App\Shared\Presentation\Http\OpenApi\ListResponse;
@@ -29,9 +30,9 @@ final class NewsController extends ApiController
     }
 
     /**
-     * Published news, newest first. With a user token each item tells whether the user has liked it.
+     * Published news without the text, newest first. With a user token each item tells whether the user has liked it.
      */
-    #[ListResponse(PublicNewsItem::class, 'Send a user token (optional) to get the liked flag.')]
+    #[ListResponse(PublicNewsListItem::class, 'Send a user token (optional) to get the liked flag. The list has no content: the text is in the single news.')]
     #[Route('', methods: ['GET'])]
     public function list(
         #[CurrentUser] ?AuthenticatedUser $identity = null,
