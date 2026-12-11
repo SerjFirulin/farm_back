@@ -5429,6 +5429,7 @@
                         "maxLength": 255
                     },
                     "url": {
+                        "title": "Server address; a link must use the http or https scheme, other schemes are rejected with 422.",
                         "type": "string",
                         "maxLength": 2048
                     },

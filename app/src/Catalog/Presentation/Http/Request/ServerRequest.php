@@ -25,6 +25,7 @@ final readonly class ServerRequest
         #[NoNullCharacter]
         public string $name,
 
+        /** Server address; a link must use the http or https scheme, other schemes are rejected with 422. */
         #[Assert\NotBlank(normalizer: 'trim')]
         #[Assert\Length(max: 2048)]
         public string $url,
@@ -80,6 +81,37 @@ final readonly class ServerRequest
         if (null === $this->openingDate && null !== $this->openingTime) {
             self::addBlankViolation($context, 'openingDate');
         }
+    }
+
+    /**
+     * The address is rendered as a link: only http and https schemes are allowed. The check mirrors how
+     * browsers read a scheme (leading control characters and spaces are skipped, tabs and line breaks
+     * are dropped, case is ignored). An address without a scheme and a dotted host with a port
+     * (mc.example.com:25565) are accepted as before.
+     */
+    #[Assert\Callback]
+    public function validateUrlScheme(ExecutionContextInterface $context): void
+    {
+        $url = ltrim(str_replace(["\t", "\r", "\n"], '', $this->url), "\x00..\x20");
+
+        if (1 !== preg_match('/^([a-z][a-z0-9+.\-]*):(.*)$/is', $url, $matches)) {
+            return;
+        }
+
+        $scheme = strtolower($matches[1]);
+        if ('http' === $scheme || 'https' === $scheme) {
+            return;
+        }
+
+        $isHostWithPort = str_contains($scheme, '.') && 1 === preg_match('~^\d{1,5}(?:[/?#]|$)~', $matches[2]);
+        if ($isHostWithPort) {
+            return;
+        }
+
+        $context->buildViolation('Only http and https addresses are allowed.')
+            ->atPath('url')
+            ->setCode('url_scheme_not_allowed')
+            ->addViolation();
     }
 
     public function toData(): ServerData
