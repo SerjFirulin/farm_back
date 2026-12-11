@@ -18,5 +18,9 @@
         <field name="defaultMetaDescription" column="default_meta_description" type="localized_text" nullable="true"/>
         <field name="robotsTxt" column="robots_txt" type="text" nullable="true"/>
         <field name="updatedAt" column="updated_at" type="datetime_immutable" nullable="true"/>
+
+        <many-to-one field="ogImage" target-entity="App\Media\Domain\Model\MediaFile">
+            <join-column name="og_image_id" referenced-column-name="id" nullable="true"/>
+        </many-to-one>
     </entity>
 </doctrine-mapping>

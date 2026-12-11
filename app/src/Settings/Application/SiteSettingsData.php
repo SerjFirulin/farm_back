@@ -18,6 +18,7 @@ final readonly class SiteSettingsData
         public ?LocalizedText $defaultMetaTitle,
         public ?LocalizedText $defaultMetaDescription,
         public ?string $robotsTxt,
+        public ?int $ogImageId,
     ) {
     }
 }

@@ -369,7 +369,7 @@ HTML, который слишком дорого разбирать или ко�
 
 ### SEO
 
-`GET /api/v1/seo?page=home|news|game|chronicle|news_item` (для `game` добавьте `&slug=...`, для `chronicle` — `&slug=...&chronicle=...&list_page=...`, для `news_item` — `&id=...`) → `meta_title`, `meta_description`, `meta_keywords`, `h1`, `canonical_url`, `robots`, `og_title`, `og_description`, `og_image_url`, `alternates`.
+`GET /api/v1/seo?page=home|news|game|chronicle|news_item` (для `game` добавьте `&slug=...`, для `chronicle` — `&slug=...&chronicle=...&list_page=...`, для `news_item` — `&id=...`) → `meta_title`, `meta_description`, `meta_keywords`, `h1`, `canonical_url`, `robots`, `og_title`, `og_description`, `og_image_url`, `og_image_width`, `og_image_height`, `site_name`, `og_locale`, `og_locale_alternates`, `alternates`.
 
 ```html
 <title>{meta_title}</title>
@@ -379,10 +379,22 @@ HTML, который слишком дорого разбирать или ко�
 <link rel="canonical" href="{canonical_url}">
 <!-- для каждого alternates[i]: -->
 <link rel="alternate" hreflang="{hreflang}" href="{url}">
+<meta property="og:type" content="website">  <!-- article для news_item -->
+<meta property="og:url" content="{canonical_url}">
+<meta property="og:site_name" content="{site_name}">
+<meta property="og:locale" content="{og_locale}">
+<!-- для каждого og_locale_alternates[i]: -->
+<meta property="og:locale:alternate" content="{locale}">
 <meta property="og:title" content="{og_title}">
 <meta property="og:description" content="{og_description}">
 <meta property="og:image" content="{og_image_url}">
+<meta property="og:image:width" content="{og_image_width}">
+<meta property="og:image:height" content="{og_image_height}">
+<meta name="twitter:card" content="summary_large_image">  <!-- summary, если og_image_url = null -->
+<meta name="twitter:image" content="{og_image_url}">
 ```
+
+`og_image_url` — уже выбранная картинка, абсолютный адрес: своя картинка из SEO-раздела (у новости — картинка новости), для игры и хроники затем логотип игры, затем общая картинка из настроек (`og_image` в `/admin/settings`). Размеры — из медиатеки, `null` только когда нет картинки. `site_name` — название сайта на языке запроса, иначе на русском. `og_locale` — `ru_RU` или `en_US` по языку запроса; `og_locale_alternates` — другие языки страницы из `alternates`.
 
 У страницы новости (`news_item`) `meta_title`, `meta_description` и `meta_keywords` всегда заполнены: это значение из админки на языке запроса, а если его нет — собранное из новости. `og_title` и `og_description` равны `meta_title` и `meta_description`, `h1` — полный заголовок новости, `og_image_url` — картинка новости. Значения — обычный текст: экранируйте их при выводе, не вставляйте как HTML. Неопубликованная новость — `404`. Перевод новости есть, если на языке заполнены заголовок и текст. Без перевода страница `/en/news/{id}` открывается на русском, `canonical_url` указывает на русскую страницу, а в `alternates` нет `en` (остаются `ru` и `x-default`); в sitemap такого английского адреса тоже нет. Выводите `canonical_url` и `alternates` как пришли, ничего не достраивайте.
 
@@ -445,7 +457,7 @@ HTML, который слишком дорого разбирать или ко�
 ### Картинки
 
 1. `POST /api/v1/admin/media` — `multipart/form-data`, поле `file` (JPEG, PNG, WebP до 5 МБ) → `{ id, url, width, height, ... }`.
-2. Передайте `id` в `logo_id` (игра, сервер), `image_id` (новость, блок) или `og_image_id` (SEO). `null` — убрать картинку.
+2. Передайте `id` в `logo_id` (игра, сервер), `image_id` (новость, блок) или `og_image_id` (SEO; общая картинка для соцсетей в `PUT settings` — только JPEG или PNG, иначе `422 unsupported_og_image_type`). `null` — убрать картинку.
 3. Старую картинку при замене можно удалить `DELETE /media/{id}`; занятую удалить нельзя (`409 media_in_use`).
 
 ### Форма сервера

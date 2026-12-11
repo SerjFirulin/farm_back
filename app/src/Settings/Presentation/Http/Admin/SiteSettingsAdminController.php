@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Settings\Presentation\Http\Admin;
 
 use App\Admin\Infrastructure\Security\AuthenticatedAdmin;
+use App\Media\Application\MediaUrls;
 use App\Settings\Application\CacheAdministration;
 use App\Settings\Application\SiteSettingsService;
 use App\Settings\Domain\Model\SiteSettings;
@@ -35,6 +36,7 @@ final class SiteSettingsAdminController extends ApiController
     public function __construct(
         private readonly SiteSettingsService $settings,
         private readonly CacheAdministration $cache,
+        private readonly MediaUrls $media,
         #[Autowire(param: 'kernel.default_locale')]
         private readonly string $mainLanguage,
         #[Autowire(param: 'kernel.enabled_locales')]
@@ -52,7 +54,10 @@ final class SiteSettingsAdminController extends ApiController
         return $this->data($this->view($this->settings->current()));
     }
 
-    #[DataResponse(SiteSettingsView::class, description: '422 invalid_site_url.')]
+    /**
+     * Replaces all settings: a field that is not sent is cleared, including og_image_id.
+     */
+    #[DataResponse(SiteSettingsView::class, description: '422 invalid_site_url, unsupported_og_image_type (not JPEG or PNG); 404 unknown og_image_id.')]
     #[Route('/settings', methods: ['PUT'])]
     public function update(#[MapRequestPayload] SiteSettingsRequest $request): JsonResponse
     {
@@ -73,6 +78,6 @@ final class SiteSettingsAdminController extends ApiController
 
     private function view(SiteSettings $settings): SiteSettingsView
     {
-        return SiteSettingsView::fromSettings($settings, $this->mainLanguage, $this->languages);
+        return SiteSettingsView::fromSettings($settings, $this->media, $this->mainLanguage, $this->languages);
     }
 }

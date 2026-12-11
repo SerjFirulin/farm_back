@@ -41,6 +41,60 @@ final class SiteSettingsTest extends CatalogAdminTestCase
         self::assertSame('invalid_site_url', $this->errorCode());
     }
 
+    public function testSocialPreviewImageIsAJpegOrPngFromMediaLibrary(): void
+    {
+        $token = $this->administratorToken();
+        $png = $this->createMediaFile('image/png');
+        $jpeg = $this->createMediaFile('image/jpeg');
+        $webp = $this->createMediaFile('image/webp');
+        $pngUrl = $this->mediaUrl($png);
+        $jpegImage = ['id' => $jpeg, 'url' => $this->mediaUrl($jpeg)];
+
+        $this->admin('PUT', '/api/v1/admin/settings', ['og_image_id' => $png]);
+        self::assertResponseStatusCodeSame(403, 'Only an administrator changes the settings.');
+
+        $this->request('GET', '/api/v1/admin/settings', token: $token);
+        self::assertNull($this->data()['og_image']);
+
+        $this->request('PUT', '/api/v1/admin/settings', ['og_image_id' => $png], $token);
+        self::assertResponseIsSuccessful();
+        self::assertSame(['id' => $png, 'url' => $pngUrl], $this->data()['og_image']);
+
+        $this->request('GET', '/api/v1/admin/settings', token: $token);
+        self::assertSame(['id' => $png, 'url' => $pngUrl], $this->data()['og_image']);
+
+        $this->request('PUT', '/api/v1/admin/settings', ['og_image_id' => $jpeg], $token);
+        self::assertResponseIsSuccessful();
+        self::assertSame($jpegImage, $this->data()['og_image']);
+
+        $this->request('PUT', '/api/v1/admin/settings', ['og_image_id' => $webp], $token);
+        self::assertResponseStatusCodeSame(422);
+        self::assertSame('unsupported_og_image_type', $this->errorCode());
+
+        $this->request('PUT', '/api/v1/admin/settings', ['og_image_id' => 999999], $token);
+        self::assertResponseStatusCodeSame(404);
+
+        foreach ([0, -1, 'abc'] as $invalid) {
+            $this->request('PUT', '/api/v1/admin/settings', ['og_image_id' => $invalid], $token);
+            self::assertResponseStatusCodeSame(422);
+            self::assertSame(['og_image_id'], $this->violationFields());
+        }
+
+        $this->request('GET', '/api/v1/admin/settings', token: $token);
+        self::assertSame($jpegImage, $this->data()['og_image'], 'Rejected changes are not saved.');
+
+        $this->admin('DELETE', '/api/v1/admin/media/'.$jpeg);
+        self::assertResponseStatusCodeSame(409);
+        self::assertSame('media_in_use', $this->errorCode());
+
+        $this->request('PUT', '/api/v1/admin/settings', ['site_url' => 'https://example.com'], $token);
+        self::assertResponseIsSuccessful();
+        self::assertNull($this->data()['og_image'], 'PUT replaces all settings.');
+
+        $this->admin('DELETE', '/api/v1/admin/media/'.$jpeg);
+        self::assertResponseStatusCodeSame(204);
+    }
+
     public function testNullCharacterInRobotsTxtIsRejectedAndMultilineTextIsStored(): void
     {
         $token = $this->administratorToken();

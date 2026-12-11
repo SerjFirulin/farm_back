@@ -161,6 +161,28 @@ abstract class CatalogAdminTestCase extends ApiTestCase
         return $this->intAt($this->data(), 'id');
     }
 
+    /**
+     * A media library record without a stored file: enough where only its data and URL matter.
+     */
+    protected function createMediaFile(string $mimeType = 'image/png', int $width = 1200, int $height = 630): int
+    {
+        $id = $this->connection()->fetchOne(
+            'INSERT INTO media_files (path, mime_type, size, width, height, created_at) VALUES (?, ?, 1000, ?, ?, NOW()) RETURNING id',
+            [bin2hex(random_bytes(8)).'.img', $mimeType, $width, $height],
+        );
+        self::assertIsInt($id);
+
+        return $id;
+    }
+
+    protected function mediaUrl(int $id): string
+    {
+        $this->admin('GET', '/api/v1/admin/media/'.$id);
+        self::assertResponseIsSuccessful();
+
+        return $this->stringAt($this->data(), 'url');
+    }
+
     protected function createGroup(int $gameId, string $code = 'upcoming'): int
     {
         $this->admin('POST', '/api/v1/admin/server-groups', ['game_id' => $gameId, 'code' => $code, 'title' => ['ru' => 'Скоро откроются']]);
