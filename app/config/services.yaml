@@ -16,11 +16,13 @@ parameters:
     app.media_directory: '%kernel.project_dir%/public/uploads'
     app.media_base_url: '%env(MEDIA_BASE_URL)%'
     app.cleanup_backup_directory: '%kernel.project_dir%/var/backups'
+    app.import_report_directory: '%kernel.project_dir%/var/import-reports'
 
 when@test:
     parameters:
         app.media_directory: '%kernel.project_dir%/var/test/uploads'
         app.cleanup_backup_directory: '%kernel.project_dir%/var/test/backups'
+        app.import_report_directory: '%kernel.project_dir%/var/test/import-reports'
 
 services:
     # default configuration for services in *this* file
@@ -40,6 +42,10 @@ services:
             - '../src/*/Application/*/View/'
             # Security identities are value objects created by token handlers, not services.
             - '../src/*/Infrastructure/Security/Authenticated*.php'
+
+    App\Catalog\Presentation\Cli\ImportL2oopsCommand:
+        arguments:
+            $reportDirectory: '%app.import_report_directory%'
 
     # add more service definitions when explicit configuration is needed
     # please note that last definitions always *replace* previous ones
