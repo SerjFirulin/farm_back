@@ -8,6 +8,7 @@ use App\Catalog\Application\Public\CatalogCacheTags;
 use App\Catalog\Domain\GameRepository;
 use App\Catalog\Domain\Model\Game;
 use App\Media\Application\MediaLibrary;
+use App\News\Application\NewsCacheTags;
 use App\Shared\Application\Cache\Cache;
 use App\Shared\Application\Exception\NotFound;
 use App\Shared\Domain\Pagination\Page;
@@ -42,7 +43,7 @@ final readonly class GameAdministration
         $game->update($data->slug, $data->name, $data->position, $data->active, $now);
         $game->changeLogo($this->media->find($data->logoId), $now);
         $this->games->save($game);
-        $this->cache->invalidateTags([CatalogCacheTags::GAMES, CatalogCacheTags::game($id)]);
+        $this->cache->invalidateTags([CatalogCacheTags::GAMES, CatalogCacheTags::game($id), NewsCacheTags::NEWS]);
 
         return $game;
     }
@@ -50,7 +51,7 @@ final readonly class GameAdministration
     public function delete(int $id): void
     {
         $this->games->remove($this->get($id));
-        $this->cache->invalidateTags([CatalogCacheTags::GAMES, CatalogCacheTags::game($id)]);
+        $this->cache->invalidateTags([CatalogCacheTags::GAMES, CatalogCacheTags::game($id), NewsCacheTags::NEWS]);
     }
 
     public function get(int $id): Game

@@ -1,0 +1,544 @@
+{
+  "news": [
+    {
+      "key": "poe1-3-28-mirage-2026-03-06",
+      "published_at": "2026-03-06",
+      "game": null,
+      "source_url": "https://www.pathofexile.com/forum/view-thread/3912574",
+      "title": {
+        "ru": "Path of Exile 3.28 «Мираж»: лига стартовала 6 марта 2026 года",
+        "en": "Path of Exile 3.28 Mirage league launched on March 6, 2026"
+      },
+      "short_description": {
+        "ru": "Grinding Gear Games выпустила дополнение «Мираж» для первой Path of Exile: новая лига с миражами и заново собранный Атлас в эндгейме.",
+        "en": "Grinding Gear Games released the Mirage expansion for the original Path of Exile, with a new challenge league and a rebuilt endgame Atlas."
+      },
+      "content": {
+        "ru": "6 марта 2026 года вышло дополнение 3.28 «Мираж» для первой части Path of Exile. Как и прежние расширения, оно бесплатное на ПК и консолях и открывает новую сезонную лигу.\n\nГлавная механика лиги — миражи: небольшие отдельные зоны, где можно повторно пройти часть содержимого карты, заранее выбрав одно усиление. За удачный заход выпадает новая валюта, которая усиливает камни умений максимального уровня, а в конце цепочки игрока ждёт новый босс.\n\nЭндгейм тоже изменился: Атлас перестроили от центра, для биомов больше не нужны конкретные карты, а свойства регионов меняют новые предметы — астролябии.",
+        "en": "On March 6, 2026, the 3.28 Mirage expansion arrived in the original Path of Exile. Like earlier expansions, it is free on PC and consoles and opens a new challenge league.\n\nThe league is built around mirages: small separate instances where players replay part of a map's content after picking one buff. A successful run can drop a new currency that strengthens maximum-level skill gems, and the chain ends with a new boss.\n\nThe endgame was reworked as well. The Atlas now grows outward from the centre, biomes no longer require specific maps, and new items called astrolabes change how a whole region behaves."
+      },
+      "meta_title": {
+        "ru": "Path of Exile 3.28 «Мираж»: старт лиги 6 марта 2026",
+        "en": "Path of Exile 3.28 Mirage: league start on March 6, 2026"
+      },
+      "meta_description": {
+        "ru": "Дополнение «Мираж» для Path of Exile вышло 6 марта 2026 года: лига с миражами, валюта для камней умений и перестроенный Атлас.",
+        "en": "The Mirage expansion for Path of Exile went live on March 6, 2026 with replayable mirage zones, gem-boosting currency and a rebuilt Atlas."
+      },
+      "meta_keywords": {
+        "ru": "Path of Exile, PoE 3.28, лига Мираж, Mirage, дополнение Path of Exile, новости ARPG",
+        "en": "Path of Exile, PoE 3.28, Mirage league, Path of Exile expansion, ARPG news"
+      }
+    },
+    {
+      "key": "poe1-3-29-allflame-2026-07-24",
+      "published_at": "2026-07-24",
+      "game": null,
+      "source_url": "https://gamingtrend.com/previews/path-of-exiles-biggest-shake-up-in-years-sets-sail-on-july-24/",
+      "title": {
+        "ru": "Path of Exile 3.29 «Проклятие Вечного пламени»: подводная лига вышла 24 июля",
+        "en": "Path of Exile 3.29 Curse of the Allflame takes the league underwater on July 24"
+      },
+      "short_description": {
+        "ru": "Дополнение 3.29 для Path of Exile отправило игроков под воду, убрало цвета у гнёзд и переработало Бездну и Легион.",
+        "en": "Patch 3.29 for Path of Exile sent players under the sea, removed socket colours and overhauled the Abyss and Legion mechanics."
+      },
+      "content": {
+        "ru": "24 июля 2026 года Grinding Gear Games выпустила дополнение 3.29 «Проклятие Вечного пламени» (Curse of the Allflame) для Path of Exile. Дату объявили заранее, 8 июня, а за неделю до старта студия показала подробности на трансляции.\n\nЛига на этот раз подводная: игроки погружаются в батисфере, расчищают безопасные зоны фонарями Вечного пламени и собирают из найденных карт маршруты для новых плаваний.\n\nКроме лиги, изменились базовые системы. У гнёзд в снаряжении больше нет цветов, переработаны Бездна и Легион, наёмники остались в игре насовсем, а заклинатели получили балансную правку и новый тип камней — пакты.",
+        "en": "On July 24, 2026, Grinding Gear Games launched Path of Exile 3.29, Curse of the Allflame. The date had been announced on June 8, and the studio walked through the details on a stream a week before launch.\n\nThis time the league goes underwater. Players dive in a bathysphere, clear safe zones with Allflame lanterns and turn the charts they find into routes for further voyages.\n\nCore systems changed too. Item sockets no longer have colours, the Abyss and Legion mechanics were overhauled, mercenaries became a permanent part of the game, and spellcasters received a balance pass along with a new gem type called Pacts."
+      },
+      "meta_title": {
+        "ru": "Path of Exile 3.29: подводная лига Curse of the Allflame",
+        "en": "Path of Exile 3.29 Curse of the Allflame: underwater league"
+      },
+      "meta_description": {
+        "ru": "24 июля 2026 года в Path of Exile стартовала лига 3.29: погружения в батисфере, гнёзда без цветов, новые Бездна и Легион.",
+        "en": "Path of Exile 3.29 launched on July 24, 2026: bathysphere dives, colourless sockets, reworked Abyss and Legion, and permanent mercenaries."
+      },
+      "meta_keywords": {
+        "ru": "Path of Exile, PoE 3.29, Curse of the Allflame, Проклятие Вечного пламени, новая лига, новости ARPG",
+        "en": "Path of Exile, PoE 3.29, Curse of the Allflame, new league, ARPG news"
+      }
+    },
+    {
+      "key": "poe1-3-30-covens-of-umbra-2026-11-13",
+      "published_at": "2026-11-13",
+      "game": null,
+      "source_url": "https://www.pathofexile.com/forum/view-thread/4012420",
+      "title": {
+        "ru": "Path of Exile: дополнение «Ковены Умбры» вышло 13 ноября 2026 года",
+        "en": "Path of Exile: Covens of Umbra expansion released on November 13, 2026"
+      },
+      "short_description": {
+        "ru": "Осеннее дополнение 3.30 для первой Path of Exile принесло новую лигу, глубокие изменения эндгейма и историю о королеве ковена.",
+        "en": "The autumn 3.30 expansion for the original Path of Exile brings a new league, deep endgame changes and a story about a coven queen."
+      },
+      "content": {
+        "ru": "13 ноября 2026 года Grinding Gear Games выпустила дополнение «Ковены Умбры» (Covens of Umbra) для первой части Path of Exile. Его показали неделей раньше на фестивале ExileCon 2026, а играть можно бесплатно на всех платформах.\n\nПо сюжету игроку предстоит сорвать тёмные ритуалы и положить конец колдовству королевы ковена. Вместе с дополнением стартовала новая сезонная лига.\n\nРазработчики называют изменения эндгейма фундаментальными: переработаны привычные системы, добавлены новые уникальные предметы. Уже после старта студия отдельно рассказала о планах по эндгейму и улучшении выпадения обычных предметов.",
+        "en": "On November 13, 2026, Grinding Gear Games released Covens of Umbra, the new expansion for the original Path of Exile. It was revealed a week earlier at ExileCon 2026 and is free to play on every platform.\n\nThe story asks players to disrupt dark rituals and end the witchcraft of the Coven Queen, and a fresh challenge league started alongside the expansion.\n\nThe developers describe the endgame changes as fundamental: existing systems were reworked and new unique items were added. After launch the studio also published follow-up posts on its endgame plans and on improving how core items drop."
+      },
+      "meta_title": {
+        "ru": "Path of Exile 3.30 «Ковены Умбры»: старт 13 ноября 2026",
+        "en": "Path of Exile 3.30 Covens of Umbra: launch November 13, 2026"
+      },
+      "meta_description": {
+        "ru": "Дополнение Covens of Umbra для Path of Exile вышло 13 ноября 2026 года: новая лига, перемены в эндгейме и сюжет о королеве ковена.",
+        "en": "Covens of Umbra for Path of Exile launched on November 13, 2026 with a new league, a reworked endgame and a story about the Coven Queen."
+      },
+      "meta_keywords": {
+        "ru": "Path of Exile, PoE 3.30, Covens of Umbra, Ковены Умбры, ExileCon 2026, новая лига",
+        "en": "Path of Exile, PoE 3.30, Covens of Umbra, ExileCon 2026, new league"
+      }
+    },
+    {
+      "key": "poe2-0-4-last-of-the-druids-2025-12-12",
+      "published_at": "2025-12-12",
+      "game": "poe2",
+      "source_url": "https://www.gamewatcher.com/path-of-exile-2-0-4-0-the-last-of-the-druids-update-reveal-release-date",
+      "title": {
+        "ru": "Path of Exile 2: обновление 0.4 «Последний из друидов» добавило класс Друид",
+        "en": "Path of Exile 2 update 0.4 The Last of the Druids adds the Druid class"
+      },
+      "short_description": {
+        "ru": "12 декабря 2025 года в Path of Exile 2 появился Друид, который превращается в зверей, и новая лига, а первые выходные игра была бесплатной.",
+        "en": "On December 12, 2025, Path of Exile 2 added the shapeshifting Druid and a new league, with a free weekend for everyone at launch."
+      },
+      "content": {
+        "ru": "12 декабря 2025 года Grinding Gear Games выпустила обновление 0.4 «Последний из друидов» (The Last of the Druids) для Path of Exile 2, которая тогда ещё была в раннем доступе.\n\nГлавная новинка — класс Друид. Он сочетает силу и интеллект, владеет стихийной магией и с помощью талисманов превращается в зверей, в том числе в волка и медведя.\n\nВместе с патчем открылась новая лига Fate of the Vaal с механикой храма ваал. Чтобы привлечь новичков, разработчики сделали первые дни после выхода бесплатными: с 12 по 15 декабря в игру мог зайти любой желающий на всех платформах.",
+        "en": "On December 12, 2025, Grinding Gear Games released update 0.4, The Last of the Druids, for Path of Exile 2, which was still in early access at the time.\n\nThe headline addition is the Druid. The class mixes strength and intelligence, wields elemental magic and uses talismans to shift into animal forms such as a wolf and a bear.\n\nThe patch also opened a new league, Fate of the Vaal, built around a Vaal temple. To bring in newcomers, the launch days were free: from December 12 to December 15 anyone could jump into the game on any platform."
+      },
+      "meta_title": {
+        "ru": "Path of Exile 2 0.4: класс Друид и лига Fate of the Vaal",
+        "en": "Path of Exile 2 patch 0.4: Druid class and Fate of the Vaal"
+      },
+      "meta_description": {
+        "ru": "Обновление 0.4 для Path of Exile 2 вышло 12 декабря 2025 года: Друид с формами зверей, лига Fate of the Vaal и бесплатные выходные.",
+        "en": "Path of Exile 2 update 0.4 arrived on December 12, 2025 with the shapeshifting Druid, the Fate of the Vaal league and a free launch weekend."
+      },
+      "meta_keywords": {
+        "ru": "Path of Exile 2, PoE 2 0.4, Последний из друидов, класс Друид, Fate of the Vaal, ранний доступ",
+        "en": "Path of Exile 2, PoE 2 0.4, The Last of the Druids, Druid class, Fate of the Vaal, early access"
+      }
+    },
+    {
+      "key": "poe2-0-5-return-of-the-ancients-2026-05-29",
+      "published_at": "2026-05-29",
+      "game": "poe2",
+      "source_url": "https://wccftech.com/path-of-exile-2-return-of-the-ancients-patch-may-2026/",
+      "title": {
+        "ru": "Path of Exile 2 0.5 «Возвращение древних»: новый эндгейм и лига Runes of Aldur",
+        "en": "Path of Exile 2 0.5 Return of the Ancients rebuilds the endgame"
+      },
+      "short_description": {
+        "ru": "Последнее крупное обновление раннего доступа Path of Exile 2 вышло 29 мая 2026 года и переделало эндгейм: крепость, новый Атлас и 15 боссов.",
+        "en": "The last major early access update for Path of Exile 2 landed on May 29, 2026, rebuilding the endgame with a fortress hub, a new Atlas and 15 bosses."
+      },
+      "content": {
+        "ru": "29 мая 2026 года вышло обновление 0.5 «Возвращение древних» (Return of the Ancients) для Path of Exile 2. Разработчики называли его последним большим патчем перед полным релизом.\n\nОсновная часть работы ушла в эндгейм. Появилась крепость-хаб, пять сюжетных линий для финальной стадии игры, 15 новых боссов, четыре из которых — вершинные, и заново собранный Атлас более чем из 300 узлов. По оценке студии, это больше 50 часов нового контента.\n\nНовая лига Runes of Aldur посвящена рунному кузнечному делу. Также добавлены два восхождения, больше сотни рун для крафта, свыше 40 уникальных предметов и первые испытания с наградами.",
+        "en": "On May 29, 2026, Path of Exile 2 received update 0.5, Return of the Ancients. The developers described it as the last big patch before the full release.\n\nMost of the work went into the endgame. The update added a fortress hub, five endgame storylines, 15 new bosses including four pinnacle fights, and a rebuilt Atlas with more than 300 nodes. The studio estimated it at over 50 hours of new content.\n\nThe new league, Runes of Aldur, revolves around rune smithing. The patch also brought two Ascendancies, more than a hundred crafting runes, over 40 unique items and the first set of challenges with rewards."
+      },
+      "meta_title": {
+        "ru": "Path of Exile 2 0.5 «Возвращение древних»: эндгейм заново",
+        "en": "Path of Exile 2 0.5 Return of the Ancients: endgame rework"
+      },
+      "meta_description": {
+        "ru": "29 мая 2026 года Path of Exile 2 получила патч 0.5: крепость, Атлас на 300+ узлов, 15 боссов, лига Runes of Aldur и новые восхождения.",
+        "en": "Path of Exile 2 patch 0.5 went live on May 29, 2026: fortress hub, a 300-node Atlas, 15 bosses, the Runes of Aldur league and new Ascendancies."
+      },
+      "meta_keywords": {
+        "ru": "Path of Exile 2, PoE 2 0.5, Return of the Ancients, Runes of Aldur, эндгейм, обновление",
+        "en": "Path of Exile 2, PoE 2 0.5, Return of the Ancients, Runes of Aldur, endgame rework"
+      }
+    },
+    {
+      "key": "poe2-1-0-announced-exilecon-2026-11-07",
+      "published_at": "2026-11-07",
+      "game": "poe2",
+      "source_url": "https://www.pathofexile.com/forum/view-thread/4012710",
+      "title": {
+        "ru": "Path of Exile 2 станет бесплатной 11 декабря: итоги ExileCon 2026",
+        "en": "Path of Exile 2 goes free to play on December 11: ExileCon 2026 news"
+      },
+      "short_description": {
+        "ru": "На ExileCon 2026 разработчики объявили, что Path of Exile 2 выйдет из раннего доступа 11 декабря с полной кампанией и двумя классами.",
+        "en": "At ExileCon 2026 the developers confirmed that Path of Exile 2 leaves early access on December 11 with a complete campaign and two classes."
+      },
+      "content": {
+        "ru": "7 ноября 2026 года Grinding Gear Games подвела итоги фестиваля ExileCon 2026. Главная новость для Path of Exile 2 — игра перейдёт на бесплатную модель 11 декабря 2026 года и выйдет из раннего доступа. О декабрьском релизе студия впервые сообщила ещё в августе на gamescom.\n\nК выходу кампания станет полной: добавятся акты 5 и 6. В игре появятся два класса — Тень и Дуэлянт, новая сюжетная линия эндгейма и лига Conquerors of Wraeclast.\n\nРазработчики также обещают крупные изменения баланса. Игроки могли заранее зарегистрироваться на официальном сайте, чтобы получить награды к старту.",
+        "en": "On November 7, 2026, Grinding Gear Games summed up its ExileCon 2026 announcements. The biggest news for Path of Exile 2 is that it goes free to play on December 11, 2026 and leaves early access. The studio first named a December release back in August at gamescom.\n\nThe campaign will be complete at launch with the addition of Acts 5 and 6. The release also brings two classes, the Shadow and the Duelist, a new endgame storyline and the Conquerors of Wraeclast challenge league.\n\nThe developers promise large balance changes as well, and players could register on the official site in advance to receive launch rewards."
+      },
+      "meta_title": {
+        "ru": "Path of Exile 2: бесплатный релиз 11 декабря 2026 года",
+        "en": "Path of Exile 2 free-to-play launch set for December 11, 2026"
+      },
+      "meta_description": {
+        "ru": "ExileCon 2026: Path of Exile 2 выходит из раннего доступа 11 декабря, становится бесплатной и получает акты 5–6, Тень и Дуэлянта.",
+        "en": "ExileCon 2026: Path of Exile 2 leaves early access on December 11 as a free game with Acts 5 and 6, the Shadow and the Duelist classes."
+      },
+      "meta_keywords": {
+        "ru": "Path of Exile 2, PoE 2 релиз, ExileCon 2026, бесплатная игра, Дуэлянт, Conquerors of Wraeclast",
+        "en": "Path of Exile 2, PoE 2 release, ExileCon 2026, free to play, Duelist, Conquerors of Wraeclast"
+      }
+    },
+    {
+      "key": "l2-samurai-crow-2025-11-05",
+      "published_at": "2025-11-05",
+      "game": "lineage-2",
+      "source_url": "https://vgtimes.ru/gaming-news/134426-obnovlenie-samurai-crow-dlya-lineage-2-vyydet-v-rossii-odnovremenno-so-vsem-mirom.html",
+      "title": {
+        "ru": "Lineage 2 Samurai Crow: класс Самурай вышел одновременно во всём мире",
+        "en": "Lineage 2 Samurai Crow brings the Samurai class worldwide on one day"
+      },
+      "short_description": {
+        "ru": "5 ноября 2025 года Lineage 2 получила обновление Samurai Crow с новым классом, и впервые оно вышло во всех регионах сразу, включая Россию.",
+        "en": "On November 5, 2025, Lineage 2 received the Samurai Crow update with a new class, released in every region at once for the first time."
+      },
+      "content": {
+        "ru": "5 ноября 2025 года для Lineage 2 вышло обновление Samurai Crow. Его главная новинка — новый класс Самурай в восточном стиле.\n\nДля игры это необычный релиз: впервые за историю Lineage 2 крупное обновление стало доступно одновременно во всех странах, где работает игра. Игроки из России и СНГ получили его в тот же день, что и остальной мир, без привычного ожидания локализации.\n\nДля версии Essence издатель готовил отдельное глобальное обновление и обещал рассказать о нём позже. Позже Самурай получил новые пассивные умения в осеннем обновлении 2026 года.",
+        "en": "On November 5, 2025, Lineage 2 received the Samurai Crow update. Its main addition is the Samurai, a new class with an eastern theme.\n\nThe release was unusual for the game: for the first time in Lineage 2 history a major update went live in every country where the game is published on the same day. Players in Russia and the CIS got it together with the rest of the world, without the usual wait for localisation.\n\nThe publisher said the Essence version would get its own global update later. The Samurai itself received new passive skills in the autumn 2026 update."
+      },
+      "meta_title": {
+        "ru": "Lineage 2 Samurai Crow: класс Самурай, ноябрь 2025",
+        "en": "Lineage 2 Samurai Crow: new Samurai class, November 2025"
+      },
+      "meta_description": {
+        "ru": "Обновление Samurai Crow для Lineage 2 вышло 5 ноября 2025 года во всех регионах сразу и добавило в игру класс Самурай.",
+        "en": "The Samurai Crow update for Lineage 2 went live on November 5, 2025 in every region at once and added the Samurai melee class."
+      },
+      "meta_keywords": {
+        "ru": "Lineage 2, Samurai Crow, класс Самурай, обновление Lineage 2, Lineage 2 Main",
+        "en": "Lineage 2, Samurai Crow, Samurai class, Lineage 2 update, MMORPG news"
+      }
+    },
+    {
+      "key": "l2-sakura-isle-2026-04-02",
+      "published_at": "2026-04-02",
+      "game": "lineage-2",
+      "source_url": "https://vgtimes.ru/gaming-news/152462-vostochnaya-lokaciya-s-mificheskimi-suschestvami-i-usilenie-zastupnikov-sayhi-razrabotchiki-lineage-2-predstavili-masshtabnoe-obnovlenie.html",
+      "title": {
+        "ru": "Lineage 2 Sakura Isle: остров с кицунэ и усиленные Заступники Сайхи",
+        "en": "Lineage 2 Sakura Isle adds a kitsune island and buffs Shine Makers"
+      },
+      "short_description": {
+        "ru": "Разработчики Lineage 2 представили обновление Sakura Isle: две групповые локации для 105+ уровня и переработанный класс Заступник Сайхи.",
+        "en": "The Lineage 2 developers presented the Sakura Isle update: two group zones for level 105 and above and a reworked Shine Maker class."
+      },
+      "content": {
+        "ru": "2 апреля 2026 года разработчики Lineage 2 представили обновление Sakura Isle. Оно рассчитано на персонажей от 105 уровня.\n\nВ игре появились две новые локации с тремя уровнями сложности. На Острове Сакуры отряд до семи человек сражается с мифическими кицунэ. В Воздушной Крепости Хаоса игроков ждут стальные создания Доктора Хаоса, а лучшая награда положена за прохождение всех уровней.\n\nКласс Заступник Сайхи переработали: он стал сильнее в ближнем бою и агрессивнее в атаке. Кроме того, выросла сила зарядов души и духа для Оружия Драконов и Проклятого Оружия, а оружие ранга L получило лучшие характеристики.",
+        "en": "On April 2, 2026, the Lineage 2 developers presented the Sakura Isle update, aimed at characters level 105 and above.\n\nIt adds two new zones, each with three difficulty levels. On Sakura Isle a party of up to seven fights mythical kitsune. In the Chaos Sky Fortress players face the steel creations of Doctor Chaos, and the best reward goes to those who clear every level.\n\nThe Shine Maker class was reworked to hit harder in melee and play more aggressively. Soulshots and spiritshots now deal more damage with Dragon and Cursed weapons, and L-grade weapons received better stats."
+      },
+      "meta_title": {
+        "ru": "Lineage 2 Sakura Isle: новые локации и Заступник Сайхи",
+        "en": "Lineage 2 Sakura Isle update: new zones and Shine Maker buffs"
+      },
+      "meta_description": {
+        "ru": "Обновление Sakura Isle для Lineage 2 (апрель 2026): Остров Сакуры и Крепость Хаоса для 105+ уровня, усиленный класс Заступник Сайхи.",
+        "en": "Lineage 2 Sakura Isle (April 2026): Sakura Isle and the Chaos Sky Fortress for level 105+, plus a stronger Shine Maker class and L-grade gear."
+      },
+      "meta_keywords": {
+        "ru": "Lineage 2, Sakura Isle, Остров Сакуры, Заступник Сайхи, обновление Lineage 2",
+        "en": "Lineage 2, Sakura Isle, Shine Maker, Lineage 2 update, MMORPG news"
+      }
+    },
+    {
+      "key": "l2-throne-2026-07-16",
+      "published_at": "2026-07-16",
+      "game": "lineage-2",
+      "source_url": "https://vgtimes.ru/gaming-news/161305-v-lineage-2-vyshlo-obnovlenie-throne-novye-danzhi-rebalans-klassov-i-izmeneniya-agationov.html",
+      "title": {
+        "ru": "Lineage 2 Throne: два новых подземелья, клановый режим и ребаланс классов",
+        "en": "Lineage 2 Throne update: two new dungeons, a clan mode and class balance"
+      },
+      "short_description": {
+        "ru": "Летнее обновление Throne для Lineage 2 принесло Собор Канона, Арену Кайнака, клановый Зал Героев и правки трёх классов.",
+        "en": "The summer Throne update for Lineage 2 brought the Cathedral of Canon, the Kainak Arena, a clan Hall of Heroes and changes to three classes."
+      },
+      "content": {
+        "ru": "16 июля 2026 года в Lineage 2 вышло обновление Throne. В России и СНГ его выпускали поэтапно: версия Legacy получила его 22 июля, Essence — 29 июля.\n\nВ игре появились два групповых подземелья с несколькими уровнями сложности. В Соборе Канона игроков ждут запечатанные залы, статуи-стражи и Падший Первосвященник. На Арене Кайнака придётся одолеть сразу нескольких боссов.\n\nДля кланов добавлен режим Зал Героев: за ограниченное время нужно победить архангела и демона вместе с их приспешниками. Также перебалансированы три класса и переработаны умения звёздных агатионов.",
+        "en": "On July 16, 2026, the Throne update arrived in Lineage 2. In Russia and the CIS it rolled out in stages, reaching the Legacy version on July 22 and Essence on July 29.\n\nThe update adds two group dungeons with several difficulty levels. The Cathedral of Canon features sealed halls, guardian statues and a Fallen High Priest, while the Kainak Arena pits players against several bosses in a row.\n\nClans get a new Hall of Heroes mode, where they must defeat an archangel, a demon and their minions against the clock. Three classes were rebalanced and the skills of star agathions were reworked."
+      },
+      "meta_title": {
+        "ru": "Lineage 2 Throne: подземелья, Зал Героев и ребаланс",
+        "en": "Lineage 2 Throne: new dungeons, Hall of Heroes and balance"
+      },
+      "meta_description": {
+        "ru": "Обновление Throne для Lineage 2 (июль 2026): Собор Канона и Арена Кайнака, клановый режим Зал Героев, правки классов и агатионов.",
+        "en": "Lineage 2 Throne (July 2026) adds the Cathedral of Canon and Kainak Arena dungeons, the clan Hall of Heroes mode and class and agathion changes."
+      },
+      "meta_keywords": {
+        "ru": "Lineage 2, Throne, обновление Lineage 2, подземелья, Зал Героев, Lineage 2 Legacy",
+        "en": "Lineage 2, Throne update, new dungeons, Hall of Heroes, Lineage 2 Legacy"
+      }
+    },
+    {
+      "key": "l2-replica-2026-10-14",
+      "published_at": "2026-10-14",
+      "game": "lineage-2",
+      "source_url": "https://vgtimes.ru/gaming-news/171200-v-lineage-2-vyshlo-obnovlenie-replica-i-otkrylis-dva-novyh-servera.html",
+      "title": {
+        "ru": "Lineage 2 Replica: межсерверная зона и новые серверы Aden и Rune",
+        "en": "Lineage 2 Replica: cross-server zone and new Aden and Rune servers"
+      },
+      "short_description": {
+        "ru": "14 октября 2026 года Lineage 2 получила обновление Replica с межсерверной зоной для 110+ уровня, а в России открылись серверы Aden и Rune.",
+        "en": "On October 14, 2026, Lineage 2 got the Replica update with a cross-server zone for level 110+, and two new servers, Aden and Rune, opened."
+      },
+      "content": {
+        "ru": "14 октября 2026 года для Lineage 2 вышло обновление Replica. Главная новинка — межсерверная зона «Реплика» для персонажей от 110 уровня. Она открыта каждый день с 12:00 до 22:00, в ней можно провести до двух часов в сутки и вторгаться на территории других серверов.\n\nДля 131–132 уровней обновлён Остров Душ, добавлена зона охоты Земли Шипов, новые кольцо и серьга, расширены уровни умений всех классов.\n\nВместе с обновлением открылись серверы Aden и Rune с ускоренным опытом. На них прошла стартовая гонка до 18 ноября с наградами для сотни лучших игроков.",
+        "en": "On October 14, 2026, Lineage 2 received the Replica update. Its centrepiece is the Replica cross-server zone for characters level 110 and up. It is open daily from noon to 10 pm, allows up to two hours a day and lets players invade territory belonging to other servers.\n\nFor levels 131 and 132 the Isle of Souls was updated and a new hunting ground, the Land of Thorns, was added, along with a new ring and earring and higher skill levels for every class.\n\nTwo new servers, Aden and Rune, opened with boosted experience and hosted a starting race until November 18 with prizes for the top hundred players."
+      },
+      "meta_title": {
+        "ru": "Lineage 2 Replica: межсерверная зона и серверы Aden, Rune",
+        "en": "Lineage 2 Replica update and new Aden and Rune servers"
+      },
+      "meta_description": {
+        "ru": "Обновление Replica для Lineage 2 (14 октября 2026): межсерверная зона для 110+ уровня, Земли Шипов и открытие серверов Aden и Rune.",
+        "en": "Lineage 2 Replica (October 14, 2026): a cross-server zone for level 110+, the Land of Thorns and two fresh servers named Aden and Rune."
+      },
+      "meta_keywords": {
+        "ru": "Lineage 2, Replica, новый сервер Lineage 2, Aden, Rune, межсерверная зона",
+        "en": "Lineage 2, Replica update, new Lineage 2 server, Aden, Rune, cross-server zone"
+      }
+    },
+    {
+      "key": "gta6-release-2026-11-19",
+      "published_at": "2026-11-19",
+      "game": null,
+      "source_url": "https://aa.com.tr/en/science-technology/grand-theft-auto-6-breaks-entertainment-launch-record-with-379b-in-first-day-sales/4134139",
+      "title": {
+        "ru": "GTA VI вышла на PS5 и Xbox Series спустя 13 лет после GTA V",
+        "en": "GTA VI launches on PS5 and Xbox Series 13 years after GTA V"
+      },
+      "short_description": {
+        "ru": "19 ноября 2026 года Rockstar выпустила Grand Theft Auto VI на консолях. Действие идёт в штате Леонида и Вайс-Сити, герои — Лусия и Джейсон.",
+        "en": "On November 19, 2026, Rockstar released Grand Theft Auto VI on consoles. The game is set in the state of Leonida and Vice City."
+      },
+      "content": {
+        "ru": "19 ноября 2026 года состоялся выход Grand Theft Auto VI на PlayStation 5 и Xbox Series X|S. Предыдущая часть серии вышла в 2013 году, так что ожидание растянулось на 13 лет.\n\nДействие игры разворачивается в вымышленном штате Леонида, прототипом которого стала Флорида, и в Вайс-Сити, списанном с Майами. Главные герои — Лусия и Джейсон, которые оказываются втянуты в заговор после неудачного дела.\n\nВерсию для ПК на момент выхода не объявили. Для нашего сайта это важно: аудитория ролевых серверов GTA V пока остаётся в старой игре, и после релиза онлайн RP-проектов снизился, но не обвалился.",
+        "en": "Grand Theft Auto VI came out on November 19, 2026 for PlayStation 5 and Xbox Series X|S. The previous main game arrived in 2013, so fans waited 13 years.\n\nThe story takes place in Leonida, a fictional state modelled on Florida, and in Vice City, the series' take on Miami. The leads are Lucia and Jason, who get pulled into a conspiracy after a job goes wrong.\n\nNo PC version had been announced at launch. That matters for server communities: GTA V roleplay players have largely stayed in the older game, and roleplay server activity dipped after the release but did not collapse."
+      },
+      "meta_title": {
+        "ru": "GTA VI вышла 19 ноября 2026 года на PS5 и Xbox Series",
+        "en": "GTA VI release: out on PS5 and Xbox on November 19, 2026"
+      },
+      "meta_description": {
+        "ru": "Grand Theft Auto VI вышла 19 ноября 2026 года на PS5 и Xbox Series: Леонида, Вайс-Сити, Лусия и Джейсон. Версии для ПК пока нет.",
+        "en": "Grand Theft Auto VI launched on November 19, 2026 for PS5 and Xbox Series, set in Leonida and Vice City. A PC version is not yet announced."
+      },
+      "meta_keywords": {
+        "ru": "GTA VI, GTA 6, Grand Theft Auto VI, выход GTA 6, Rockstar Games, новости игр",
+        "en": "GTA VI, GTA 6, Grand Theft Auto VI, GTA 6 release, Rockstar Games, gaming news"
+      }
+    },
+    {
+      "key": "gta6-launch-record-2026-11-20",
+      "published_at": "2026-11-20",
+      "game": null,
+      "source_url": "https://www.ggrecon.com/articles/gta-6-3-79-billion-day-one-official/",
+      "title": {
+        "ru": "GTA VI заработала 3,79 млрд долларов в первый день — рекорд индустрии развлечений",
+        "en": "GTA VI earns 3.79 billion dollars on day one, an entertainment record"
+      },
+      "short_description": {
+        "ru": "Rockstar и Take-Two сообщили, что розничные продажи GTA VI за первые сутки составили 3,79 млрд долларов, а предзаказов было 32,5 млн копий.",
+        "en": "Rockstar and Take-Two said GTA VI made 3.79 billion dollars in retail sales on its first day after a record 32.5 million copies sold before launch."
+      },
+      "content": {
+        "ru": "20 ноября 2026 года Rockstar Games и Take-Two Interactive раскрыли первые итоги продаж Grand Theft Auto VI. За первый день, 19 ноября, покупатели по всему миру потратили на игру около 3,79 млрд долларов. Издатель назвал это самым крупным запуском в истории индустрии развлечений.\n\nЕщё до выхода было продано 32,5 млн копий — рекорд предзаказов для всех платформ. Важная оговорка: речь о розничных тратах игроков, а не о выручке самой Take-Two.\n\nДля сравнения, GTA V в 2013 году собрала за первые сутки больше 800 млн долларов и перешагнула миллиард за три дня.",
+        "en": "On November 20, 2026, Rockstar Games and Take-Two Interactive shared the first sales results for Grand Theft Auto VI. On launch day, November 19, players worldwide spent around 3.79 billion dollars on the game, which the publisher called the biggest launch in entertainment history.\n\nBefore release the game had already sold 32.5 million copies, a pre-order record across all platforms. One caveat: the figure reflects retail spending by players, not Take-Two's own net revenue.\n\nFor comparison, GTA V took in more than 800 million dollars in its first 24 hours in 2013 and passed one billion within three days."
+      },
+      "meta_title": {
+        "ru": "GTA VI: 3,79 млрд долларов за первый день продаж",
+        "en": "GTA VI day-one sales hit 3.79 billion dollars"
+      },
+      "meta_description": {
+        "ru": "Take-Two сообщила: GTA VI собрала 3,79 млрд долларов розничных продаж за первый день и 32,5 млн предзаказов. Это рекорд индустрии.",
+        "en": "Take-Two reports GTA VI made 3.79 billion dollars in retail sales on day one and sold 32.5 million copies before launch, setting a new record."
+      },
+      "meta_keywords": {
+        "ru": "GTA VI, GTA 6, продажи GTA 6, рекорд запуска, Take-Two, Rockstar Games",
+        "en": "GTA VI, GTA 6, GTA 6 sales, launch record, Take-Two, Rockstar Games"
+      }
+    },
+    {
+      "key": "minecraft-wilderness-bound-2026-09-15",
+      "published_at": "2026-09-15",
+      "game": null,
+      "source_url": "https://allthings.how/minecraft-wilderness-bound-release-date/",
+      "title": {
+        "ru": "Minecraft Wilderness Bound: осенний лес, тополя и соломенные кровати",
+        "en": "Minecraft Wilderness Bound adds an autumn forest, poplars and straw beds"
+      },
+      "short_description": {
+        "ru": "15 сентября 2026 года в Minecraft вышел третий игровой дроп года — Wilderness Bound: новый биом, заброшенные лагеря и мебель для строителей.",
+        "en": "On September 15, 2026, Minecraft got its third game drop of the year, Wilderness Bound, with a new biome, abandoned camps and builder blocks."
+      },
+      "content": {
+        "ru": "15 сентября 2026 года Mojang выпустила игровой дроп Wilderness Bound — третий крупный апдейт Minecraft за год. Он вышел сразу на Java Edition (версия 26.3) и Bedrock Edition (26.50).\n\nГлавная новинка — осенний биом с тополями, который появляется рядом с холодными зонами. Вместе с ним в игре появились древесина тополя и грибы-трутовики, растущие на стволах. В мире теперь встречаются заброшенные лагеря с добычей и картами исследователя.\n\nСтроители получили подушки, на которых можно сидеть, ступени и плиты из шерсти и бетона всех 16 цветов, а соломенная кровать позволяет пропустить ночь, не меняя точку возрождения.",
+        "en": "On September 15, 2026, Mojang released Wilderness Bound, the third Minecraft game drop of the year. It arrived on Java Edition 26.3 and Bedrock Edition 26.50 at the same time.\n\nThe main addition is an autumn forest biome full of poplar trees that generates near cold regions. It comes with a full poplar wood set and shelf mushrooms that grow on the trunks. The world also gained abandoned camps that hold loot and explorer maps.\n\nBuilders received cushions to sit on and wool and concrete stairs and slabs in all 16 colours, while the new straw bed lets players skip the night without resetting their spawn point."
+      },
+      "meta_title": {
+        "ru": "Minecraft Wilderness Bound: дроп 26.3 вышел 15 сентября",
+        "en": "Minecraft Wilderness Bound game drop: what's new in 26.3"
+      },
+      "meta_description": {
+        "ru": "Дроп Wilderness Bound для Minecraft Java 26.3 и Bedrock 26.50: осенний биом с тополями, заброшенные лагеря, подушки и соломенные кровати.",
+        "en": "Minecraft Wilderness Bound (Java 26.3, Bedrock 26.50) arrived on September 15, 2026 with poplar forests, abandoned camps, cushions and straw beds."
+      },
+      "meta_keywords": {
+        "ru": "Minecraft, Wilderness Bound, Minecraft 26.3, игровой дроп, обновление Minecraft, Bedrock",
+        "en": "Minecraft, Wilderness Bound, Minecraft 26.3, game drop, Minecraft update, Bedrock"
+      }
+    },
+    {
+      "key": "fivem-steam-record-2026-03-15",
+      "published_at": "2026-03-15",
+      "game": null,
+      "source_url": "https://gameranx.com/updates/id/561777/article/gta-onlines-fivem-just-peaked-at-over-200000-players-on-steam-more-than-double-marathons-peak/",
+      "title": {
+        "ru": "FiveM для GTA V RP превысил 200 тысяч игроков одновременно в Steam",
+        "en": "FiveM for GTA V roleplay passes 200,000 concurrent players on Steam"
+      },
+      "short_description": {
+        "ru": "15 марта 2026 года платформа ролевых серверов GTA V собрала в Steam 202 756 игроков одновременно — новый рекорд FiveM.",
+        "en": "On March 15, 2026, the GTA V roleplay server platform FiveM reached 202,756 concurrent players on Steam, a new record for the mod."
+      },
+      "content": {
+        "ru": "15 марта 2026 года FiveM, платформа для ролевых серверов GTA V, установила рекорд в Steam: 202 756 игроков одновременно по данным SteamDB. Для мода это очень высокий показатель — больше, чем у многих новых игр того времени.\n\nFiveM позволяет запускать собственные серверы GTA V со своими правилами, экономикой и фракциями. Именно на нём работает большая часть англоязычных RP-проектов. Сама платформа принадлежит Rockstar.\n\nПозже, в мае 2026 года, пик в Steam вырос до 221 тысячи. Интерес к ролевым серверам перед выходом GTA VI показал, что у RP-сообщества своя большая аудитория.",
+        "en": "On March 15, 2026, FiveM, the platform behind GTA V roleplay servers, hit a Steam record of 202,756 concurrent players according to SteamDB. That is a remarkable number for a mod and higher than many new releases of the time.\n\nFiveM lets communities run their own GTA V servers with custom rules, economies and factions, and most English-speaking roleplay projects are built on it. The platform is owned by Rockstar.\n\nLater, in May 2026, the Steam peak climbed to about 221,000. The surge ahead of GTA VI showed how large and loyal the roleplay community had become."
+      },
+      "meta_title": {
+        "ru": "FiveM: рекорд 202 тысячи игроков GTA V RP в Steam",
+        "en": "FiveM sets a record of 202,000 GTA V roleplay players"
+      },
+      "meta_description": {
+        "ru": "15 марта 2026 года FiveM собрал 202 756 игроков одновременно в Steam. Рассказываем, почему ролевые серверы GTA V так популярны.",
+        "en": "FiveM reached 202,756 concurrent Steam players on March 15, 2026. Here is why GTA V roleplay servers kept growing ahead of GTA VI."
+      },
+      "meta_keywords": {
+        "ru": "FiveM, GTA V RP, GTA 5 RP, ролевые серверы GTA, рекорд онлайна, Steam",
+        "en": "FiveM, GTA V RP, GTA 5 roleplay, roleplay servers, player record, Steam"
+      }
+    },
+    {
+      "key": "rust-naval-update-2026-02-05",
+      "published_at": "2026-02-05",
+      "game": null,
+      "source_url": "https://shazoo.ru/2026/02/07/179298/rust-polucila-masstabnoe-morskoe-obnovlenie-s-ulucsennym-ii-i-vozmoznostiu-postroit-svoi-korabl",
+      "title": {
+        "ru": "Rust получила морское обновление Naval: свои корабли и глубоководная зона",
+        "en": "Rust Naval update lets players build ships and explore the deep sea"
+      },
+      "short_description": {
+        "ru": "5 февраля 2026 года Facepunch выпустила обновление Naval для Rust: постройка кораблей, острова в открытом море и более умные противники.",
+        "en": "On February 5, 2026, Facepunch released the Naval update for Rust with buildable ships, deep-sea islands and smarter scientist enemies."
+      },
+      "content": {
+        "ru": "5 февраля 2026 года Facepunch Studios выпустила для Rust крупное морское обновление Naval. Теперь игроки могут строить собственные корабли на специальной верфи: ставить штурвал, паруса, пушки, двигатели и трапы. От расположения парусов и моторов зависят скорость и манёвренность судна.\n\nВ открытом море появилась глубоководная зона с высоким риском и хорошей добычей: тропические острова, плавучие города с торговцами и казино, корабли-призраки.\n\nЗаодно переделали искусственный интеллект учёных. Они больше не видят сквозь стены, ориентируются на звуки, действуют группами и используют дымовые гранаты и укрытия.",
+        "en": "On February 5, 2026, Facepunch Studios released Naval, a large sea-themed update for Rust. Players can now build their own ships at a boat station, adding a helm, sails, cannons, engines and gangways. Where sails and engines are placed affects speed and handling.\n\nThe open sea gained a deep-water zone with high risk and high rewards, including tropical islands, floating towns with traders and a casino, and ghost ships.\n\nScientist AI was rebuilt as well. Enemies no longer see through walls, react to sounds and recent sightings, move in groups and use smoke grenades and cover."
+      },
+      "meta_title": {
+        "ru": "Rust Naval: корабли игроков и глубоководная зона",
+        "en": "Rust Naval update: player ships and deep-sea islands"
+      },
+      "meta_description": {
+        "ru": "Обновление Naval для Rust вышло 5 февраля 2026 года: постройка своих кораблей, острова и плавучие города в море, новый ИИ учёных.",
+        "en": "The Rust Naval update arrived on February 5, 2026 with player-built ships, a deep-sea zone with floating towns and a smarter scientist AI."
+      },
+      "meta_keywords": {
+        "ru": "Rust, Rust Naval, обновление Rust, корабли в Rust, Facepunch, выживание",
+        "en": "Rust, Rust Naval update, Rust boats, Facepunch, survival game news"
+      }
+    },
+    {
+      "key": "cs2-iem-cologne-major-2026-06-21",
+      "published_at": "2026-06-21",
+      "game": null,
+      "source_url": "https://www.ginx.tv/en/iem-cologne-major-2026-falcons-niko",
+      "title": {
+        "ru": "CS2: Falcons выиграли IEM Cologne Major 2026, NiKo взял первый мейджор",
+        "en": "CS2: Falcons win IEM Cologne Major 2026 as NiKo lifts his first Major"
+      },
+      "short_description": {
+        "ru": "21 июня 2026 года Team Falcons всухую обыграли FURIA в финале мейджора по Counter-Strike 2 в Кёльне. Для NiKo это первый мейджор в карьере.",
+        "en": "On June 21, 2026, Team Falcons swept FURIA in the Counter-Strike 2 Major final in Cologne, giving NiKo the first Major title of his career."
+      },
+      "content": {
+        "ru": "21 июня 2026 года в Кёльне завершился IEM Cologne Major 2026 по Counter-Strike 2. В гранд-финале на LANXESS Arena команда Falcons обыграла бразильскую FURIA со счётом 3:0. Для организации это первый титул мейджора.\n\nОсобое внимание досталось Никола «NiKo» Ковачу. Он больше десяти лет играет на высшем уровне, но выиграть мейджор смог только с 17-й попытки. В полуфинале Falcons прошли Team Spirit со счётом 2:1.\n\nОрганизаторы назвали турнир самым просматриваемым в истории Counter-Strike. Для сообщества серверов CS2 такие события — повод для турниров и тематических режимов.",
+        "en": "The IEM Cologne Major 2026 for Counter-Strike 2 ended on June 21, 2026. In the grand final at the LANXESS Arena, Falcons beat Brazil's FURIA 3-0, winning the organisation's first Major.\n\nMuch of the attention went to Nikola NiKo Kovac. He has played at the top level for more than a decade, but this was his first Major win, on his 17th attempt. In the semi-final Falcons got past Team Spirit 2-1.\n\nThe organisers called it the most watched Counter-Strike tournament ever. For CS2 community servers, events like this usually spark tournaments and themed game modes."
+      },
+      "meta_title": {
+        "ru": "IEM Cologne Major 2026: Falcons — чемпионы по CS2",
+        "en": "IEM Cologne Major 2026: Falcons crowned CS2 champions"
+      },
+      "meta_description": {
+        "ru": "Falcons выиграли мейджор по CS2 в Кёльне 21 июня 2026 года, обыграв FURIA 3:0. NiKo получил первый мейджор с 17-й попытки.",
+        "en": "Falcons won the CS2 Major in Cologne on June 21, 2026, beating FURIA 3-0 in the final. NiKo claimed his first Major on his 17th attempt."
+      },
+      "meta_keywords": {
+        "ru": "CS2, Counter-Strike 2, IEM Cologne Major 2026, Falcons, NiKo, киберспорт",
+        "en": "CS2, Counter-Strike 2, IEM Cologne Major 2026, Falcons, NiKo, esports"
+      }
+    },
+    {
+      "key": "wow-midnight-launch-2026-03-02",
+      "published_at": "2026-03-02",
+      "game": null,
+      "source_url": "https://news.blizzard.com/en-us/article/24243639/world-of-warcraft-midnighttm-goes-live-march-2",
+      "title": {
+        "ru": "World of Warcraft: Midnight вышла — уровень 90, Луносвет и раса Харанир",
+        "en": "World of Warcraft: Midnight is live with level 90 and the Haranir race"
+      },
+      "short_description": {
+        "ru": "2 марта 2026 года Blizzard выпустила дополнение Midnight для World of Warcraft: четыре зоны, восемь подземелий, три рейда и жилища игроков.",
+        "en": "On March 2, 2026, Blizzard launched the Midnight expansion for World of Warcraft with four zones, eight dungeons, three raids and player housing."
+      },
+      "content": {
+        "ru": "2 марта 2026 года во всём мире стартовало дополнение World of Warcraft: Midnight. Максимальный уровень поднялся до 90.\n\nИгроков ждут четыре новые или переосмысленные зоны: Леса Вечной Песни, Зул'Аман, Харандар и Voidstorm. Город Луносвет снова стал общим центром для обеих фракций. В дополнении восемь подземелий, три рейда, одиннадцать вылазок и новое поле боя 40 на 40.\n\nПоявилась союзная раса Харанир, доступная Орде и Альянсу, а охотники на демонов получили третью специализацию. Жилища игроков стали доступны раньше, ещё в декабре 2025 года, для тех, кто заранее купил дополнение.",
+        "en": "World of Warcraft: Midnight went live worldwide on March 2, 2026, raising the level cap to 90.\n\nThe expansion brings four new or reimagined zones: Eversong Woods, Zul'Aman, Harandar and Voidstorm. Silvermoon City returns as a shared hub for both factions. There are eight dungeons, three raids, eleven delves and a new 40 versus 40 battleground.\n\nThe Haranir arrive as an allied race open to both the Horde and the Alliance, and Demon Hunters gain a third specialization. Player housing opened earlier, in December 2025, for everyone who pre-purchased the expansion."
+      },
+      "meta_title": {
+        "ru": "WoW: Midnight вышла 2 марта 2026 года — что нового",
+        "en": "World of Warcraft: Midnight launch on March 2, 2026"
+      },
+      "meta_description": {
+        "ru": "Дополнение Midnight для World of Warcraft вышло 2 марта 2026 года: уровень 90, четыре зоны, раса Харанир, три рейда и жилища игроков.",
+        "en": "World of Warcraft: Midnight launched on March 2, 2026 with a level 90 cap, four zones, the Haranir allied race, three raids and player housing."
+      },
+      "meta_keywords": {
+        "ru": "World of Warcraft, WoW Midnight, дополнение WoW, Харанир, жилища игроков, MMORPG",
+        "en": "World of Warcraft, WoW Midnight, WoW expansion, Haranir, player housing, MMORPG"
+      }
+    },
+    {
+      "key": "dayz-badlands-2026-10-15",
+      "published_at": "2026-10-15",
+      "game": null,
+      "source_url": "https://www.shacknews.com/article/150516/dayz-badlands-expansion-release-date",
+      "title": {
+        "ru": "DayZ Badlands: пустынная карта Насдара вышла 15 октября 2026 года",
+        "en": "DayZ Badlands brings the desert map Nasdara on October 15, 2026"
+      },
+      "short_description": {
+        "ru": "Дополнение Badlands для DayZ перенесло выживание в пустыню: новая карта Насдара, жара и солнце как угроза, колодцы и новое снаряжение.",
+        "en": "The Badlands expansion moves DayZ survival into the desert with the new Nasdara map, heat and sun as hazards, wells and fresh gear."
+      },
+      "content": {
+        "ru": "15 октября 2026 года для DayZ вышло дополнение Badlands на ПК и Xbox. Дату Bohemia Interactive объявила в августе на gamescom 2026.\n\nДополнение добавляет карту Насдара — жаркую пустыню, где опасны не только зомби и другие игроки, но и сама погода: часть испытаний связана с тем, сколько времени персонаж проводит под солнцем.\n\nВ игре появились новое оружие, одежда и предметы, а также постройки для выживания, например колодцы. Для серверов DayZ это повод открыть новые проекты на свежей карте, как уже было с Livonia и Sakhal.",
+        "en": "On October 15, 2026, the Badlands expansion for DayZ arrived on PC and Xbox. Bohemia Interactive announced the date in August at gamescom 2026.\n\nThe expansion adds Nasdara, a hot desert map where the weather is a threat alongside zombies and other players: some challenges depend on how long a character stays exposed to the sun.\n\nIt also brings new weapons, clothing and items, plus survival structures such as wells. For DayZ server owners it is a chance to launch new projects on a fresh map, just as they did with Livonia and Sakhal."
+      },
+      "meta_title": {
+        "ru": "DayZ Badlands: карта Насдара и выживание в пустыне",
+        "en": "DayZ Badlands expansion: Nasdara desert map is out"
+      },
+      "meta_description": {
+        "ru": "Дополнение Badlands для DayZ вышло 15 октября 2026 года на ПК и Xbox: пустынная карта Насдара, жара как угроза, колодцы и новое оружие.",
+        "en": "DayZ Badlands launched on October 15, 2026 for PC and Xbox, adding the Nasdara desert map, heat exposure, wells and new weapons and clothing."
+      },
+      "meta_keywords": {
+        "ru": "DayZ, DayZ Badlands, карта Насдара, дополнение DayZ, Bohemia Interactive, выживание",
+        "en": "DayZ, DayZ Badlands, Nasdara map, DayZ expansion, Bohemia Interactive, survival"
+      }
+    }
+  ]
+}

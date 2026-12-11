@@ -18,4 +18,11 @@ final readonly class NewsSeo
         public ?LocalizedText $metaKeywords,
     ) {
     }
+
+    public function equals(self $other): bool
+    {
+        return $this->metaTitle?->toArray() === $other->metaTitle?->toArray()
+            && $this->metaDescription?->toArray() === $other->metaDescription?->toArray()
+            && $this->metaKeywords?->toArray() === $other->metaKeywords?->toArray();
+    }
 }
