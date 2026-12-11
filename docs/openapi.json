@@ -7430,6 +7430,7 @@
                     "content",
                     "likes_count",
                     "published_at",
+                    "modified_at",
                     "liked"
                 ],
                 "properties": {
@@ -7455,6 +7456,11 @@
                         "type": "integer"
                     },
                     "published_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "modified_at": {
+                        "title": "Last change of the visible content; equals publishedAt when the content was never changed.",
                         "type": "string",
                         "format": "date-time"
                     },

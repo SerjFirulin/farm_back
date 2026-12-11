@@ -367,6 +367,130 @@ final class NewsTest extends CatalogAdminTestCase
         self::assertCount(0, $this->data());
     }
 
+    public function testModifiedAtEqualsPublishedAtWhenContentWasNeverChanged(): void
+    {
+        $id = $this->news(['status' => 'published', 'published_at' => '2026-01-01T00:00:00+00:00']);
+
+        $this->request('GET', '/api/v1/news/'.$id);
+        self::assertSame('2026-01-01T00:00:00+00:00', $this->data()['published_at']);
+        self::assertSame('2026-01-01T00:00:00+00:00', $this->data()['modified_at']);
+
+        $this->request('GET', '/api/v1/news');
+        self::assertSame(['2026-01-01T00:00:00+00:00'], array_column($this->data(), 'modified_at'));
+    }
+
+    public function testModifiedAtChangesWithTextsAndImage(): void
+    {
+        $image = $this->createMediaFile();
+        $other = $this->createMediaFile();
+        $id = $this->news(['status' => 'published', 'published_at' => '2026-01-01T00:00:00+00:00']);
+
+        $changes = [
+            'title' => ['title' => ['ru' => 'Новость', 'en' => 'Changed']],
+            'short description' => ['short_description' => ['ru' => 'Кратко']],
+            'content in one language' => ['content' => ['ru' => 'Текст']],
+            'added image' => ['image_id' => $image],
+            'another image' => ['image_id' => $other],
+        ];
+
+        foreach ($changes as $name => $change) {
+            $this->pinContentChange($id);
+            $this->admin('PUT', '/api/v1/admin/news/'.$id, $this->body(['status' => 'published', 'published_at' => '2026-01-01T00:00:00+00:00', ...$change]));
+            self::assertResponseIsSuccessful();
+
+            $this->request('GET', '/api/v1/news/'.$id);
+            self::assertGreaterThan(self::PINNED, $this->modifiedAt($id), 'Changed: '.$name);
+            self::assertSame('2026-01-01T00:00:00+00:00', $this->data()['published_at']);
+            $this->admin('PUT', '/api/v1/admin/news/'.$id, $this->body(['status' => 'published', 'published_at' => '2026-01-01T00:00:00+00:00']));
+        }
+
+        $this->admin('PUT', '/api/v1/admin/news/'.$id, $this->body(['status' => 'published', 'published_at' => '2026-01-01T00:00:00+00:00', 'image_id' => $image]));
+        $this->pinContentChange($id);
+        $this->admin('PUT', '/api/v1/admin/news/'.$id, $this->body(['status' => 'published', 'published_at' => '2026-01-01T00:00:00+00:00']));
+        self::assertGreaterThan(self::PINNED, $this->modifiedAt($id), 'Changed: removed image.');
+    }
+
+    public function testModifiedAtDoesNotChangeWithoutVisibleChange(): void
+    {
+        $id = $this->news(['status' => 'published', 'published_at' => '2026-01-01T00:00:00+00:00', 'likes_count' => 1]);
+        $this->pinContentChange($id);
+
+        $unchanged = [
+            'same texts' => [],
+            'meta tags' => ['meta_title' => ['ru' => 'Мета', 'en' => 'Meta'], 'meta_description' => ['en' => 'Description'], 'meta_keywords' => ['ru' => 'слова']],
+            'likes counter' => ['likes_count' => 7],
+            'same texts with spaces around' => ['title' => ['ru' => ' Новость ', 'en' => 'News ']],
+        ];
+
+        foreach ($unchanged as $name => $change) {
+            $this->admin('PUT', '/api/v1/admin/news/'.$id, $this->body(['status' => 'published', 'published_at' => '2026-01-01T00:00:00+00:00', ...$change]));
+            self::assertResponseIsSuccessful();
+            $this->request('GET', '/api/v1/news/'.$id);
+            self::assertSame(self::PINNED, $this->data()['modified_at'], 'Not changed: '.$name);
+        }
+
+        $this->admin('PUT', '/api/v1/admin/news/'.$id, $this->body(['status' => 'draft', 'published_at' => '2026-01-01T00:00:00+00:00']));
+        $this->admin('PUT', '/api/v1/admin/news/'.$id, $this->body(['status' => 'published', 'published_at' => '2026-01-01T00:00:00+00:00']));
+        $this->request('GET', '/api/v1/news/'.$id);
+        self::assertSame(self::PINNED, $this->data()['modified_at'], 'Not changed: status.');
+
+        $token = $this->userToken('player@example.com');
+        $this->request('POST', '/api/v1/news/'.$id.'/like', token: $token);
+        self::assertResponseIsSuccessful();
+        $this->request('GET', '/api/v1/news/'.$id);
+        self::assertSame(self::PINNED, $this->data()['modified_at'], 'Not changed: like.');
+    }
+
+    public function testModifiedAtIsOneForAllLanguagesAndNotEarlierThanPublication(): void
+    {
+        $id = $this->news(['status' => 'published', 'published_at' => '2026-01-01T00:00:00+00:00']);
+        $this->pinContentChange($id);
+        $this->admin('PUT', '/api/v1/admin/news/'.$id, $this->body(['status' => 'published', 'published_at' => '2026-01-01T00:00:00+00:00', 'title' => ['ru' => 'Новость', 'en' => 'Edited']]));
+
+        $this->request('GET', '/api/v1/news/'.$id, headers: ['Accept-Language' => 'ru']);
+        $russian = $this->data()['modified_at'];
+        self::assertGreaterThan(self::PINNED, $russian);
+        $this->request('GET', '/api/v1/news/'.$id, headers: ['Accept-Language' => 'en']);
+        self::assertSame($russian, $this->data()['modified_at']);
+
+        $this->connection()->executeStatement("UPDATE news SET published_at = '2026-01-01 00:00:00', content_changed_at = '2025-12-31 00:00:00' WHERE id = ?", [$id]);
+        static::getContainer()->get('app.tagged_cache')->clear();
+        $this->request('GET', '/api/v1/news/'.$id);
+        self::assertSame('2026-01-01T00:00:00+00:00', $this->data()['modified_at'], 'A change before the publication gives the publication date.');
+    }
+
+    public function testNewsChangeResetsCachedModifiedAt(): void
+    {
+        $id = $this->news(['status' => 'published', 'published_at' => '2026-01-01T00:00:00+00:00']);
+        $this->request('GET', '/api/v1/news/'.$id);
+        $this->request('GET', '/api/v1/news');
+        self::assertSame(['2026-01-01T00:00:00+00:00'], array_column($this->data(), 'modified_at'));
+
+        $this->admin('PUT', '/api/v1/admin/news/'.$id, $this->body(['status' => 'published', 'published_at' => '2026-01-01T00:00:00+00:00', 'content' => ['ru' => 'Новый текст']]));
+
+        $this->request('GET', '/api/v1/news');
+        $modified = array_column($this->data(), 'modified_at');
+        self::assertCount(1, $modified);
+        self::assertGreaterThan('2026-01-01T00:00:00+00:00', $modified[0]);
+        self::assertGreaterThan('2026-01-01T00:00:00+00:00', $this->modifiedAt($id));
+    }
+
+    private const string PINNED = '2026-06-01T00:00:00+00:00';
+
+    private function modifiedAt(int $id): string
+    {
+        $this->request('GET', '/api/v1/news/'.$id);
+        self::assertResponseIsSuccessful();
+
+        return $this->stringAt($this->data(), 'modified_at');
+    }
+
+    private function pinContentChange(int $id): void
+    {
+        $this->connection()->executeStatement("UPDATE news SET content_changed_at = '2026-06-01 00:00:00' WHERE id = ?", [$id]);
+        static::getContainer()->get('app.tagged_cache')->clear();
+    }
+
     /**
      * Formatting tags with different attributes, left open in many paragraphs (T-031).
      */

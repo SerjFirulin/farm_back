@@ -109,6 +109,7 @@ final readonly class PublicNews
             null === $news->image() ? null : $this->media->url($news->image()),
             $news->likesCount(),
             $news->publishedAt() ?? throw new \LogicException('Published news has a publication date.'),
+            $news->modifiedAt() ?? throw new \LogicException('Published news has a modification date.'),
             false,
         );
     }
