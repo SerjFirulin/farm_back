@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Functional\News;
 
 use App\Tests\Functional\Catalog\CatalogAdminTestCase;
+use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 
 final class NewsTest extends CatalogAdminTestCase
 {
@@ -238,7 +239,7 @@ final class NewsTest extends CatalogAdminTestCase
         $this->request('GET', '/api/v1/news/'.$id, headers: ['Accept-Language' => 'en']);
         self::assertResponseIsSuccessful();
         self::assertArrayNotHasKey('content', $listed);
-        self::assertEqualsCanonicalizing($listed + ['content' => 'Text'], $this->data(), 'Same fields as in the list, plus the text.');
+        self::assertEqualsCanonicalizing($listed + ['content' => 'Text', 'source_url' => null], $this->data(), 'Same fields as in the list, plus the text and the source.');
         self::assertSame('News', $this->data()['title']);
 
         foreach ([$draft, $scheduled, 999999, '99999999999999999999'] as $hidden) {
@@ -516,6 +517,214 @@ final class NewsTest extends CatalogAdminTestCase
         self::assertCount(1, $modified);
         self::assertGreaterThan('2026-01-01T00:00:00+00:00', $modified[0]);
         self::assertGreaterThan('2026-01-01T00:00:00+00:00', $this->modifiedAt($id));
+    }
+
+    public function testAdminSetsChangesAndRemovesGameAndSource(): void
+    {
+        $game = $this->createGame('poe2');
+        $other = $this->createGame('lineage-2');
+
+        $id = $this->news(['status' => 'draft']);
+        self::assertNull($this->data()['game_id']);
+        self::assertNull($this->data()['game']);
+        self::assertNull($this->data()['source_url']);
+        self::assertArrayNotHasKey('import_key', $this->data());
+
+        $with = ['game_id' => $game, 'source_url' => 'https://example.com/post'];
+        $this->admin('PUT', '/api/v1/admin/news/'.$id, $this->body(['status' => 'draft', ...$with]));
+        self::assertResponseIsSuccessful();
+        self::assertSame($game, $this->data()['game_id']);
+        self::assertSame(['id' => $game, 'slug' => 'poe2', 'name' => 'Lineage 2'], $this->data()['game']);
+        self::assertSame('https://example.com/post', $this->data()['source_url']);
+
+        $this->admin('GET', '/api/v1/admin/news');
+        self::assertSame($game, $this->first()['game_id']);
+        self::assertSame('https://example.com/post', $this->first()['source_url']);
+
+        $this->admin('PUT', '/api/v1/admin/news/'.$id, $this->body(['status' => 'draft', 'game_id' => $other, 'source_url' => '']));
+        self::assertSame($other, $this->data()['game_id']);
+        self::assertNull($this->data()['source_url'], 'An empty string is no source.');
+
+        $this->admin('PUT', '/api/v1/admin/news/'.$id, $this->body(['status' => 'draft', ...$with]));
+        $this->admin('PUT', '/api/v1/admin/news/'.$id, $this->body(['status' => 'draft', 'game_id' => null, 'source_url' => null]));
+        self::assertNull($this->data()['game']);
+        self::assertNull($this->data()['source_url']);
+
+        $this->admin('PUT', '/api/v1/admin/news/'.$id, $this->body(['status' => 'draft', ...$with]));
+        $this->admin('PUT', '/api/v1/admin/news/'.$id, $this->body(['status' => 'draft']));
+        self::assertNull($this->data()['game_id'], 'PUT replaces the news: omitted fields are cleared.');
+        self::assertNull($this->data()['source_url'], 'PUT replaces the news: omitted fields are cleared.');
+
+        $this->admin('POST', '/api/v1/admin/news', $this->body(['status' => 'draft', ...$with]));
+        self::assertResponseStatusCodeSame(201);
+        self::assertSame($game, $this->data()['game_id']);
+    }
+
+    public function testAdminGameAndSourceErrors(): void
+    {
+        $id = $this->news(['status' => 'draft']);
+
+        foreach ([['POST', '/api/v1/admin/news'], ['PUT', '/api/v1/admin/news/'.$id]] as [$method, $uri]) {
+            $this->admin($method, $uri, $this->body(['status' => 'draft', 'game_id' => 9999]));
+            self::assertResponseStatusCodeSame(404);
+            self::assertSame('not_found', $this->errorCode());
+
+            foreach ([0, -1, 'abc'] as $gameId) {
+                $this->admin($method, $uri, $this->body(['status' => 'draft', 'game_id' => $gameId]));
+                self::assertResponseStatusCodeSame(422);
+                self::assertSame('validation_failed', $this->errorCode());
+            }
+
+            foreach (['javascript:alert(1)', 'ftp://example.com/a', 'not a url', '/relative', 'https://example.com/'.str_repeat('a', 2048)] as $url) {
+                $this->admin($method, $uri, $this->body(['status' => 'draft', 'source_url' => $url]));
+                self::assertResponseStatusCodeSame(422, $url);
+                self::assertSame(['source_url'], $this->violationFields());
+            }
+        }
+
+        $this->admin('GET', '/api/v1/admin/news');
+        self::assertSame([$id], array_column($this->data(), 'id'), 'Rejected requests create nothing.');
+        $this->admin('GET', '/api/v1/admin/news/'.$id);
+        self::assertNull($this->data()['source_url']);
+    }
+
+    public function testGameAndSourceRequireAdministrationAccess(): void
+    {
+        $game = $this->createGame('poe2');
+        $body = $this->body(['status' => 'draft', 'game_id' => $game, 'source_url' => 'https://example.com']);
+
+        foreach ([null, $this->userToken('player@example.com')] as $token) {
+            $this->request('POST', '/api/v1/admin/news', $body, $token);
+            self::assertResponseStatusCodeSame(401);
+        }
+
+        $this->admin('GET', '/api/v1/admin/news');
+        self::assertSame([], $this->data());
+    }
+
+    public function testPublicNewsShowsGameAndSource(): void
+    {
+        $logo = $this->createMediaFile();
+        $this->admin('POST', '/api/v1/admin/games', ['slug' => 'poe2', 'name' => ['ru' => 'Путь изгнанника 2', 'en' => 'Path of Exile 2'], 'logo_id' => $logo]);
+        $game = $this->intAt($this->data(), 'id');
+        $logoUrl = $this->mediaUrl($logo);
+        $withGame = $this->news(['status' => 'published', 'published_at' => '2026-01-02T00:00:00+00:00', 'game_id' => $game, 'source_url' => 'https://example.com/poe']);
+        $without = $this->news(['status' => 'published', 'published_at' => '2026-01-01T00:00:00+00:00']);
+
+        foreach (['en' => 'Path of Exile 2', 'ru' => 'Путь изгнанника 2'] as $locale => $name) {
+            $expected = ['id' => $game, 'slug' => 'poe2', 'name' => $name, 'logo_url' => $logoUrl];
+            $this->request('GET', '/api/v1/news', headers: ['Accept-Language' => $locale]);
+            self::assertSame([$withGame, $without], array_column($this->data(), 'id'));
+            self::assertSame($expected, $this->first()['game']);
+            self::assertArrayNotHasKey('source_url', $this->first());
+            self::assertNull($this->secondItem()['game']);
+
+            $this->request('GET', '/api/v1/news/'.$withGame, headers: ['Accept-Language' => $locale]);
+            self::assertSame($expected, $this->data()['game']);
+            self::assertSame('https://example.com/poe', $this->data()['source_url']);
+            self::assertArrayNotHasKey('import_key', $this->data());
+        }
+
+        $this->request('GET', '/api/v1/news/'.$without);
+        self::assertNull($this->data()['game']);
+        self::assertNull($this->data()['source_url']);
+    }
+
+    public function testPublicGameFollowsGameChanges(): void
+    {
+        $game = $this->createGame('poe2');
+        $id = $this->news(['status' => 'published', 'game_id' => $game]);
+        $this->request('GET', '/api/v1/news/'.$id);
+        $this->request('GET', '/api/v1/news');
+        self::assertSame('Lineage 2', $this->gameOf($this->first())['name']);
+
+        $this->admin('PUT', '/api/v1/admin/games/'.$game, ['slug' => 'poe2', 'name' => ['ru' => 'PoE 2'], 'is_active' => true]);
+        $this->request('GET', '/api/v1/news/'.$id);
+        self::assertSame('PoE 2', $this->gameOf($this->data())['name'], 'Renaming the game resets the cached news.');
+        $this->request('GET', '/api/v1/news');
+        self::assertSame('PoE 2', $this->gameOf($this->first())['name']);
+
+        $this->admin('PUT', '/api/v1/admin/games/'.$game, ['slug' => 'poe2', 'name' => ['ru' => 'PoE 2'], 'is_active' => false]);
+        $this->request('GET', '/api/v1/news/'.$id);
+        self::assertNull($this->data()['game'], 'A switched off game is not shown.');
+        $this->request('GET', '/api/v1/news');
+        self::assertNull($this->first()['game']);
+        $this->admin('GET', '/api/v1/admin/news/'.$id);
+        self::assertSame($game, $this->data()['game_id'], 'Administration still sees the switched off game.');
+        self::assertSame('poe2', $this->gameOf($this->data())['slug']);
+
+        $this->admin('PUT', '/api/v1/admin/games/'.$game, ['slug' => 'poe2', 'name' => ['ru' => 'PoE 2'], 'is_active' => true]);
+        $this->request('GET', '/api/v1/news/'.$id);
+        self::assertSame('poe2', $this->gameOf($this->data())['slug']);
+    }
+
+    public function testDeletingGameKeepsNewsWithoutGame(): void
+    {
+        $game = $this->createGame('poe2');
+        $id = $this->news(['status' => 'published', 'game_id' => $game]);
+        $this->request('GET', '/api/v1/news/'.$id);
+        self::assertNotNull($this->data()['game']);
+
+        $this->admin('DELETE', '/api/v1/admin/games/'.$game);
+        self::assertResponseStatusCodeSame(204);
+
+        $this->request('GET', '/api/v1/news/'.$id);
+        self::assertResponseIsSuccessful();
+        self::assertNull($this->data()['game']);
+        $this->admin('GET', '/api/v1/admin/news/'.$id);
+        self::assertNull($this->data()['game_id']);
+        self::assertNull($this->data()['game']);
+    }
+
+    public function testGameAndSourceDoNotChangeModifiedAt(): void
+    {
+        $game = $this->createGame('poe2');
+        $id = $this->news(['status' => 'published', 'published_at' => '2026-01-01T00:00:00+00:00']);
+        $this->pinContentChange($id);
+
+        $this->admin('PUT', '/api/v1/admin/news/'.$id, $this->body(['status' => 'published', 'published_at' => '2026-01-01T00:00:00+00:00', 'game_id' => $game, 'source_url' => 'https://example.com']));
+        self::assertResponseIsSuccessful();
+
+        self::assertSame(self::PINNED, $this->modifiedAt($id));
+    }
+
+    public function testImportKeyIsUniqueAndNeverExposed(): void
+    {
+        $first = $this->news(['status' => 'published']);
+        $second = $this->news(['status' => 'published']);
+        $connection = $this->connection();
+        $connection->executeStatement("UPDATE news SET import_key = 'poe-league' WHERE id = ?", [$first]);
+
+        $this->request('GET', '/api/v1/news/'.$first);
+        self::assertArrayNotHasKey('import_key', $this->data());
+        $this->admin('GET', '/api/v1/admin/news/'.$first);
+        self::assertArrayNotHasKey('import_key', $this->data());
+
+        $this->expectException(UniqueConstraintViolationException::class);
+        $connection->executeStatement("UPDATE news SET import_key = 'poe-league' WHERE id = ?", [$second]);
+    }
+
+    /**
+     * @param array<mixed> $item
+     *
+     * @return array<mixed>
+     */
+    private function gameOf(array $item): array
+    {
+        self::assertIsArray($item['game'] ?? null);
+
+        return $item['game'];
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    private function secondItem(): array
+    {
+        $item = $this->data()[1] ?? null;
+        self::assertIsArray($item);
+
+        return $item;
     }
 
     private const string PINNED = '2026-06-01T00:00:00+00:00';

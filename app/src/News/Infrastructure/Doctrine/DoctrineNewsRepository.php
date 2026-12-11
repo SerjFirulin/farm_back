@@ -36,6 +36,11 @@ final readonly class DoctrineNewsRepository implements NewsRepository
         return $this->entityManager->find(News::class, $id);
     }
 
+    public function findByImportKey(string $importKey): ?News
+    {
+        return $this->entityManager->getRepository(News::class)->findOneBy(['importKey' => $importKey]);
+    }
+
     public function paginate(PageRequest $request, ?NewsStatus $status): Page
     {
         $queryBuilder = $this->entityManager->createQueryBuilder()

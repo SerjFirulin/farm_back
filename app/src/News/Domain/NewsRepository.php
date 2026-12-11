@@ -17,6 +17,8 @@ interface NewsRepository
 
     public function findById(int $id): ?News;
 
+    public function findByImportKey(string $importKey): ?News;
+
     /**
      * @return Page<News> newest first
      */
