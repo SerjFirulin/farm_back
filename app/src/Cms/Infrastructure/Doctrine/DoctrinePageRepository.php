@@ -45,9 +45,9 @@ final readonly class DoctrinePageRepository implements PageRepository
         return $this->entityManager->getRepository(Page::class)->findOneBy(['slug' => $slug, 'status' => PageStatus::Published]);
     }
 
-    public function allPublished(): array
+    public function published(): array
     {
-        return $this->entityManager->getRepository(Page::class)->findBy(['status' => PageStatus::Published], ['slug' => 'ASC']);
+        return $this->entityManager->getRepository(Page::class)->findBy(['status' => PageStatus::Published], ['id' => 'ASC']);
     }
 
     public function paginate(PageRequest $request, ?PageStatus $status): ResultPage

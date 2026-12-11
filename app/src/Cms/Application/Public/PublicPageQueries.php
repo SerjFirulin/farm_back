@@ -26,6 +26,6 @@ final readonly class PublicPageQueries
      */
     public function allPublished(): array
     {
-        return $this->pages->allPublished();
+        return $this->pages->published();
     }
 }

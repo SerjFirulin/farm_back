@@ -85,11 +85,16 @@ final readonly class PublicSeoService
     /**
      * @throws NotFound when the game does not exist or is inactive
      */
-    public function seo(SeoPageType $pageType, ?string $gameSlug, Locale $locale): PublicSeo
+    public function seo(SeoPageType $pageType, ?string $gameSlug, Locale $locale, int $listPage = 1): PublicSeo
     {
         // Only the game page uses the slug; for other pages it is ignored and stays out of the cache key.
         if (SeoPageType::Game !== $pageType) {
             $gameSlug = null;
+        }
+
+        // Only the news list is paged; for other pages the number is ignored and stays out of the cache key.
+        if (SeoPageType::News !== $pageType) {
+            $listPage = 1;
         }
 
         // The slug goes into the cache key, which forbids characters such as ":" and "/"; such a game cannot exist.
@@ -99,8 +104,17 @@ final readonly class PublicSeoService
 
         $key = \sprintf('seo.%s.%s.%s', $pageType->value, $gameSlug ?? '-', $locale->value);
 
-        return $this->cache->get($key, function (CacheEntry $entry) use ($pageType, $gameSlug, $locale): PublicSeo {
+        if ($listPage > 1) {
+            $key = \sprintf('seo.%s.%d.%s', $pageType->value, $listPage, $locale->value);
+        }
+
+        return $this->cache->get($key, function (CacheEntry $entry) use ($pageType, $gameSlug, $locale, $listPage): PublicSeo {
             $entry->tag(SeoCacheTags::SEO, SiteSettingsService::CACHE_TAG, CatalogCacheTags::GAMES);
+
+            if (SeoPageType::News === $pageType) {
+                $entry->tag(NewsCacheTags::NEWS);
+            }
+
             $entry->expiresAfter($this->cacheTtl);
 
             $game = null;
@@ -109,7 +123,7 @@ final readonly class PublicSeoService
                 $game = $this->catalog->findActiveGame($gameSlug) ?? throw new NotFound('Game', $gameSlug);
             }
 
-            return $this->resolve($pageType, $game, $locale);
+            return $this->resolve($pageType, $game, $locale, $listPage);
         });
     }
 
@@ -358,8 +372,13 @@ final readonly class PublicSeoService
         );
     }
 
-    private function resolve(SeoPageType $pageType, ?Game $game, Locale $locale): PublicSeo
+    /**
+     * From the second page of the news list the page number is added to the meta title, the canonical URL points
+     * to that page even if a manual one is set, and there are no alternates.
+     */
+    private function resolve(SeoPageType $pageType, ?Game $game, Locale $locale, int $listPage = 1): PublicSeo
     {
+        $isFirstPage = 1 === $listPage;
         $settings = $this->settings->current();
         $manual = $this->manualFields(SeoEntry::key($pageType, $game, null));
 
@@ -373,10 +392,20 @@ final readonly class PublicSeoService
         $generatedH1 = $gameName ?? (SeoPageType::Home === $pageType ? $siteName : null);
 
         $metaTitle = $this->text($manual->metaTitle, $locale) ?? $generatedTitle;
+
+        if (!$isFirstPage && null !== $metaTitle) {
+            $metaTitle .= ChronicleSeoTexts::listPageSuffix($listPage, $locale);
+        }
+
         $metaDescription = $this->text($manual->metaDescription, $locale) ?? $this->text($settings->defaultMetaDescription(), $locale);
 
         $siteUrl = $settings->siteUrl();
-        $path = SiteUrls::pagePath($pageType, $game?->slug());
+        $path = SiteUrls::pagePath($pageType, $game?->slug(), $listPage);
+        $canonicalUrl = null === $siteUrl ? null : SiteUrls::url($siteUrl, $locale, $path);
+
+        if ($isFirstPage) {
+            $canonicalUrl = $manual->canonicalUrl ?? $canonicalUrl;
+        }
 
         return $this->view(
             $settings,
@@ -385,12 +414,12 @@ final readonly class PublicSeoService
             $metaDescription,
             $this->text($manual->metaKeywords, $locale),
             $this->text($manual->h1, $locale) ?? $generatedH1,
-            $manual->canonicalUrl ?? (null === $siteUrl ? null : SiteUrls::url($siteUrl, $locale, $path)),
+            $canonicalUrl,
             $manual->robots ?? self::DEFAULT_ROBOTS,
             $this->text($manual->ogTitle, $locale) ?? $metaTitle,
             $this->text($manual->ogDescription, $locale) ?? $metaDescription,
             $manual->ogImage ?? $game?->logo(),
-            null === $siteUrl ? [] : $this->alternates($siteUrl, $path),
+            null === $siteUrl || !$isFirstPage ? [] : $this->alternates($siteUrl, $path),
         );
     }
 

@@ -24,9 +24,9 @@ interface PageRepository
     public function findPublishedBySlug(string $slug): ?Page;
 
     /**
-     * @return list<Page> every published page, by slug
+     * @return list<Page> published pages in creation order
      */
-    public function allPublished(): array;
+    public function published(): array;
 
     /**
      * @return ResultPage<Page> newest first

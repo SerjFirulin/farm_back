@@ -32,6 +32,9 @@ class News
 
     private \DateTimeImmutable $updatedAt;
 
+    /** Last change of the visible content (texts, image) of a saved news; null when it was never changed. */
+    private ?\DateTimeImmutable $contentChangedAt = null;
+
     public function __construct(NewsContent $content, NewsSeo $seo, NewsStatus $status, ?\DateTimeImmutable $publishedAt, int $likesCount, \DateTimeImmutable $now)
     {
         $this->apply($content, $seo, $status, $publishedAt, $likesCount, $now);
@@ -41,12 +44,21 @@ class News
 
     public function update(NewsContent $content, NewsSeo $seo, NewsStatus $status, ?\DateTimeImmutable $publishedAt, int $likesCount, \DateTimeImmutable $now): void
     {
+        $contentChanged = null !== $this->id && !$this->content->equals($content);
         $this->apply($content, $seo, $status, $publishedAt, $likesCount, $now);
         $this->updatedAt = $now;
+
+        if ($contentChanged) {
+            $this->contentChangedAt = $now;
+        }
     }
 
     public function changeImage(?MediaFile $image, \DateTimeImmutable $now): void
     {
+        if (null !== $this->id && $this->image?->id() !== $image?->id()) {
+            $this->contentChangedAt = $now;
+        }
+
         $this->image = $image;
         $this->updatedAt = $now;
     }
@@ -108,6 +120,22 @@ class News
     public function updatedAt(): \DateTimeImmutable
     {
         return $this->updatedAt;
+    }
+
+    /**
+     * Moment the visible content was last changed, but not earlier than the publication.
+     */
+    public function modifiedAt(): ?\DateTimeImmutable
+    {
+        if (null === $this->publishedAt) {
+            return null;
+        }
+
+        if (null === $this->contentChangedAt || $this->contentChangedAt < $this->publishedAt) {
+            return $this->publishedAt;
+        }
+
+        return $this->contentChangedAt;
     }
 
     /**

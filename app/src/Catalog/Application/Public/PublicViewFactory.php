@@ -98,6 +98,7 @@ final readonly class PublicViewFactory
             $server->online(),
             $server->maxOnline(),
             $server->openingDate()?->format('Y-m-d'),
+            $server->openingTime()?->format('H:i'),
             $attributes,
         );
     }

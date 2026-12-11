@@ -122,6 +122,11 @@ class Server
         return $this->profile->openingDate;
     }
 
+    public function openingTime(): ?\DateTimeImmutable
+    {
+        return $this->profile->openingTime;
+    }
+
     public function attributes(): ServerAttributes
     {
         return new ServerAttributes($this->attributeValues, $this->customAttributes);

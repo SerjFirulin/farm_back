@@ -79,6 +79,22 @@ final class ServerLikeTest extends CatalogAdminTestCase
         self::assertResponseStatusCodeSame(200, 'Another IP has its own counter.');
     }
 
+    public function testLikeLimitIsSharedWithinIpv6Network(): void
+    {
+        $token = $this->userToken('first@example.com');
+
+        for ($attempt = 1; $attempt <= 30; ++$attempt) {
+            $this->likeFrom('2001:db8:1:1::'.dechex($attempt), $token);
+            self::assertResponseStatusCodeSame(1 === $attempt ? 200 : 409);
+        }
+
+        $this->likeFrom('2001:db8:1:1::ffff', $token);
+        self::assertResponseStatusCodeSame(429, 'The same /64 network shares the counter.');
+
+        $this->likeFrom('2001:db8:1:2::1', $this->userToken('second@example.com'));
+        self::assertResponseStatusCodeSame(200, 'Another /64 network has its own counter.');
+    }
+
     public function testServersNotShownInCatalogCannotBeLiked(): void
     {
         $token = $this->userToken('first@example.com');

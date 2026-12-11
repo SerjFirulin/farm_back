@@ -580,6 +580,57 @@ final class SeoTest extends CatalogAdminTestCase
         self::assertSame('Lineage 2', $this->data()['h1']);
     }
 
+    public function testSecondNewsListPageIsCanonicalToItself(): void
+    {
+        $this->configureSite();
+
+        $this->request('GET', '/api/v1/seo?page=news', headers: ['Accept-Language' => 'en']);
+        $first = $this->data();
+        self::assertSame('https://example.com/en/news', $first['canonical_url']);
+        self::assertSame(['ru', 'en', 'x-default'], $this->hreflangs());
+
+        $this->request('GET', '/api/v1/seo?page=news&list_page=1', headers: ['Accept-Language' => 'en']);
+        self::assertSame($first, $this->data());
+
+        $this->admin('PUT', '/api/v1/admin/seo', [
+            'page' => 'news',
+            'meta_title' => ['ru' => 'Новости', 'en' => 'News'],
+            'canonical_url' => 'https://example.com/manual',
+        ]);
+        self::assertResponseIsSuccessful();
+
+        foreach ([['en', 'News — page 2', '/en/news?page=2'], ['ru', 'Новости — страница 2', '/ru/news?page=2']] as [$language, $title, $path]) {
+            $this->request('GET', '/api/v1/seo?page=news&list_page=2', headers: ['Accept-Language' => $language]);
+            self::assertResponseIsSuccessful();
+            $second = $this->data();
+            self::assertSame($title, $second['meta_title']);
+            self::assertSame($title, $second['og_title']);
+            self::assertSame('https://example.com'.$path, $second['canonical_url']);
+            self::assertSame([], $second['alternates']);
+            self::assertSame([], $second['og_locale_alternates']);
+        }
+
+        $this->request('GET', '/api/v1/seo?page=news', headers: ['Accept-Language' => 'en']);
+        self::assertSame('News', $this->data()['meta_title']);
+        self::assertSame('https://example.com/manual', $this->data()['canonical_url'], 'The first page is unchanged.');
+
+        $this->request('GET', '/api/v1/seo?page=news&list_page=0');
+        self::assertResponseStatusCodeSame(422);
+    }
+
+    public function testListPageIsIgnoredForPagesWithoutList(): void
+    {
+        $this->configureSite();
+        $this->createGame();
+
+        foreach (['home', 'game&slug=lineage-2'] as $page) {
+            $this->request('GET', '/api/v1/seo?page='.$page);
+            $expected = $this->data();
+            $this->request('GET', '/api/v1/seo?list_page=3&page='.$page);
+            self::assertSame($expected, $this->data(), $page);
+        }
+    }
+
     public function testSitemapAndRobots(): void
     {
         $this->request('GET', '/api/v1/seo/sitemap.xml');

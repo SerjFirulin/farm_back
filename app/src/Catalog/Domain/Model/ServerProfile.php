@@ -20,6 +20,8 @@ final readonly class ServerProfile
         public int $online,
         public ?int $maxOnline,
         public ?\DateTimeImmutable $openingDate,
+        /** Time of day in Moscow time; the date part is not used. */
+        public ?\DateTimeImmutable $openingTime,
     ) {
         if ('' === trim($name)) {
             throw new DomainRuleViolation('invalid_server_name', 'Server name must not be empty.');
