@@ -267,6 +267,83 @@ final class ServerAdminTest extends CatalogAdminTestCase
     }
 
     /**
+     * @return iterable<string, array{string}>
+     */
+    public static function forbiddenUrls(): iterable
+    {
+        yield 'javascript' => ['javascript:alert(1)'];
+        yield 'javascript upper case' => ['JAVASCRIPT:alert(1)'];
+        yield 'javascript mixed case' => ['JaVaScRiPt:alert(1)'];
+        yield 'javascript with slashes' => ['javascript://example.com/%0Aalert(1)'];
+        yield 'javascript after spaces' => ['   javascript:alert(1)'];
+        yield 'javascript after control character' => ["\x01javascript:alert(1)"];
+        yield 'javascript after tab' => ["\tjavascript:alert(1)"];
+        yield 'javascript with tab inside' => ["java\tscript:alert(1)"];
+        yield 'javascript with line break inside' => ["java\nscript:alert(1)"];
+        yield 'javascript without digits port' => ['javascript:1'];
+        yield 'data' => ['data:text/html,<script>alert(1)</script>'];
+        yield 'data upper case' => ['DATA:text/html;base64,PHNjcmlwdD4='];
+        yield 'vbscript' => ['vbscript:msgbox(1)'];
+        yield 'file' => ['file:///etc/passwd'];
+        yield 'ftp' => ['ftp://example.com'];
+        yield 'scheme without slashes' => ['mailto:a@example.com'];
+    }
+
+    #[DataProvider('forbiddenUrls')]
+    public function testRejectsForbiddenUrlSchemeOnCreateAndUpdate(string $url): void
+    {
+        $gameId = $this->createGame();
+        $serverId = $this->createServer($gameId, 'Scryde');
+        $this->admin('GET', '/api/v1/admin/servers/'.$serverId);
+        $before = $this->data();
+
+        $this->admin('POST', '/api/v1/admin/servers', ['game_id' => $gameId, 'name' => 'Other', 'url' => $url]);
+        self::assertResponseStatusCodeSame(422);
+        self::assertSame('validation_failed', $this->errorCode());
+        self::assertSame(['url'], $this->violationFields());
+
+        $this->admin('PUT', '/api/v1/admin/servers/'.$serverId, ['name' => 'Scryde', 'url' => $url]);
+        self::assertResponseStatusCodeSame(422);
+        self::assertSame('validation_failed', $this->errorCode());
+        self::assertSame(['url'], $this->violationFields());
+
+        $this->admin('GET', '/api/v1/admin/servers?game_id='.$gameId);
+        self::assertSame(['Scryde'], array_column($this->data(), 'name'), 'No server is created.');
+        $this->admin('GET', '/api/v1/admin/servers/'.$serverId);
+        self::assertSame($before, $this->data(), 'Rejected change is not saved.');
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function allowedUrls(): iterable
+    {
+        yield 'https' => ['https://example.com/path?a=1', 'https://example.com/path?a=1'];
+        yield 'http' => ['http://example.com', 'http://example.com'];
+        yield 'https upper case' => ['HTTPS://Example.com', 'HTTPS://Example.com'];
+        yield 'surrounding spaces' => ['  https://example.com  ', 'https://example.com'];
+        yield 'host with port' => ['mc.example.com:25565', 'mc.example.com:25565'];
+        yield 'ip with port' => ['1.2.3.4:7777', '1.2.3.4:7777'];
+        yield 'host with port and path' => ['mc.example.com:25565/info', 'mc.example.com:25565/info'];
+        yield 'host without scheme' => ['example.com', 'example.com'];
+    }
+
+    #[DataProvider('allowedUrls')]
+    public function testAcceptsHttpAndHttpsUrlOnCreateAndUpdate(string $url, string $saved): void
+    {
+        $gameId = $this->createGame();
+
+        $this->admin('POST', '/api/v1/admin/servers', ['game_id' => $gameId, 'name' => 'Scryde', 'url' => $url]);
+        self::assertResponseStatusCodeSame(201);
+        self::assertSame($saved, $this->data()['url']);
+        $serverId = $this->intAt($this->data(), 'id');
+
+        $this->admin('PUT', '/api/v1/admin/servers/'.$serverId, ['name' => 'Scryde', 'url' => $url]);
+        self::assertResponseIsSuccessful();
+        self::assertSame($saved, $this->data()['url']);
+    }
+
+    /**
      * @return list<mixed>
      */
     private function violations(): array

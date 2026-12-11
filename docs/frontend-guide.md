@@ -471,6 +471,7 @@ HTML, который слишком дорого разбирать или ко�
 - `attributes: [{key, value}]` — значения полей шаблона. Тип значения по полю шаблона: `text` → `{"ru": "...", "en": "..."}`, `number` → число, `boolean`, `date` → `"Y-m-d"`, `select` → код варианта, `multi_select` → массив кодов;
 - `custom_attributes: [{key, type, label, value, position}]` — свои поля сервера вне шаблона (`text`, `number`, `boolean`, `date`);
 - `opening_date` (`Y-m-d`) и `opening_time` (`HH:MM`, `00:00`–`23:59`) — дата и время открытия по Москве. Задаются и очищаются вместе: дата без времени — `422 validation_failed` с `violations[].field` = `opening_time`, время без даты — с `opening_date`. Пустое значение передавайте как `null`, не `""` (пустая строка — тоже `422`).
+- `url` — адрес сервера, обязательный, до 2048 символов. Для ссылки допускаются только схемы `http` и `https` (регистр не важен), иначе `422 validation_failed` с `violations[].field` = `url` (`javascript:`, `data:`, `vbscript:`, `file:`, `ftp:`, `mailto:` и т. п., в том числе с пробелами или управляющими символами в начале). Адрес без схемы и вид `host.example.com:25565` принимаются как раньше. Уже сохранённые адреса не менялись: при выводе `href` всё равно не доверяйте значению вслепую.
 
 Ошибки значений — `422 invalid_attributes`, `violations[].field` = `attributes.{key}`.
 
