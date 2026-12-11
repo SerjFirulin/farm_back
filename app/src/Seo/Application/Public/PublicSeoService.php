@@ -341,7 +341,7 @@ final readonly class PublicSeoService
     }
 
     /**
-     * The robots.txt set in the settings, or a generated one allowing everything and pointing to the sitemap.
+     * The robots.txt set in the settings, or a generated one allowing everything except the admin and the API, and pointing to the sitemap.
      */
     public function robots(): string
     {
@@ -351,7 +351,8 @@ final readonly class PublicSeoService
             return $settings->robotsTxt();
         }
 
-        $robots = "User-agent: *\nAllow: /\n";
+        // /login, /register and /account are not disallowed: they carry noindex, which robots must be able to read.
+        $robots = "User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\n";
 
         return null === $settings->siteUrl() ? $robots : $robots."\nSitemap: ".$settings->siteUrl()."/sitemap.xml\n";
     }
