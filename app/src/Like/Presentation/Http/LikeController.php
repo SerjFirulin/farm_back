@@ -12,6 +12,7 @@ use App\Shared\Presentation\Http\OpenApi\DataResponse;
 use App\User\Infrastructure\Security\AuthenticatedUser;
 use Nelmio\ApiDocBundle\Attribute\Security;
 use OpenApi\Attributes as OA;
+use Symfony\Component\ExpressionLanguage\Expression;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpKernel\Attribute\RateLimit;
 use Symfony\Component\Routing\Attribute\Route;
@@ -36,7 +37,7 @@ final class LikeController extends ApiController
      */
     #[DataResponse(LikeView::class, description: '409 already_liked; 404 when the server is not in the catalog.')]
     #[Route('/servers/{id<\d+>}/like', methods: ['POST'])]
-    #[RateLimit('likes', key: 'request.getClientIp()')]
+    #[RateLimit('likes', key: new Expression('request.getClientIp()'))]
     public function likeServer(int $id, #[CurrentUser] AuthenticatedUser $identity): JsonResponse
     {
         return $this->data(new LikeView($this->likeServer->like($identity->userId, $id)));
@@ -47,7 +48,7 @@ final class LikeController extends ApiController
      */
     #[DataResponse(LikeView::class, description: '409 already_liked; 404 when the news is not published.')]
     #[Route('/news/{id<\d+>}/like', methods: ['POST'])]
-    #[RateLimit('likes', key: 'request.getClientIp()')]
+    #[RateLimit('likes', key: new Expression('request.getClientIp()'))]
     public function likeNews(int $id, #[CurrentUser] AuthenticatedUser $identity): JsonResponse
     {
         return $this->data(new LikeView($this->likeNews->like($identity->userId, $id)));

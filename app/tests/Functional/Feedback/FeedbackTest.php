@@ -60,6 +60,20 @@ final class FeedbackTest extends CatalogAdminTestCase
         self::assertResponseStatusCodeSame(429);
     }
 
+    public function testRateLimitIsCountedPerIp(): void
+    {
+        for ($i = 1; $i <= 5; ++$i) {
+            $this->submitFrom('203.0.113.1');
+            self::assertResponseStatusCodeSame(202);
+        }
+
+        $this->submitFrom('203.0.113.1');
+        self::assertResponseStatusCodeSame(429);
+
+        $this->submitFrom('203.0.113.2');
+        self::assertResponseStatusCodeSame(202, 'Another IP has its own counter.');
+    }
+
     public function testNullCharacterIsRejectedAndNothingIsStored(): void
     {
         $valid = ['email' => 'player@example.com', 'subject' => 'Вопрос', 'message' => 'Текст'];
@@ -139,5 +153,14 @@ final class FeedbackTest extends CatalogAdminTestCase
 
         $this->admin('PUT', '/api/v1/admin/feedback/'.$id.'/status', ['status' => 'archived']);
         self::assertResponseStatusCodeSame(422);
+    }
+
+    private function submitFrom(string $ip): void
+    {
+        $this->client->request('POST', '/api/v1/feedback', server: [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_ACCEPT' => 'application/json',
+            'REMOTE_ADDR' => $ip,
+        ], content: json_encode(['email' => 'player@example.com', 'subject' => 'S', 'message' => 'M'], \JSON_THROW_ON_ERROR));
     }
 }
