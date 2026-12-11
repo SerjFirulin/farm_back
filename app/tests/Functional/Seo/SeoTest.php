@@ -637,7 +637,7 @@ final class SeoTest extends CatalogAdminTestCase
         self::assertResponseStatusCodeSame(404, 'Site URL is not configured yet.');
 
         $this->request('GET', '/api/v1/seo/robots.txt');
-        self::assertSame("User-agent: *\nAllow: /\n", $this->client->getResponse()->getContent());
+        self::assertSame("User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\n", $this->client->getResponse()->getContent());
 
         $this->configureSite();
         $this->createGame();
@@ -655,7 +655,11 @@ final class SeoTest extends CatalogAdminTestCase
         self::assertStringNotContainsString('hidden', $xml);
 
         $this->request('GET', '/api/v1/seo/robots.txt');
-        self::assertSame("User-agent: *\nAllow: /\n\nSitemap: https://example.com/sitemap.xml\n", $this->client->getResponse()->getContent());
+        $robots = (string) $this->client->getResponse()->getContent();
+        self::assertSame("User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\n\nSitemap: https://example.com/sitemap.xml\n", $robots);
+        foreach (['/login', '/register', '/account'] as $path) {
+            self::assertStringNotContainsString('Disallow: '.$path, $robots);
+        }
 
         $this->request('PUT', '/api/v1/admin/settings', ['site_url' => 'https://example.com', 'robots_txt' => "User-agent: *\nDisallow: /"], $this->administrator);
         $this->request('GET', '/api/v1/seo/robots.txt');
