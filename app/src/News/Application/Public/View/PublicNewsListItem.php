@@ -17,6 +17,8 @@ final readonly class PublicNewsListItem
         public ?string $imageUrl,
         public int $likesCount,
         public \DateTimeImmutable $publishedAt,
+        /** Last change of the visible content; equals publishedAt when the content was never changed. */
+        public \DateTimeImmutable $modifiedAt,
         /** Whether the current user has liked the news; false for guests. */
         public bool $liked,
     ) {
@@ -24,6 +26,6 @@ final readonly class PublicNewsListItem
 
     public function withLiked(bool $liked): self
     {
-        return new self($this->id, $this->title, $this->shortDescription, $this->imageUrl, $this->likesCount, $this->publishedAt, $liked);
+        return new self($this->id, $this->title, $this->shortDescription, $this->imageUrl, $this->likesCount, $this->publishedAt, $this->modifiedAt, $liked);
     }
 }

@@ -17,6 +17,7 @@
         <field name="likesCount" column="likes_count" type="integer"/>
         <field name="createdAt" column="created_at" type="datetime_immutable"/>
         <field name="updatedAt" column="updated_at" type="datetime_immutable"/>
+        <field name="contentChangedAt" column="content_changed_at" type="datetime_immutable" nullable="true"/>
 
         <embedded name="content" class="App\News\Domain\Model\NewsContent" use-column-prefix="false"/>
         <embedded name="seo" class="App\News\Domain\Model\NewsSeo" use-column-prefix="false"/>

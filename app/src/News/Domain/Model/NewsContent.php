@@ -15,6 +15,13 @@ final readonly class NewsContent
     public const int TITLE_MAX_LENGTH = 255;
     public const int SHORT_DESCRIPTION_MAX_LENGTH = 1000;
 
+    public function equals(self $other): bool
+    {
+        return $this->title->toArray() === $other->title->toArray()
+            && $this->shortDescription?->toArray() === $other->shortDescription?->toArray()
+            && $this->content->toArray() === $other->content->toArray();
+    }
+
     public function __construct(
         public LocalizedText $title,
         public ?LocalizedText $shortDescription,
