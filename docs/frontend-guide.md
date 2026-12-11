@@ -356,7 +356,7 @@ const { data, error } = await apiClient('ru').GET('/api/v1/games/{slug}/catalog'
 
 ### Новости
 
-`GET /api/v1/news?page=1` — опубликованные, новые сверху: `title`, `short_description`, `image_url`, `likes_count`, `published_at`, `liked`. Текста (`content`) в списке нет, он только в `GET /api/v1/news/{id}`. Для вошедшего пользователя (cookie `site_session` или Bearer) `liked` показывает его лайк, для гостя и с недействительной cookie — всегда `false`.
+`GET /api/v1/news?page=1` — опубликованные, новые сверху: `title`, `short_description`, `image_url`, `likes_count`, `published_at`, `modified_at`, `liked`. Текста (`content`) в списке нет, он только в `GET /api/v1/news/{id}`. `modified_at` — ISO 8601 с поясом, как `published_at`: момент последней правки видимого содержимого (заголовок, краткое описание, текст на любом языке, картинка), но не раньше публикации; у новости без правок равен `published_at`. Лайки, мета-теги, статус и счётчик его не меняют. Дата одна на все языки. Для `dateModified` в JSON-LD, на странице её не показывают. Для вошедшего пользователя (cookie `site_session` или Bearer) `liked` показывает его лайк, для гостя и с недействительной cookie — всегда `false`.
 
 `GET /api/v1/news/{id}` — одна новость с теми же полями и полным `content` для страницы `/{locale}/news/{id}`. Черновик, запланированная или несуществующая новость — `404`.
 
