@@ -28,9 +28,25 @@ need_files() {
 
 env_value() { grep -E "^$2=" "$1" | tail -n1 | cut -d= -f2- || true; }
 
+# Mail must be real in production (T-097). The compose file already refuses an empty MAILER_DSN/MAILER_FROM; this
+# also refuses values that would silently lose e-mails (null://, the dev Mailpit, localhost) or a malformed sender.
+check_mail() {
+    local dsn from
+    dsn=$(env_value "$BACKEND_ENV" MAILER_DSN)
+    from=$(env_value "$BACKEND_ENV" MAILER_FROM)
+    case "$dsn" in
+        ""|CHANGE_ME*) echo "MAILER_DSN is empty in $BACKEND_ENV: set the real SMTP of the mail provider (docs/deploy.md, section 'Mail')." >&2; exit 1 ;;
+        null:*|native:*|sendmail:*|*mailpit*|*@localhost*|*//localhost*|*//127.*) echo "MAILER_DSN points to a test or discarding transport (null, sendmail, Mailpit or localhost): e-mails would be lost. Use a real SMTP (docs/deploy.md, section 'Mail')." >&2; exit 1 ;;
+    esac
+    if ! printf '%s' "$from" | grep -Eq '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$' || printf '%s' "$from" | grep -Eq '@(localhost|example\.(com|org|net))$'; then
+        echo "MAILER_FROM in $BACKEND_ENV is not a real sender address of your domain (docs/deploy.md, section 'Mail')." >&2
+        exit 1
+    fi
+}
 case "${1:-}" in
     up)
         need_files
+        check_mail
         echo "== 1/5 backend: build and start (scheduler waits for the migrations: its queue table does not exist yet on an empty database)"
         be up -d --build --wait database redis php nginx
         echo "== 2/5 migrations"
