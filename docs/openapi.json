@@ -3854,7 +3854,7 @@
                 "tags": [
                     "News"
                 ],
-                "summary": "Published news, newest first. With a user token each item tells whether the user has liked it.",
+                "summary": "Published news without the text, newest first. With a user token each item tells whether the user has liked it.",
                 "operationId": "get_app_news_presentation_http_public_news_list",
                 "parameters": [
                     {
@@ -3883,7 +3883,7 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "Send a user token (optional) to get the liked flag.",
+                        "description": "Send a user token (optional) to get the liked flag. The list has no content: the text is in the single news.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -3895,7 +3895,7 @@
                                         "data": {
                                             "type": "array",
                                             "items": {
-                                                "$ref": "#/components/schemas/PublicNewsItem"
+                                                "$ref": "#/components/schemas/PublicNewsListItem"
                                             }
                                         },
                                         "meta": {
@@ -7419,6 +7419,43 @@
                     "updated_at": {
                         "type": "string",
                         "format": "date-time"
+                    }
+                },
+                "type": "object"
+            },
+            "PublicNewsListItem": {
+                "required": [
+                    "id",
+                    "title",
+                    "likes_count",
+                    "published_at",
+                    "liked"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "title": {
+                        "type": "string"
+                    },
+                    "short_description": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "image_url": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "likes_count": {
+                        "type": "integer"
+                    },
+                    "published_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "liked": {
+                        "title": "Whether the current user has liked the news; false for guests.",
+                        "type": "boolean"
                     }
                 },
                 "type": "object"

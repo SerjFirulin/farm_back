@@ -354,9 +354,9 @@ const { data, error } = await apiClient('ru').GET('/api/v1/games/{slug}/catalog'
 
 ### Новости
 
-`GET /api/v1/news?page=1` — опубликованные, новые сверху: `title`, `short_description`, `content`, `image_url`, `likes_count`, `published_at`, `liked`. Для вошедшего пользователя (cookie `site_session` или Bearer) `liked` показывает его лайк, для гостя и с недействительной cookie — всегда `false`.
+`GET /api/v1/news?page=1` — опубликованные, новые сверху: `title`, `short_description`, `image_url`, `likes_count`, `published_at`, `liked`. Текста (`content`) в списке нет, он только в `GET /api/v1/news/{id}`. Для вошедшего пользователя (cookie `site_session` или Bearer) `liked` показывает его лайк, для гостя и с недействительной cookie — всегда `false`.
 
-`GET /api/v1/news/{id}` — одна новость с теми же полями для страницы `/{locale}/news/{id}`. Черновик, запланированная или несуществующая новость — `404`.
+`GET /api/v1/news/{id}` — одна новость с теми же полями и полным `content` для страницы `/{locale}/news/{id}`. Черновик, запланированная или несуществующая новость — `404`.
 
 `content` — обычный текст или HTML. Правило одно для сайта и API: текст, подходящий под `/<[a-z][\s\S]*>/i`, выводите как HTML, остальной — как обычный текст с переносами строк. HTML приходит уже очищенным: остаются абзацы, заголовки, списки, ссылки, картинки, таблицы и другая разметка текста, а скрипты, обработчики `on…`, ссылки `javascript:`, `iframe`, `svg`, `style`, `class` и `id` удалены. Если меняете правило на сайте, меняйте его и в API (`RichTextSanitizer`), иначе очистку можно обойти. То же относится к `content` страниц и блоков. Админский API отдаёт исходный текст без очистки.
 
