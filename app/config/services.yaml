@@ -15,10 +15,12 @@ parameters:
     app.placement_expiration_batch_size: 500
     app.media_directory: '%kernel.project_dir%/public/uploads'
     app.media_base_url: '%env(MEDIA_BASE_URL)%'
+    app.cleanup_backup_directory: '%kernel.project_dir%/var/backups'
 
 when@test:
     parameters:
         app.media_directory: '%kernel.project_dir%/var/test/uploads'
+        app.cleanup_backup_directory: '%kernel.project_dir%/var/test/backups'
 
 services:
     # default configuration for services in *this* file
