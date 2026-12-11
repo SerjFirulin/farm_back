@@ -57,7 +57,7 @@ final class GameCatalogController extends ApiController
     /**
      * Game page grouped into catalog blocks.
      */
-    #[DataResponse(Catalog::class)]
+    #[DataResponse(Catalog::class, description: 'Send a user token or the site_session cookie (optional) to get the liked flag of each server; guests get false.')]
     #[Route('/{slug}/catalog', requirements: ['slug' => self::SLUG], methods: ['GET'])]
     public function catalog(string $slug): JsonResponse
     {
@@ -84,7 +84,7 @@ final class GameCatalogController extends ApiController
     /**
      * Visible servers of the game. Attribute filters are passed as GET parameters: ?chronicles=high-five,interlude&pvp=true.
      */
-    #[ListResponse(PublicServer::class, 'Attribute filters from /filters are extra GET parameters: ?chronicles=high-five,interlude&pvp=true. 422 invalid_filters.')]
+    #[ListResponse(PublicServer::class, 'Attribute filters from /filters are extra GET parameters: ?chronicles=high-five,interlude&pvp=true. Send a user token or the site_session cookie (optional) to get the liked flag of each server; guests get false. 422 invalid_filters.')]
     #[Route('/{slug}/servers', requirements: ['slug' => self::SLUG], methods: ['GET'])]
     public function servers(
         string $slug,
