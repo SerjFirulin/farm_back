@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\News\Application\Public;
 
 use App\News\Domain\Model\News;
+use App\Shared\Domain\LocalizedText;
 use App\Shared\Domain\Pagination\Page;
 use App\Shared\Domain\Pagination\PageRequest;
 
@@ -21,7 +22,7 @@ interface PublicNewsQueries
     public function findPublished(int $id, \DateTimeImmutable $now): ?News;
 
     /**
-     * @return list<array{id: int, updatedAt: \DateTimeImmutable}> all published news, newest publication first
+     * @return list<array{id: int, updatedAt: \DateTimeImmutable, title: LocalizedText, content: LocalizedText}> all published news, newest publication first
      */
     public function publishedForSitemap(\DateTimeImmutable $now): array;
 

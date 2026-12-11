@@ -7,6 +7,7 @@ namespace App\News\Infrastructure\Doctrine;
 use App\News\Application\Public\PublicNewsQueries;
 use App\News\Domain\Model\News;
 use App\News\Domain\Model\NewsStatus;
+use App\Shared\Domain\LocalizedText;
 use App\Shared\Domain\Pagination\Page;
 use App\Shared\Domain\Pagination\PageRequest;
 use App\Shared\Infrastructure\Doctrine\QueryPaginator;
@@ -43,9 +44,9 @@ final readonly class DoctrinePublicNewsQueries implements PublicNewsQueries
 
     public function publishedForSitemap(\DateTimeImmutable $now): array
     {
-        /** @var list<array{id: int, updatedAt: \DateTimeImmutable}> $rows scalar fields hydrated by their mapped types */
+        /** @var list<array{id: int, updatedAt: \DateTimeImmutable, title: LocalizedText, content: LocalizedText}> $rows scalar fields hydrated by their mapped types */
         $rows = $this->publishedQuery($now)
-            ->select('n.id', 'n.updatedAt')
+            ->select('n.id', 'n.updatedAt', 'n.content.title AS title', 'n.content.content AS content')
             ->orderBy('n.publishedAt', 'DESC')
             ->addOrderBy('n.id', 'DESC')
             ->getQuery()
