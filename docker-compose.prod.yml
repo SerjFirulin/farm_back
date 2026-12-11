@@ -78,7 +78,9 @@ services:
     depends_on:
       - php
     healthcheck:
-      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/api/v1/games || exit 1"]
+      # Does not need the database (it is empty before the first migration): an unknown route must answer 404 from
+      # the Symfony kernel through php-fpm. 502 or a timeout means that php is down.
+      test: ["CMD-SHELL", "wget -S -O /dev/null http://127.0.0.1/api/v1/healthcheck-probe 2>&1 | grep -q 'HTTP/1.[01] 404' || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 10
