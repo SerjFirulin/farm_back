@@ -189,7 +189,7 @@ final readonly class NewsImportParser
 
         if (\count($violations) > 0) {
             foreach ($violations as $violation) {
-                $errors[] = \sprintf('source_url: %s', rtrim($violation->getMessage(), '.'));
+                $errors[] = \sprintf('source_url: %s', rtrim((string) $violation->getMessage(), '.'));
             }
 
             return null;
