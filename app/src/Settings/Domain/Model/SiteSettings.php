@@ -52,7 +52,7 @@ class SiteSettings
         ?MediaFile $ogImage,
         \DateTimeImmutable $now,
     ): void {
-        if (null !== $siteUrl && 1 !== preg_match('~^https?://[^/\s?#]+$~', $siteUrl)) {
+        if (null !== $siteUrl && 1 !== preg_match('~^https?://[^/\s?#]+$~D', $siteUrl)) {
             throw new DomainRuleViolation('invalid_site_url', 'Site URL must be like "https://example.com" without a path or trailing slash.');
         }
 

@@ -20,7 +20,7 @@ use App\Shared\Domain\LocalizedText;
  */
 final readonly class AttributeField
 {
-    public const string KEY_PATTERN = '/^[a-z][a-z0-9_]{0,63}$/';
+    public const string KEY_PATTERN = '/^[a-z][a-z0-9_]{0,63}$/D';
 
     /**
      * @param list<AttributeOption> $options

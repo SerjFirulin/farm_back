@@ -208,7 +208,9 @@ final class NewsImportTest extends CatalogAdminTestCase
     public static function invalidRecords(): iterable
     {
         yield 'bad key' => [['key' => 'Bad Key'], 'key is required'];
+        yield 'key with trailing newline' => [['key' => "bad-key\n"], 'key is required'];
         yield 'duplicate key' => [['key' => 'good'], 'already used by record 1'];
+        yield 'date with trailing newline' => [['published_at' => "2026-03-06\n"], 'published_at is required'];
         yield 'no date' => [['published_at' => null], 'published_at is required'];
         yield 'bad date' => [['published_at' => '06.03.2026'], 'published_at is required'];
         yield 'future date' => [['published_at' => '2999-01-01'], 'must not be in the future'];
