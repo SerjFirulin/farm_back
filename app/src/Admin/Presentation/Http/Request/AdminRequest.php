@@ -16,6 +16,7 @@ final readonly class AdminRequest
         #[Assert\Length(max: 180)]
         public string $email,
 
+        /** 12–4096 characters; existing shorter passwords still sign in. */
         #[Assert\NotBlank]
         #[Assert\Length(min: PasswordPolicy::MIN_LENGTH, max: PasswordPolicy::MAX_LENGTH)]
         #[\SensitiveParameter]

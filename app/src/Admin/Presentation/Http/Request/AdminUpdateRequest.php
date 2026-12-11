@@ -15,7 +15,7 @@ final readonly class AdminUpdateRequest
         #[Assert\Choice(callback: [AdminRequest::class, 'roles'])]
         public string $role,
 
-        /** Omit to keep the password; a new one signs the admin out everywhere. */
+        /** Omit to keep the password; a new one (12–4096 characters) signs the admin out everywhere. */
         #[Assert\Length(min: PasswordPolicy::MIN_LENGTH, max: PasswordPolicy::MAX_LENGTH)]
         #[\SensitiveParameter]
         public ?string $password = null,

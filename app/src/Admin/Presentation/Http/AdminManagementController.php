@@ -45,7 +45,7 @@ final class AdminManagementController extends ApiController
         return $this->paginated($this->admins->list($pagination->toPageRequest()), AdminView::fromAdmin(...));
     }
 
-    #[DataResponse(AdminView::class, 201, 'Created. 409 admin_email_taken.')]
+    #[DataResponse(AdminView::class, 201, 'Created. 409 admin_email_taken. 422 validation_failed, e.g. password shorter than 12 characters (field password).')]
     #[Route('', methods: ['POST'])]
     public function create(#[MapRequestPayload] AdminRequest $request): JsonResponse
     {
@@ -65,7 +65,8 @@ final class AdminManagementController extends ApiController
         return $this->data(AdminView::fromAdmin($this->admins->get($id)));
     }
 
-    #[DataResponse(AdminView::class, description: 'A new password signs the admin out. 409 last_administrator.')]
+    #[DataResponse(AdminView::class, description: 'A new password signs the admin out. 409 last_administrator. '
+        .'422 validation_failed, e.g. password shorter than 12 characters (field password); nothing is changed then.')]
     #[Route('/{id<\d+>}', methods: ['PUT'])]
     public function update(int $id, #[MapRequestPayload] AdminUpdateRequest $request): JsonResponse
     {

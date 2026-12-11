@@ -11,6 +11,7 @@
                 "tags": [
                     "Admin: Auth"
                 ],
+                "description": "Sign-in limits, shared by POST /api/v1/admin/auth/login and POST /api/v1/admin/auth/session. Per client IP: 5 requests per minute (sliding window, IPv6 per /64). Per account: the key is the entered email, trimmed and lowercased, from any IP. Only 401 invalid_credentials counts as a failure (wrong password or unknown email); 422, 403 and 429 do not. Within a sliding 15 minutes, from the 10th failure the next attempt is allowed 30 s after the last failure, the delay doubles with each further failure up to 900 s (30, 60, 120, 240, 480, 900); there is no permanent lock. During the delay every attempt for that email gets 429 and the password is not checked, even a correct one; such a 429 does not extend the delay. A successful sign-in resets the account counter. An unknown email is counted and delayed the same way, so codes, bodies and Retry-After do not reveal whether the account exists. When both limits apply, one 429 is returned. Retry-After is 1\u201360 for the IP limit and 1\u2013900 for the account delay.",
                 "operationId": "post_app_admin_presentation_http_adminauth_login",
                 "requestBody": {
                     "required": true,
@@ -24,7 +25,7 @@
                 },
                 "responses": {
                     "200": {
-                        "description": "401 invalid_credentials. Shares the attempt counter with POST /api/v1/admin/auth/session.",
+                        "description": "401 invalid_credentials, 422 validation_failed, 429 too_many_requests. Shares both attempt counters (per IP and per account) with POST /api/v1/admin/auth/session.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -40,6 +41,9 @@
                                 }
                             }
                         }
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/TooManySignInAttempts"
                     }
                 }
             }
@@ -49,6 +53,7 @@
                 "tags": [
                     "Admin: Auth"
                 ],
+                "description": "Sign-in limits, shared by POST /api/v1/admin/auth/login and POST /api/v1/admin/auth/session. Per client IP: 5 requests per minute (sliding window, IPv6 per /64). Per account: the key is the entered email, trimmed and lowercased, from any IP. Only 401 invalid_credentials counts as a failure (wrong password or unknown email); 422, 403 and 429 do not. Within a sliding 15 minutes, from the 10th failure the next attempt is allowed 30 s after the last failure, the delay doubles with each further failure up to 900 s (30, 60, 120, 240, 480, 900); there is no permanent lock. During the delay every attempt for that email gets 429 and the password is not checked, even a correct one; such a 429 does not extend the delay. A successful sign-in resets the account counter. An unknown email is counted and delayed the same way, so codes, bodies and Retry-After do not reveal whether the account exists. When both limits apply, one 429 is returned. Retry-After is 1\u201360 for the IP limit and 1\u2013900 for the account delay.",
                 "operationId": "post_app_admin_presentation_http_adminauth_signin",
                 "requestBody": {
                     "required": true,
@@ -62,7 +67,10 @@
                 },
                 "responses": {
                     "204": {
-                        "description": "Browser sign-in: the token is set in the HttpOnly cookie admin_session (path /api/v1/admin) and is not returned in the body. Requires the X-CSRF-Protection: 1 header (403 csrf_check_failed); an existing cookie is not read. 401 invalid_credentials, 422 validation_failed, 429 too_many_requests (counter shared with POST /api/v1/admin/auth/login)."
+                        "description": "Browser sign-in: the token is set in the HttpOnly cookie admin_session (path /api/v1/admin) and is not returned in the body. Requires the X-CSRF-Protection: 1 header (403 csrf_check_failed); an existing cookie is not read. 401 invalid_credentials, 422 validation_failed, 429 too_many_requests, no cookie is set (both attempt counters, per IP and per account, shared with POST /api/v1/admin/auth/login)."
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/TooManySignInAttempts"
                     }
                 }
             },
@@ -240,7 +248,7 @@
                 },
                 "responses": {
                     "201": {
-                        "description": "Created. 409 admin_email_taken.",
+                        "description": "Created. 409 admin_email_taken. 422 validation_failed, e.g. password shorter than 12 characters (field password).",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -342,7 +350,7 @@
                 },
                 "responses": {
                     "200": {
-                        "description": "A new password signs the admin out. 409 last_administrator.",
+                        "description": "A new password signs the admin out. 409 last_administrator. 422 validation_failed, e.g. password shorter than 12 characters (field password); nothing is changed then.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -5046,9 +5054,10 @@
                         "maxLength": 180
                     },
                     "password": {
+                        "title": "12\u20134096 characters; existing shorter passwords still sign in.",
                         "type": "string",
                         "maxLength": 4096,
-                        "minLength": 8
+                        "minLength": 12
                     },
                     "role": {
                         "type": "string",
@@ -5073,12 +5082,12 @@
                         ]
                     },
                     "password": {
-                        "title": "Omit to keep the password; a new one signs the admin out everywhere.",
+                        "title": "Omit to keep the password; a new one (12\u20134096 characters) signs the admin out everywhere.",
                         "type": "string",
                         "nullable": true,
                         "default": null,
                         "maxLength": 4096,
-                        "minLength": 8
+                        "minLength": 12
                     }
                 },
                 "type": "object"
@@ -8031,6 +8040,56 @@
                     }
                 },
                 "type": "object"
+            }
+        },
+        "responses": {
+            "TooManySignInAttempts": {
+                "description": "too_many_requests: a sign-in limit is reached, the password was not checked. The limit may be per client IP or per account (failed attempts for the entered email from any IP); the body is the same for both and does not tell whether the account exists. Wait for Retry-After seconds, then retry.",
+                "headers": {
+                    "Retry-After": {
+                        "description": "Seconds until the next attempt is allowed, rounded up.",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    }
+                },
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "required": [
+                                "error"
+                            ],
+                            "properties": {
+                                "error": {
+                                    "required": [
+                                        "code",
+                                        "message"
+                                    ],
+                                    "properties": {
+                                        "code": {
+                                            "type": "string",
+                                            "enum": [
+                                                "too_many_requests"
+                                            ]
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            },
+                            "type": "object"
+                        },
+                        "example": {
+                            "error": {
+                                "code": "too_many_requests",
+                                "message": "Too Many Requests"
+                            }
+                        }
+                    }
+                }
             }
         },
         "securitySchemes": {
