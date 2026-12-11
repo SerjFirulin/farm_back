@@ -354,6 +354,147 @@ final class SeoTest extends CatalogAdminTestCase
         self::assertStringNotContainsString('/en/news/'.$id.'<', $this->sitemap());
     }
 
+    public function testStaticPageSeoIsGeneratedFromThePage(): void
+    {
+        $this->configureSite();
+        $this->createPage('about', ['ru' => 'О проекте', 'en' => 'About'], ['ru' => '<p>Демо-страница о проекте.</p><script>alert(1)</script>', 'en' => 'Demo about page.']);
+
+        $this->request('GET', '/api/v1/seo?page=page&slug=about', headers: ['Accept-Language' => 'ru']);
+        self::assertResponseIsSuccessful();
+        $seo = $this->data();
+        self::assertSame('О проекте — Топ серверов', $seo['meta_title']);
+        self::assertSame('О проекте. Демо-страница о проекте.', $seo['meta_description']);
+        self::assertNull($seo['meta_keywords']);
+        self::assertSame('О проекте', $seo['h1']);
+        self::assertSame('https://example.com/ru/pages/about', $seo['canonical_url']);
+        self::assertSame('index,follow', $seo['robots']);
+        self::assertSame([$seo['meta_title'], $seo['meta_description']], [$seo['og_title'], $seo['og_description']]);
+        self::assertSame('ru_RU', $seo['og_locale']);
+        self::assertSame(['en_US'], $seo['og_locale_alternates']);
+        self::assertSame(['ru', 'en', 'x-default'], $this->hreflangs());
+
+        $this->request('GET', '/api/v1/seo?page=page&slug=about', headers: ['Accept-Language' => 'en']);
+        $seo = $this->data();
+        self::assertSame('About. Demo about page.', $seo['meta_description']);
+        self::assertSame('About', $seo['h1']);
+        self::assertSame('https://example.com/en/pages/about', $seo['canonical_url']);
+        self::assertSame('en_US', $seo['og_locale']);
+        self::assertSame(['ru_RU'], $seo['og_locale_alternates']);
+    }
+
+    public function testStaticPageDescriptionRules(): void
+    {
+        $this->createPage('empty', ['ru' => 'Пусто', 'en' => 'Empty'], ['ru' => '<p> </p>', 'en' => '<br>']);
+        $this->createPage('long', ['ru' => 'Длинная'], ['ru' => '<p>'.str_repeat('слово ', 60).'&amp; &lt;b&gt;</p>']);
+
+        $this->request('GET', '/api/v1/seo?page=page&slug=empty', headers: ['Accept-Language' => 'ru']);
+        self::assertSame('Пусто. Информация на сайте каталога игровых серверов.', $this->data()['meta_description']);
+        self::assertNull($this->data()['canonical_url'], 'Site URL is not configured.');
+        self::assertSame([], $this->data()['alternates']);
+
+        $this->request('GET', '/api/v1/seo?page=page&slug=empty', headers: ['Accept-Language' => 'en']);
+        self::assertSame('Empty. Information on the game server catalog website.', $this->data()['meta_description']);
+
+        $this->request('GET', '/api/v1/seo?page=page&slug=long', headers: ['Accept-Language' => 'ru']);
+        $description = $this->data()['meta_description'];
+        self::assertIsString($description);
+        self::assertLessThanOrEqual(160, mb_strlen($description));
+        self::assertStringEndsWith('…', $description);
+        self::assertDoesNotMatchRegularExpression('/[<>\n]|  /', $description);
+    }
+
+    public function testStaticPageWithoutTranslationPointsToMainLanguage(): void
+    {
+        $this->configureSite();
+        $this->createPage('rules', ['ru' => 'Правила', 'en' => 'Rules'], ['ru' => 'Текст правил.']);
+
+        $this->request('GET', '/api/v1/seo?page=page&slug=rules', headers: ['Accept-Language' => 'en']);
+        self::assertResponseIsSuccessful();
+        $seo = $this->data();
+        self::assertSame('https://example.com/ru/pages/rules', $seo['canonical_url']);
+        self::assertSame('index,follow', $seo['robots']);
+        self::assertSame('en_US', $seo['og_locale']);
+        self::assertStringStartsWith('Правила', $this->str($seo['meta_title']));
+        self::assertSame([
+            ['hreflang' => 'ru', 'url' => 'https://example.com/ru/pages/rules'],
+            ['hreflang' => 'x-default', 'url' => 'https://example.com/ru/pages/rules'],
+        ], $seo['alternates']);
+    }
+
+    public function testStaticPageSeoErrors(): void
+    {
+        $this->configureSite();
+        $this->createPage('draft-page', ['ru' => 'Черновик'], ['ru' => 'Текст'], 'draft');
+
+        foreach (['missing', 'draft-page', 'Upper', 'a_b', 'a:b', 'a%2Fb', 'a%20b', str_repeat('a', 100)] as $slug) {
+            $this->request('GET', '/api/v1/seo?page=page&slug='.$slug);
+            self::assertResponseStatusCodeSame(404, $slug);
+        }
+
+        $this->request('GET', '/api/v1/seo?page=page&slug='.str_repeat('a', 101));
+        self::assertResponseStatusCodeSame(422);
+
+        $this->request('GET', '/api/v1/seo?page=page');
+        self::assertResponseStatusCodeSame(422);
+        self::assertStringContainsString('slug', (string) $this->client->getResponse()->getContent());
+
+        $this->request('GET', '/api/v1/seo?page=other&slug=about');
+        self::assertResponseStatusCodeSame(422);
+
+        $this->admin('PUT', '/api/v1/admin/seo', ['page' => 'page']);
+        self::assertResponseStatusCodeSame(422);
+    }
+
+    public function testStaticPageChangesResetSeoAndSitemap(): void
+    {
+        $this->configureSite();
+        $id = $this->createPage('about', ['ru' => 'О проекте'], ['ru' => 'Старый текст'], 'draft');
+        self::assertStringNotContainsString('/pages/about', $this->sitemap());
+
+        $this->admin('PUT', '/api/v1/admin/pages/'.$id, ['slug' => 'about', 'title' => ['ru' => 'О проекте'], 'content' => ['ru' => 'Старый текст'], 'status' => 'published']);
+        self::assertResponseIsSuccessful();
+        $xml = $this->sitemap();
+        self::assertStringContainsString('<loc>https://example.com/ru/pages/about</loc>', $xml);
+        self::assertStringNotContainsString('/en/pages/about', $xml);
+        self::assertStringContainsString('hreflang="x-default" href="https://example.com/ru/pages/about"', $xml);
+        self::assertStringContainsString('<lastmod>'.(new \DateTimeImmutable())->format('Y-m-d').'</lastmod>', $xml);
+        self::assertNotFalse(simplexml_load_string($xml));
+
+        $this->request('GET', '/api/v1/seo?page=page&slug=about', headers: ['Accept-Language' => 'ru']);
+        self::assertStringContainsString('Старый текст', $this->description());
+
+        $this->admin('PUT', '/api/v1/admin/pages/'.$id, ['slug' => 'about', 'title' => ['ru' => 'О проекте', 'en' => 'About'], 'content' => ['ru' => 'Новый текст', 'en' => 'New text'], 'status' => 'published']);
+        $this->request('GET', '/api/v1/seo?page=page&slug=about', headers: ['Accept-Language' => 'ru']);
+        self::assertStringContainsString('Новый текст', $this->description());
+        self::assertStringContainsString('<loc>https://example.com/en/pages/about</loc>', $this->sitemap());
+
+        $this->admin('PUT', '/api/v1/admin/pages/'.$id, ['slug' => 'about', 'title' => ['ru' => 'О проекте'], 'content' => ['ru' => 'Новый текст'], 'status' => 'draft']);
+        $this->request('GET', '/api/v1/seo?page=page&slug=about', headers: ['Accept-Language' => 'ru']);
+        self::assertResponseStatusCodeSame(404);
+        self::assertStringNotContainsString('/pages/about', $this->sitemap());
+
+        $this->admin('PUT', '/api/v1/admin/pages/'.$id, ['slug' => 'about', 'title' => ['ru' => 'О проекте'], 'content' => ['ru' => 'Новый текст'], 'status' => 'published']);
+        $this->admin('DELETE', '/api/v1/admin/pages/'.$id);
+        $this->request('GET', '/api/v1/seo?page=page&slug=about', headers: ['Accept-Language' => 'ru']);
+        self::assertResponseStatusCodeSame(404);
+        self::assertStringNotContainsString('/pages/about', $this->sitemap());
+    }
+
+    public function testStaticPageSeoFollowsSiteSettings(): void
+    {
+        $this->configureSite();
+        $this->createPage('about', ['ru' => 'О проекте'], ['ru' => 'Текст страницы о проекте']);
+
+        $this->request('GET', '/api/v1/seo?page=page&slug=about', headers: ['Accept-Language' => 'ru']);
+        self::assertSame('О проекте — Топ серверов', $this->data()['meta_title']);
+
+        $this->request('PUT', '/api/v1/admin/settings', ['site_name' => ['ru' => 'Другой'], 'site_url' => 'https://other.example'], $this->administrator);
+        self::assertResponseIsSuccessful();
+        $this->request('GET', '/api/v1/seo?page=page&slug=about', headers: ['Accept-Language' => 'ru']);
+        self::assertSame('О проекте — Другой', $this->data()['meta_title']);
+        self::assertSame('https://other.example/ru/pages/about', $this->data()['canonical_url']);
+    }
+
     public function testAdminListPaginatesAndFiltersByPageType(): void
     {
         $gameId = $this->createGame();
@@ -547,6 +688,30 @@ final class SeoTest extends CatalogAdminTestCase
         self::assertResponseStatusCodeSame(201);
 
         return $this->intAt($this->data(), 'id');
+    }
+
+    /**
+     * @param array<string, string> $title
+     * @param array<string, string> $content
+     */
+    private function createPage(string $slug, array $title, array $content, string $status = 'published'): int
+    {
+        $this->admin('POST', '/api/v1/admin/pages', ['slug' => $slug, 'title' => $title, 'content' => $content, 'status' => $status]);
+        self::assertResponseStatusCodeSame(201);
+
+        return $this->intAt($this->data(), 'id');
+    }
+
+    private function description(): string
+    {
+        return $this->str($this->data()['meta_description']);
+    }
+
+    private function str(mixed $value): string
+    {
+        self::assertIsString($value);
+
+        return $value;
     }
 
     /**
