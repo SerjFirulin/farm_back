@@ -5,6 +5,11 @@ framework:
     # Note that the session will be started ONLY if you read or write from it.
     session: true
 
+    # Only the proxies listed here may set the client address via X-Forwarded-For (docs/trusted-proxies.md).
+    # Empty by default: nobody is trusted and the address is taken from the connection.
+    trusted_proxies: '%env(default::SYMFONY_TRUSTED_PROXIES)%'
+    trusted_headers: ['x-forwarded-for']
+
     enabled_locales: [ru, en]
     set_locale_from_accept_language: true
     set_content_language_from_locale: true
@@ -37,5 +42,6 @@ framework:
 when@test:
     framework:
         test: true
+        trusted_proxies: '10.0.0.10'
         session:
             storage_factory_id: session.storage.factory.mock_file
