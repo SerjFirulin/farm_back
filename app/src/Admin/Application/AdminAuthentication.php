@@ -37,8 +37,10 @@ final readonly class AdminAuthentication
     public function login(string $email, #[\SensitiveParameter] string $plainPassword): IssuedAccessToken
     {
         $admin = $this->admins->findByEmail($email);
+        $passwordHash = null === $admin ? $this->passwordHasher->dummyHash() : $admin->passwordHash();
+        $passwordValid = $this->passwordHasher->verify($passwordHash, $plainPassword);
 
-        if (null === $admin || !$this->passwordHasher->verify($admin->passwordHash(), $plainPassword)) {
+        if (null === $admin || !$passwordValid) {
             throw new InvalidCredentials();
         }
 

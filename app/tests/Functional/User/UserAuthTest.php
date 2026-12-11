@@ -81,10 +81,12 @@ final class UserAuthTest extends ApiTestCase
         $this->request('POST', '/api/v1/auth/login', ['email' => self::EMAIL, 'password' => 'wrong-password']);
         self::assertResponseStatusCodeSame(401);
         self::assertSame('invalid_credentials', $this->errorCode());
+        $wrongPasswordBody = $this->client->getResponse()->getContent();
 
         $this->request('POST', '/api/v1/auth/login', ['email' => 'nobody@example.com', 'password' => self::PASSWORD]);
         self::assertResponseStatusCodeSame(401);
         self::assertSame('invalid_credentials', $this->errorCode());
+        self::assertSame($wrongPasswordBody, $this->client->getResponse()->getContent());
     }
 
     public function testMeReturnsCurrentUser(): void

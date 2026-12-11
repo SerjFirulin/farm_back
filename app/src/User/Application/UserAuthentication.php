@@ -41,8 +41,10 @@ final readonly class UserAuthentication
     public function login(string $email, #[\SensitiveParameter] string $plainPassword): IssuedAccessToken
     {
         $user = $this->users->findByEmail($email);
+        $passwordHash = null === $user ? $this->passwordHasher->dummyHash() : $user->passwordHash();
+        $passwordValid = $this->passwordHasher->verify($passwordHash, $plainPassword);
 
-        if (null === $user || !$this->passwordHasher->verify($user->passwordHash(), $plainPassword)) {
+        if (null === $user || !$passwordValid) {
             throw new InvalidCredentials();
         }
 
