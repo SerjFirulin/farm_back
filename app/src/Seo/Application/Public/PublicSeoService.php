@@ -75,6 +75,11 @@ final readonly class PublicSeoService
      */
     public function seo(SeoPageType $pageType, ?string $gameSlug, Locale $locale): PublicSeo
     {
+        // Only the game page uses the slug; for other pages it is ignored and stays out of the cache key.
+        if (SeoPageType::Game !== $pageType) {
+            $gameSlug = null;
+        }
+
         // The slug goes into the cache key, which forbids characters such as ":" and "/"; such a game cannot exist.
         if (SeoPageType::Game === $pageType && 1 !== preg_match(Game::SLUG_PATTERN, $gameSlug ?? '')) {
             throw new NotFound('Game', $gameSlug ?? '');
