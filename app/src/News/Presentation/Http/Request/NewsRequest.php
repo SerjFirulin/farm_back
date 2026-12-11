@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\News\Presentation\Http\Request;
 
 use App\News\Application\Admin\NewsData;
+use App\News\Application\NewsSourceUrl;
 use App\News\Domain\Model\NewsContent;
 use App\News\Domain\Model\NewsSeo;
 use App\News\Domain\Model\NewsStatus;
@@ -43,8 +44,7 @@ final readonly class NewsRequest
         public ?int $gameId = null,
 
         /** Link to the original, http or https; empty means none. */
-        #[Assert\Length(max: 2048)]
-        #[Assert\Url(protocols: ['http', 'https'], requireTld: true)]
+        #[NewsSourceUrl]
         public ?string $sourceUrl = null,
 
         /** Manual SEO title; an empty language is generated on the site. */

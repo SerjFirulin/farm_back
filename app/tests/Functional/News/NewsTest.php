@@ -585,7 +585,7 @@ final class NewsTest extends CatalogAdminTestCase
                 self::assertSame('validation_failed', $this->errorCode());
             }
 
-            foreach (['javascript:alert(1)', 'ftp://example.com/a', 'not a url', '/relative', 'https://example.com/'.str_repeat('a', 2048)] as $url) {
+            foreach (['javascript:alert(1)', 'ftp://example.com/a', 'not a url', '/relative', 'http://localhost/a', 'https://user:pass@example.com/a', 'https://user@example.com/a', 'https://example.com/'.str_repeat('a', 2048)] as $url) {
                 $this->admin($method, $uri, $this->body(['status' => 'draft', 'source_url' => $url]));
                 self::assertResponseStatusCodeSame(422, $url);
                 self::assertSame(['source_url'], $this->violationFields());
