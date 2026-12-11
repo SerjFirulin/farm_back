@@ -55,8 +55,11 @@ final class CleanupTestDataTest extends ApiTestCase
         $report = $this->cleanup()->preview($this->criteria());
 
         self::assertSame($before, $this->counts());
-        self::assertSame(['#'.$this->ids['serverOld'].' Demo Old (lineage-2)'], $report->servers);
-        self::assertSame(['#'.$this->ids['groupOld'].' opened (lineage-2)'], $report->serverGroups);
+        self::assertSame(['#'.$this->ids['qaGame'].' qa-x'], $report->games);
+        self::assertSame(['#'.$this->ids['serverOld'].' Demo Old (lineage-2)', '#'.$this->ids['serverQa'].' QA Server (qa-x)'], $report->servers);
+        self::assertSame(['#'.$this->ids['groupQa'].' qa_group (qa-x)'], $report->serverGroups);
+        self::assertSame(1, $report->attributeTemplates);
+        self::assertSame(1, $report->seoEntries);
         self::assertSame(['#'.$this->ids['newsOld'].' Old news'], $report->news);
         self::assertSame(['#'.$this->ids['blockPromo'].' promo', '#'.$this->ids['blockLookalike'].' seoxgamexfoo'], $report->contentBlocks);
         self::assertSame(1, $report->users);
@@ -72,7 +75,12 @@ final class CleanupTestDataTest extends ApiTestCase
         $result = $this->cleanup()->run($this->criteria());
 
         self::assertSame(0, $this->rowCount('servers', 'id = '.$this->ids['serverOld']));
-        self::assertSame(0, $this->rowCount('server_groups', 'id = '.$this->ids['groupOld']));
+        self::assertSame(1, $this->rowCount('server_groups', 'id = '.$this->ids['groupOld']), 'groups of real games are catalog structure');
+        self::assertSame(0, $this->rowCount('server_groups', 'id = '.$this->ids['groupQa']));
+        self::assertSame(0, $this->rowCount('games', 'id = '.$this->ids['qaGame']));
+        self::assertSame(0, $this->rowCount('attribute_templates'));
+        self::assertSame(0, $this->rowCount('seo_entries'));
+        self::assertSame(0, $this->rowCount('servers', 'id = '.$this->ids['serverQa']));
         self::assertSame(0, $this->rowCount('news', 'id = '.$this->ids['newsOld']));
         self::assertSame(0, $this->rowCount('users', 'id = '.$this->ids['userOld']));
         self::assertSame(0, $this->rowCount('user_access_tokens'));
@@ -86,7 +94,7 @@ final class CleanupTestDataTest extends ApiTestCase
         self::assertSame(1, $this->rowCount('servers', 'id = '.$this->ids['serverBoundary']), 'a record created exactly at the cutoff is not older than it');
         self::assertSame(1, $this->rowCount('news', 'id = '.$this->ids['newsNew']));
         self::assertSame(1, $this->rowCount('users', 'id = '.$this->ids['userNew']));
-        self::assertSame(2, $this->rowCount('games'));
+        self::assertSame(3, $this->rowCount('games'), 'real games and a test game created after the cutoff stay');
         self::assertSame(1, $this->rowCount('admin_users'));
         self::assertSame(3, $this->rowCount('cms_content_blocks'));
 
@@ -172,7 +180,9 @@ final class CleanupTestDataTest extends ApiTestCase
 
     public function testKeepsEveryGameWhenAllGamesAreKept(): void
     {
-        $report = $this->cleanup()->preview(new CleanupCriteria(new \DateTimeImmutable(self::BEFORE), ['poe2', 'lineage-2']));
+        $report = $this->cleanup()->preview(new CleanupCriteria(new \DateTimeImmutable(self::BEFORE), ['poe2', 'lineage-2', 'qa-x']));
+
+        self::assertSame([], $report->games);
 
         self::assertSame([], $report->servers);
         self::assertSame([], $report->serverGroups);
@@ -219,6 +229,22 @@ final class CleanupTestDataTest extends ApiTestCase
         self::assertCount(1, glob($this->backupDirectory.'/*/database.sql') ?: []);
         self::assertSame(0, $this->rowCount('servers', 'id = '.$this->ids['serverOld']));
         self::assertSame(1, $this->rowCount('servers', 'id = '.$this->ids['serverPoe']));
+    }
+
+    public function testCommandAcceptsRunMomentAsCutoff(): void
+    {
+        $tester = $this->commandTester();
+
+        $tester->execute(['--before' => '2026-12-11T09:00:01+00:00', '--execute' => true]);
+
+        self::assertSame(Command::SUCCESS, $tester->getStatusCode());
+        self::assertSame(0, $this->rowCount('users'), 'visitors created before the run moment are deleted');
+        self::assertSame(0, $this->rowCount('servers', 'id = '.$this->ids['serverNew']));
+        self::assertSame(1, $this->rowCount('servers', 'id = '.$this->ids['serverPoe']));
+        self::assertSame(1, $this->rowCount('server_groups', 'id = '.$this->ids['groupOld']));
+
+        $tester->execute(['--before' => '2026-12-11T09:00:01+00:00', '--execute' => true]);
+        self::assertSame(Command::SUCCESS, $tester->getStatusCode());
     }
 
     public function testCommandRejectsInvalidDateAndUnknownGame(): void
@@ -277,6 +303,13 @@ final class CleanupTestDataTest extends ApiTestCase
         $this->ids['groupOld'] = $this->group($lineage, 'opened', self::OLD);
         $this->ids['groupPoe'] = $this->group($poe, 'poe2_new_league', self::OLD);
         $this->group($lineage, 'fresh', self::NEW);
+
+        $this->ids['qaGame'] = $this->insert('games', ['slug' => 'qa-x', 'name' => $name, 'position' => 3, 'is_active' => 'true', 'created_at' => self::OLD, 'updated_at' => self::OLD]);
+        $this->insert('games', ['slug' => 'qa-fresh', 'name' => $name, 'position' => 4, 'is_active' => 'true', 'created_at' => self::NEW, 'updated_at' => self::NEW]);
+        $this->ids['groupQa'] = $this->group($this->ids['qaGame'], 'qa_group', self::OLD);
+        $this->ids['serverQa'] = $this->server($this->ids['qaGame'], 'QA Server', self::NEW);
+        $this->insert('attribute_templates', ['game_id' => $this->ids['qaGame'], 'name' => 'qa', 'fields' => '[]', 'created_at' => self::OLD, 'updated_at' => self::OLD]);
+        $this->insert('seo_entries', ['game_id' => $this->ids['qaGame'], 'page_key' => 'game:qa', 'page_type' => 'game', 'updated_at' => self::OLD]);
 
         $this->placement($this->ids['serverOld'], $this->ids['groupOld']);
         $this->placement($this->ids['serverPoe'], $this->ids['groupPoe']);

@@ -14,12 +14,16 @@ use Doctrine\DBAL\Connection;
 /**
  * Test data is a record created before the cutoff that is not tied to a kept game.
  * News have no game, so every news created before the cutoff goes.
- * Never deleted: games, attribute templates, pages, SEO entries, site settings, admins, feedback, the action log
+ * Test games (slug qa-* or test-*, created before the cutoff) go with everything that depends on them.
+ * Groups, templates and SEO entries of real games are catalog structure and stay.
+ * Never deleted: real games, pages, site settings, admins, feedback, the action log
  * and the content blocks the site reads by code (seo_home, seo_news, seo_game_*).
  */
 final readonly class DbalTestDataStore implements TestDataStore
 {
     private const array REQUIRED_BLOCK_CODES = ['seo_home', 'seo_news'];
+
+    private const array TEST_GAME_SLUG_PATTERNS = ['qa-%', 'test-%'];
 
     private const string REQUIRED_BLOCK_CODE_PATTERN = 'seo\_game\_%';
 
@@ -70,15 +74,22 @@ final readonly class DbalTestDataStore implements TestDataStore
         $cutoff = $criteria->before->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s');
         $keptGameIds = $this->keptGameIds($criteria->keptGameSlugs);
 
+        $games = $this->rows(
+            'SELECT id, slug AS name, \'\' AS detail FROM games
+             WHERE created_at < :cutoff AND id NOT IN (:kept) AND (slug LIKE :first OR slug LIKE :second) ORDER BY id',
+            ['cutoff' => $cutoff, 'kept' => $keptGameIds, 'first' => self::TEST_GAME_SLUG_PATTERNS[0], 'second' => self::TEST_GAME_SLUG_PATTERNS[1]],
+        );
+        $gameIds = $this->rowIds($games);
+
         $servers = $this->rows(
             'SELECT s.id, s.name AS name, g.slug AS detail FROM servers s JOIN games g ON g.id = s.game_id
-             WHERE s.created_at < :cutoff AND s.game_id NOT IN (:kept) ORDER BY s.id',
-            ['cutoff' => $cutoff, 'kept' => $keptGameIds],
+             WHERE (s.created_at < :cutoff AND s.game_id NOT IN (:kept)) OR s.game_id IN (:games) ORDER BY s.id',
+            ['cutoff' => $cutoff, 'kept' => $keptGameIds, 'games' => $gameIds],
         );
         $groups = $this->rows(
             'SELECT sg.id, sg.code AS name, g.slug AS detail FROM server_groups sg JOIN games g ON g.id = sg.game_id
-             WHERE sg.created_at < :cutoff AND sg.game_id NOT IN (:kept) ORDER BY sg.id',
-            ['cutoff' => $cutoff, 'kept' => $keptGameIds],
+             WHERE sg.game_id IN (:games) ORDER BY sg.id',
+            ['games' => $gameIds],
         );
         $news = $this->rows(
             "SELECT id, COALESCE(title->>'ru', '') AS name, '' AS detail FROM news WHERE created_at < :cutoff ORDER BY id",
@@ -111,6 +122,9 @@ final readonly class DbalTestDataStore implements TestDataStore
         $this->deleteWhere('users', ['id' => $userIds]);
         $this->deleteWhere('servers', ['id' => $serverIds]);
         $this->deleteWhere('server_groups', ['id' => $groupIds]);
+        $templates = $this->deleteWhere('attribute_templates', ['game_id' => $gameIds]);
+        $seoEntries = $this->deleteWhere('seo_entries', ['game_id' => $gameIds]);
+        $this->deleteWhere('games', ['id' => $gameIds]);
         $this->deleteWhere('news', ['id' => $newsIds]);
         $this->deleteWhere('cms_content_blocks', ['id' => $this->rowIds($blocks)]);
 
@@ -124,6 +138,7 @@ final readonly class DbalTestDataStore implements TestDataStore
         $this->deleteWhere('media_files', ['id' => $this->rowIds($media)]);
 
         return new CleanupReport(
+            games: array_map($this->label(...), $games),
             servers: array_map($this->label(...), $servers),
             serverGroups: array_map($this->label(...), $groups),
             news: array_map($this->label(...), $news),
@@ -132,6 +147,8 @@ final readonly class DbalTestDataStore implements TestDataStore
             mediaPaths: array_column($media, 'name'),
             users: \count($userIds),
             placements: $placements,
+            attributeTemplates: $templates,
+            seoEntries: $seoEntries,
             serverLikes: $serverLikes,
             newsLikes: $newsLikes,
             kept: $this->keptCounts(),

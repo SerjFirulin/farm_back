@@ -85,6 +85,7 @@ final class CleanupTestDataCommand extends Command
     private function print(SymfonyStyle $io, CleanupReport $report): void
     {
         $sections = [
+            'Test games' => $report->games,
             'Servers' => $report->servers,
             'Server groups' => $report->serverGroups,
             'News' => $report->news,
@@ -100,6 +101,8 @@ final class CleanupTestDataCommand extends Command
         $io->definitionList(
             ['Visitors to delete (with tokens)' => (string) $report->users],
             ['Placements to delete' => (string) $report->placements],
+            ['Attribute templates of test games to delete' => (string) $report->attributeTemplates],
+            ['SEO entries of test games to delete' => (string) $report->seoEntries],
             ['Server likes to delete' => (string) $report->serverLikes],
             ['News likes to delete' => (string) $report->newsLikes],
         );

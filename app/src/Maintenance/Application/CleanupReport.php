@@ -10,6 +10,7 @@ namespace App\Maintenance\Application;
 final readonly class CleanupReport
 {
     /**
+     * @param list<string>       $games
      * @param list<string>       $servers
      * @param list<string>       $serverGroups
      * @param list<string>       $news
@@ -19,6 +20,7 @@ final readonly class CleanupReport
      * @param array<string, int> $kept          rows left per table after the pass
      */
     public function __construct(
+        public array $games,
         public array $servers,
         public array $serverGroups,
         public array $news,
@@ -27,6 +29,8 @@ final readonly class CleanupReport
         public array $mediaPaths,
         public int $users,
         public int $placements,
+        public int $attributeTemplates,
+        public int $seoEntries,
         public int $serverLikes,
         public int $newsLikes,
         public array $kept,
