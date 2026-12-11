@@ -24,6 +24,11 @@ interface PageRepository
     public function findPublishedBySlug(string $slug): ?Page;
 
     /**
+     * @return list<Page> published pages in creation order
+     */
+    public function published(): array;
+
+    /**
      * @return ResultPage<Page> newest first
      */
     public function paginate(PageRequest $request, ?PageStatus $status): ResultPage;

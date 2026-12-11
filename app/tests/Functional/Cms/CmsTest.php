@@ -46,6 +46,44 @@ final class CmsTest extends CatalogAdminTestCase
         self::assertResponseStatusCodeSame(404);
     }
 
+    public function testPublishedPagesAreListedInRequestLanguage(): void
+    {
+        $this->request('GET', '/api/v1/pages');
+        self::assertResponseIsSuccessful();
+        self::assertSame('{"data":[]}', $this->client->getResponse()->getContent());
+
+        $page = ['content' => ['ru' => 'Текст'], 'status' => 'published'];
+        $this->admin('POST', '/api/v1/admin/pages', [...$page, 'slug' => 'about', 'title' => ['ru' => 'О проекте', 'en' => 'About']]);
+        $aboutId = $this->intAt($this->data(), 'id');
+        $this->admin('POST', '/api/v1/admin/pages', [...$page, 'slug' => 'draft', 'title' => ['ru' => 'Черновик'], 'status' => 'draft']);
+        $this->admin('POST', '/api/v1/admin/pages', [...$page, 'slug' => 'rules', 'title' => ['ru' => 'Правила']]);
+        $rulesId = $this->intAt($this->data(), 'id');
+        $this->admin('POST', '/api/v1/admin/pages', [...$page, 'slug' => 'contacts', 'title' => ['ru' => 'Контакты', 'en' => 'Contacts']]);
+        self::assertResponseStatusCodeSame(201);
+
+        $expected = [
+            'ru' => [['slug' => 'about', 'title' => 'О проекте'], ['slug' => 'rules', 'title' => 'Правила'], ['slug' => 'contacts', 'title' => 'Контакты']],
+            'en' => [['slug' => 'about', 'title' => 'About'], ['slug' => 'rules', 'title' => 'Правила'], ['slug' => 'contacts', 'title' => 'Contacts']],
+        ];
+        foreach ($expected as $locale => $pages) {
+            foreach (['first request', 'cached'] as $attempt) {
+                $this->request('GET', '/api/v1/pages', headers: ['Accept-Language' => $locale]);
+                self::assertResponseIsSuccessful();
+                self::assertSame($pages, $this->data(), $locale.', '.$attempt);
+            }
+        }
+
+        $this->admin('PUT', '/api/v1/admin/pages/'.$aboutId, [...$page, 'slug' => 'about', 'title' => ['ru' => 'О проекте'], 'status' => 'draft']);
+        self::assertResponseIsSuccessful();
+        $this->admin('DELETE', '/api/v1/admin/pages/'.$rulesId);
+        self::assertResponseStatusCodeSame(204);
+
+        foreach (['ru' => 'Контакты', 'en' => 'Contacts'] as $locale => $title) {
+            $this->request('GET', '/api/v1/pages', headers: ['Accept-Language' => $locale]);
+            self::assertSame([['slug' => 'contacts', 'title' => $title]], $this->data(), 'Cache was reset.');
+        }
+    }
+
     public function testPublicContentIsSanitizedAndStoredContentIsNot(): void
     {
         $content = [
