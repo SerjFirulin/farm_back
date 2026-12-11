@@ -16,7 +16,7 @@ use Psr\Clock\ClockInterface;
  */
 final readonly class NewsImportParser
 {
-    private const string KEY_PATTERN = '/^[a-z0-9-]{1,100}$/';
+    private const string KEY_PATTERN = '/^[a-z0-9-]{1,100}$/D';
     private const int URL_MAX_LENGTH = 2048;
     private const int CONTENT_MAX_LENGTH = 100000;
     private const int LONG_META_MAX_LENGTH = 500;
@@ -119,7 +119,7 @@ final readonly class NewsImportParser
         $utc = new \DateTimeZone('UTC');
         $date = null;
 
-        if (\is_string($value) && 1 === preg_match('/^\d{4}-\d{2}-\d{2}$/', $value)) {
+        if (\is_string($value) && 1 === preg_match('/^\d{4}-\d{2}-\d{2}$/D', $value)) {
             $date = \DateTimeImmutable::createFromFormat('!Y-m-d H:i:s', $value.' 12:00:00', $utc);
         } elseif (\is_string($value)) {
             $date = \DateTimeImmutable::createFromFormat(\DATE_ATOM, $value);

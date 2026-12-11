@@ -12,7 +12,7 @@ use App\Shared\Domain\LocalizedText;
  */
 final readonly class AttributeOption
 {
-    public const string VALUE_PATTERN = '/^[a-z0-9]+(?:[-_][a-z0-9]+)*$/';
+    public const string VALUE_PATTERN = '/^[a-z0-9]+(?:[-_][a-z0-9]+)*$/D';
 
     public function __construct(
         public string $value,

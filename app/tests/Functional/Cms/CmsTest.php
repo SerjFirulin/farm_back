@@ -190,6 +190,17 @@ final class CmsTest extends CatalogAdminTestCase
         self::assertSame($text, $this->data()['content']);
     }
 
+    public function testRejectsPageSlugAndBlockCodeWithTrailingNewline(): void
+    {
+        $this->admin('POST', '/api/v1/admin/pages', ['slug' => "newline-page\n", 'title' => ['ru' => 'X'], 'content' => ['ru' => 'x'], 'status' => 'draft']);
+        self::assertResponseStatusCodeSame(422);
+        self::assertSame('invalid_slug', $this->errorCode());
+
+        $this->admin('POST', '/api/v1/admin/content-blocks', ['code' => "bad_code\n"]);
+        self::assertResponseStatusCodeSame(422);
+        self::assertSame('invalid_block_code', $this->errorCode());
+    }
+
     public function testContentBlocks(): void
     {
         $this->admin('POST', '/api/v1/admin/content-blocks', ['code' => 'home_outro', 'content' => ['ru' => 'Низ'], 'position' => 2]);

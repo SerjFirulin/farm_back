@@ -17,7 +17,7 @@ use Dom\HTMLDocument;
 final class L2oopsListParser
 {
     private const string OUT_LINK_PREFIX = '/api/out?out_id=';
-    private const string DOMAIN_PATTERN = '/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/i';
+    private const string DOMAIN_PATTERN = '/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/iD';
     private const int MAX_NAME_LENGTH = 100;
 
     /**
@@ -144,7 +144,7 @@ final class L2oopsListParser
 
     private function rateValue(string $rate): ?int
     {
-        if (1 !== preg_match('/^x(\d{1,7})(k?)$/i', $rate, $m)) {
+        if (1 !== preg_match('/^x(\d{1,7})(k?)$/iD', $rate, $m)) {
             return null;
         }
 
@@ -153,7 +153,7 @@ final class L2oopsListParser
 
     private function parseDate(?string $value): ?\DateTimeImmutable
     {
-        if (null === $value || 1 !== preg_match('/^\d{4}-\d{2}-\d{2}$/', $value)) {
+        if (null === $value || 1 !== preg_match('/^\d{4}-\d{2}-\d{2}$/D', $value)) {
             return null;
         }
         $date = \DateTimeImmutable::createFromFormat('!Y-m-d', $value, new \DateTimeZone('UTC'));

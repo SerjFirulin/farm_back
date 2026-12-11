@@ -21,7 +21,7 @@ final class L2oopsCatalogValues
 
     public static function isSupportedRate(string $label): bool
     {
-        return mb_strlen($label) <= self::MAX_LABEL_LENGTH && (1 === preg_match('/^x\d{1,7}k?$/', $label) || 'GVE' === $label);
+        return mb_strlen($label) <= self::MAX_LABEL_LENGTH && (1 === preg_match('/^x\d{1,7}k?$/D', $label) || 'GVE' === $label);
     }
 
     public static function isSupportedChronicle(string $label): bool

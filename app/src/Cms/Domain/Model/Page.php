@@ -12,7 +12,7 @@ use App\Shared\Domain\LocalizedText;
  */
 class Page
 {
-    public const string SLUG_PATTERN = '/^[a-z0-9]+(?:-[a-z0-9]+)*$/';
+    public const string SLUG_PATTERN = '/^[a-z0-9]+(?:-[a-z0-9]+)*$/D';
 
     private ?int $id = null;
 
