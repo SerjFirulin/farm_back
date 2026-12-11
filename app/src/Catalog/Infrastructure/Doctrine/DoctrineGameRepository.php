@@ -52,7 +52,7 @@ final readonly class DoctrineGameRepository implements GameRepository
             ->addOrderBy('g.id', 'ASC');
 
         if (null !== $search) {
-            $queryBuilder->andWhere('g.slug LIKE :search')->setParameter('search', '%'.addcslashes($search, '%_\\').'%');
+            $queryBuilder->andWhere('LOWER(g.slug) LIKE :search')->setParameter('search', '%'.addcslashes(mb_strtolower($search), '%_\\').'%');
         }
 
         return QueryPaginator::paginate($queryBuilder, Game::class, $request);

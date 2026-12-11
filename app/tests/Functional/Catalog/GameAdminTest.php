@@ -52,6 +52,11 @@ final class GameAdminTest extends CatalogAdminTestCase
         $this->admin('GET', '/api/v1/admin/games?search=craft');
         self::assertSame(['minecraft'], array_column($this->data(), 'slug'));
 
+        foreach (['Lineage', 'lineage', 'LINEAGE', '%20LiNeAgE%20'] as $term) {
+            $this->admin('GET', '/api/v1/admin/games?search='.$term);
+            self::assertSame(['lineage-2'], array_column($this->data(), 'slug'), $term);
+        }
+
         $this->admin('GET', '/api/v1/admin/games?search=%20craft%20');
         self::assertSame(['minecraft'], array_column($this->data(), 'slug'));
 
