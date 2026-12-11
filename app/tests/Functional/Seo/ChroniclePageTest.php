@@ -173,6 +173,11 @@ final class ChroniclePageTest extends CatalogAdminTestCase
             'og_title' => 'Топ серверов Lineage 2 Interlude',
             'og_description' => 'Серверы Lineage 2 Interlude по числу лайков: рейты и даты открытия в одном списке.',
             'og_image_url' => null,
+            'og_image_width' => null,
+            'og_image_height' => null,
+            'site_name' => 'Топ серверов',
+            'og_locale' => 'ru_RU',
+            'og_locale_alternates' => ['en_US'],
             'alternates' => $alternates,
         ], $this->seo('interlude'));
 
@@ -182,6 +187,25 @@ final class ChroniclePageTest extends CatalogAdminTestCase
         self::assertSame('Lineage 2 Interlude servers sorted by likes, with rates and opening dates in one list.', $english['meta_description']);
         self::assertSame('https://example.com/en/games/lineage-2/interlude', $english['canonical_url']);
         self::assertSame($alternates, $english['alternates']);
+    }
+
+    public function testImageFallsBackToGameLogoThenSiteImage(): void
+    {
+        $this->placedServer('Scryde', 'interlude');
+        $siteImage = $this->createMediaFile();
+        $logo = $this->createMediaFile('image/png', 256, 256);
+        $siteImageUrl = $this->mediaUrl($siteImage);
+        $logoUrl = $this->mediaUrl($logo);
+
+        $this->request('PUT', '/api/v1/admin/settings', ['site_url' => 'https://example.com', 'og_image_id' => $siteImage], $this->administratorToken('owner@example.com'));
+        self::assertResponseIsSuccessful();
+        $seo = $this->seo('interlude&list_page=2', 'en');
+        self::assertSame([$siteImageUrl, 1200, 630], [$seo['og_image_url'], $seo['og_image_width'], $seo['og_image_height']]);
+        self::assertSame(['en_US', []], [$seo['og_locale'], $seo['og_locale_alternates']], 'No alternates from the second list page.');
+
+        $this->admin('PUT', '/api/v1/admin/games/'.$this->gameId, ['slug' => 'lineage-2', 'name' => ['ru' => 'Lineage 2', 'en' => 'Lineage 2'], 'logo_id' => $logo]);
+        self::assertResponseIsSuccessful();
+        self::assertSame($logoUrl, $this->seo('interlude')['og_image_url']);
     }
 
     public function testSecondListPage(): void
@@ -412,7 +436,7 @@ final class ChroniclePageTest extends CatalogAdminTestCase
 
             $this->request('GET', '/api/v1/seo?slug=lineage-2&page='.$page, headers: ['Accept-Language' => 'en']);
             self::assertSame(['Title '.$page, 'noindex,follow'], [$this->data()['meta_title'], $this->data()['robots']]);
-            self::assertCount(10, $this->data(), 'Public SEO has no new fields.');
+            self::assertCount(15, $this->data(), 'Public SEO has no new fields besides the Open Graph ones of T-016.');
         }
     }
 

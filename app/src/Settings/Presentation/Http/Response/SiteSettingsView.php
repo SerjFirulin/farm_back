@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Settings\Presentation\Http\Response;
 
+use App\Media\Application\MediaUrls;
+use App\Media\Presentation\Http\Response\MediaReference;
 use App\Settings\Domain\Model\SiteSettings;
 
 final readonly class SiteSettingsView
@@ -22,6 +24,7 @@ final readonly class SiteSettingsView
         public ?array $defaultMetaTitle,
         public ?array $defaultMetaDescription,
         public ?string $robotsTxt,
+        public ?MediaReference $ogImage,
         public string $mainLanguage,
         public array $languages,
         public ?\DateTimeImmutable $updatedAt,
@@ -31,7 +34,7 @@ final readonly class SiteSettingsView
     /**
      * @param list<string> $languages
      */
-    public static function fromSettings(SiteSettings $settings, string $mainLanguage, array $languages): self
+    public static function fromSettings(SiteSettings $settings, MediaUrls $media, string $mainLanguage, array $languages): self
     {
         return new self(
             $settings->siteName()?->toArray(),
@@ -40,6 +43,7 @@ final readonly class SiteSettingsView
             $settings->defaultMetaTitle()?->toArray(),
             $settings->defaultMetaDescription()?->toArray(),
             $settings->robotsTxt(),
+            MediaReference::of($settings->ogImage(), $media),
             $mainLanguage,
             $languages,
             $settings->updatedAt(),

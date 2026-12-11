@@ -35,6 +35,10 @@ final readonly class SiteSettingsRequest
         #[Assert\Length(max: 10000)]
         #[NoNullCharacter]
         public ?string $robotsTxt = null,
+
+        /** Uploaded JPEG or PNG for link previews; null removes the image. */
+        #[Assert\Positive]
+        public ?int $ogImageId = null,
     ) {
     }
 
@@ -47,6 +51,7 @@ final readonly class SiteSettingsRequest
             $this->defaultMetaTitle?->toLocalizedText(),
             $this->defaultMetaDescription?->toLocalizedText(),
             null === $this->robotsTxt || '' === trim($this->robotsTxt) ? null : $this->robotsTxt,
+            $this->ogImageId,
         );
     }
 }

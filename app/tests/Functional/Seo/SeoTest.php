@@ -98,6 +98,11 @@ final class SeoTest extends CatalogAdminTestCase
             'og_title' => 'Siege results — Game Server News',
             'og_description' => 'Short. Text',
             'og_image_url' => null,
+            'og_image_width' => null,
+            'og_image_height' => null,
+            'site_name' => 'Server Top',
+            'og_locale' => 'en_US',
+            'og_locale_alternates' => ['ru_RU'],
             'alternates' => [
                 ['hreflang' => 'ru', 'url' => 'https://example.com/ru/news/'.$id],
                 ['hreflang' => 'en', 'url' => 'https://example.com/en/news/'.$id],
@@ -125,6 +130,89 @@ final class SeoTest extends CatalogAdminTestCase
 
         $this->admin('PUT', '/api/v1/admin/seo', ['page' => 'news_item']);
         self::assertResponseStatusCodeSame(422, 'Manual SEO of a single news is set in the news.');
+    }
+
+    public function testSiteNameAndOpenGraphLocales(): void
+    {
+        $this->configureSite();
+        $this->createGame();
+
+        foreach (['home', 'news', 'game&slug=lineage-2'] as $page) {
+            $this->request('GET', '/api/v1/seo?page='.$page, headers: ['Accept-Language' => 'ru']);
+            self::assertSame(['Топ серверов', 'ru_RU', ['en_US']], [$this->data()['site_name'], $this->data()['og_locale'], $this->data()['og_locale_alternates']], $page);
+
+            $this->request('GET', '/api/v1/seo?page='.$page, headers: ['Accept-Language' => 'en']);
+            self::assertSame(['Server Top', 'en_US', ['ru_RU']], [$this->data()['site_name'], $this->data()['og_locale'], $this->data()['og_locale_alternates']], $page);
+        }
+
+        $untranslated = $this->createNews(['title' => ['ru' => 'Только русский'], 'content' => ['ru' => 'Текст']]);
+        $this->request('GET', '/api/v1/seo?page=news_item&id='.$untranslated, headers: ['Accept-Language' => 'en']);
+        self::assertSame(['en_US', ['ru_RU']], [$this->data()['og_locale'], $this->data()['og_locale_alternates']]);
+        $this->request('GET', '/api/v1/seo?page=news_item&id='.$untranslated, headers: ['Accept-Language' => 'ru']);
+        self::assertSame(['ru_RU', []], [$this->data()['og_locale'], $this->data()['og_locale_alternates']], 'No English page to point to.');
+
+        $this->request('PUT', '/api/v1/admin/settings', ['site_name' => ['ru' => 'Только русское']], $this->administrator);
+        self::assertResponseIsSuccessful();
+        $this->request('GET', '/api/v1/seo?page=home', headers: ['Accept-Language' => 'en']);
+        self::assertSame('Только русское', $this->data()['site_name'], 'Falls back to the main language.');
+        self::assertSame([], $this->data()['og_locale_alternates'], 'No site URL, no alternates.');
+
+        $this->request('PUT', '/api/v1/admin/settings', ['site_name' => null], $this->administrator);
+        self::assertResponseIsSuccessful();
+        $this->request('GET', '/api/v1/seo?page=home', headers: ['Accept-Language' => 'en']);
+        self::assertNull($this->data()['site_name']);
+    }
+
+    public function testSiteWideImageIsUsedWhenPageHasNoImage(): void
+    {
+        $siteImage = $this->createMediaFile('image/png', 1200, 630);
+        $logo = $this->createMediaFile('image/png', 256, 256);
+        $pageImage = $this->createMediaFile('image/jpeg', 800, 420);
+        $siteImageUrl = $this->mediaUrl($siteImage);
+        $logoUrl = $this->mediaUrl($logo);
+        $pageImageUrl = $this->mediaUrl($pageImage);
+        $this->configureSite();
+        $this->admin('POST', '/api/v1/admin/games', ['slug' => 'with-logo', 'name' => ['ru' => 'С логотипом'], 'logo_id' => $logo]);
+        self::assertResponseStatusCodeSame(201);
+        $this->createGame();
+        $news = $this->createNews([]);
+        $newsWithImage = $this->createNews(['image_id' => $pageImage]);
+        $pagesWithoutImage = ['home', 'news', 'game&slug=lineage-2', 'news_item&id='.$news];
+
+        foreach ($pagesWithoutImage as $page) {
+            $this->request('GET', '/api/v1/seo?page='.$page);
+            self::assertNull($this->data()['og_image_url'], $page);
+        }
+
+        $this->configureSite($siteImage);
+
+        $expected = [
+            'home' => [$siteImageUrl, 1200, 630],
+            'news' => [$siteImageUrl, 1200, 630],
+            'game&slug=lineage-2' => [$siteImageUrl, 1200, 630],
+            'game&slug=with-logo' => [$logoUrl, 256, 256],
+            'news_item&id='.$news => [$siteImageUrl, 1200, 630],
+            'news_item&id='.$newsWithImage => [$pageImageUrl, 800, 420],
+        ];
+
+        foreach ($expected as $page => $image) {
+            foreach (['ru', 'en'] as $language) {
+                $this->request('GET', '/api/v1/seo?page='.$page, headers: ['Accept-Language' => $language]);
+                self::assertSame($image, [$this->data()['og_image_url'], $this->data()['og_image_width'], $this->data()['og_image_height']], $page.' '.$language.': cache was reset.');
+            }
+        }
+
+        $this->admin('PUT', '/api/v1/admin/seo', ['page' => 'home', 'og_image_id' => $pageImage]);
+        self::assertResponseIsSuccessful();
+        $this->request('GET', '/api/v1/seo?page=home');
+        self::assertSame($pageImageUrl, $this->data()['og_image_url'], 'Own image of the page wins.');
+
+        $this->configureSite();
+
+        foreach (array_slice($pagesWithoutImage, 1) as $page) {
+            $this->request('GET', '/api/v1/seo?page='.$page);
+            self::assertSame([null, null, null], [$this->data()['og_image_url'], $this->data()['og_image_width'], $this->data()['og_image_height']], $page);
+        }
     }
 
     public function testNewsSeoIsGeneratedFromStoredText(): void
@@ -429,13 +517,14 @@ final class SeoTest extends CatalogAdminTestCase
         return (string) $this->client->getResponse()->getContent();
     }
 
-    private function configureSite(): void
+    private function configureSite(?int $ogImageId = null): void
     {
         $this->request('PUT', '/api/v1/admin/settings', [
             'site_name' => ['ru' => 'Топ серверов', 'en' => 'Server Top'],
             'site_url' => 'https://example.com',
             'default_meta_title' => ['ru' => 'Каталог серверов'],
             'default_meta_description' => ['ru' => 'Лучшие серверы', 'en' => 'Best servers'],
+            'og_image_id' => $ogImageId,
         ], $this->administrator);
         self::assertResponseIsSuccessful();
     }

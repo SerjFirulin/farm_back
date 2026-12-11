@@ -4414,6 +4414,7 @@
                 "tags": [
                     "Admin: Settings"
                 ],
+                "summary": "Replaces all settings: a field that is not sent is cleared, including og_image_id.",
                 "operationId": "put_app_settings_presentation_http_admin_sitesettingsadmin_update",
                 "requestBody": {
                     "required": true,
@@ -4427,7 +4428,7 @@
                 },
                 "responses": {
                     "200": {
-                        "description": "422 invalid_site_url.",
+                        "description": "422 invalid_site_url, unsupported_og_image_type (not JPEG or PNG); 404 unknown og_image_id.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -6187,6 +6188,14 @@
                         "nullable": true,
                         "default": null,
                         "maxLength": 10000
+                    },
+                    "og_image_id": {
+                        "title": "Uploaded JPEG or PNG for link previews; null removes the image.",
+                        "type": "integer",
+                        "nullable": true,
+                        "default": null,
+                        "minimum": 0,
+                        "exclusiveMinimum": true
                     }
                 },
                 "type": "object"
@@ -7605,6 +7614,8 @@
             "PublicSeo": {
                 "required": [
                     "robots",
+                    "og_locale",
+                    "og_locale_alternates",
                     "alternates"
                 ],
                 "properties": {
@@ -7642,6 +7653,27 @@
                     "og_image_url": {
                         "type": "string",
                         "nullable": true
+                    },
+                    "og_image_width": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "og_image_height": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "site_name": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "og_locale": {
+                        "type": "string"
+                    },
+                    "og_locale_alternates": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
                     },
                     "alternates": {
                         "type": "array",
@@ -7696,6 +7728,20 @@
                     "robots_txt": {
                         "type": "string",
                         "nullable": true
+                    },
+                    "og_image": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/MediaReference"
+                            },
+                            {
+                                "type": "object",
+                                "nullable": true,
+                                "enum": [
+                                    null
+                                ]
+                            }
+                        ]
                     },
                     "main_language": {
                         "type": "string"
