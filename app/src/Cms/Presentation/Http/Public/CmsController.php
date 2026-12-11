@@ -7,6 +7,7 @@ namespace App\Cms\Presentation\Http\Public;
 use App\Cms\Application\Public\PublicCms;
 use App\Cms\Application\Public\View\PublicContentBlock;
 use App\Cms\Application\Public\View\PublicPage;
+use App\Cms\Application\Public\View\PublicPageLink;
 use App\Shared\Presentation\Http\ApiController;
 use App\Shared\Presentation\Http\OpenApi\DataResponse;
 use App\Shared\Presentation\Http\RequestLocale;
@@ -22,6 +23,16 @@ final class CmsController extends ApiController
         private readonly PublicCms $cms,
         private readonly RequestLocale $locale,
     ) {
+    }
+
+    /**
+     * Published pages in creation order, for links on the site.
+     */
+    #[DataResponse(PublicPageLink::class, isList: true)]
+    #[Route('/pages', methods: ['GET'])]
+    public function pages(): JsonResponse
+    {
+        return $this->data($this->cms->pages($this->locale->current()));
     }
 
     #[DataResponse(PublicPage::class)]

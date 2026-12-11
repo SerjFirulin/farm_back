@@ -2880,6 +2880,38 @@
                 ]
             }
         },
+        "/api/v1/pages": {
+            "get": {
+                "tags": [
+                    "CMS"
+                ],
+                "summary": "Published pages in creation order, for links on the site.",
+                "operationId": "get_app_cms_presentation_http_public_cms_pages",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/PublicPageLink"
+                                            }
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/pages/{slug}": {
             "get": {
                 "tags": [
@@ -7158,6 +7190,22 @@
                     "updated_at": {
                         "type": "string",
                         "format": "date-time"
+                    }
+                },
+                "type": "object"
+            },
+            "PublicPageLink": {
+                "required": [
+                    "slug",
+                    "title"
+                ],
+                "properties": {
+                    "slug": {
+                        "title": "Site link: /{locale}/pages/{slug}.",
+                        "type": "string"
+                    },
+                    "title": {
+                        "type": "string"
                     }
                 },
                 "type": "object"
