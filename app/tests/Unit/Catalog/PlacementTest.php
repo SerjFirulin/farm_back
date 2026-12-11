@@ -88,7 +88,7 @@ final class PlacementTest extends TestCase
 
     private function server(Game $game): Server
     {
-        return new Server($game, null, new ServerProfile('Scryde', 'https://example.com', null, 0, 0, null, null), ServerAttributes::empty(), true, $this->now);
+        return new Server($game, null, new ServerProfile('Scryde', 'https://example.com', null, 0, 0, null, null, null), ServerAttributes::empty(), true, $this->now);
     }
 
     private function group(Game $game): ServerGroup

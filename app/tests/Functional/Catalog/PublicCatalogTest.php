@@ -136,6 +136,75 @@ final class PublicCatalogTest extends CatalogAdminTestCase
         }
     }
 
+    public function testServersOfOneDayAreOrderedByOpeningTime(): void
+    {
+        $gameId = $this->createGame();
+        $groups = [
+            'upcoming' => $this->group($gameId, 'upcoming', position: 1, sortMode: 'opening_date_asc'),
+            'opened' => $this->group($gameId, 'opened', position: 2, sortMode: 'opening_date_desc'),
+        ];
+        $servers = [
+            'Next day' => ['2026-12-19', '00:30'],
+            'Late' => ['2026-12-18', '13:00'],
+            'Without time' => ['2026-12-18', '12:00'],
+            'Early' => ['2026-12-18', '09:30'],
+            'Previous day' => ['2026-12-17', '23:30'],
+            'Undated' => [null, null],
+        ];
+
+        foreach ($servers as $name => [$openingDate, $openingTime]) {
+            $serverId = $this->server($gameId, $name, ['opening_date' => $openingDate, 'opening_time' => $openingTime]);
+
+            foreach ($groups as $groupId) {
+                $this->placement($serverId, $groupId);
+            }
+        }
+
+        $this->withoutOpeningTime('Without time');
+
+        self::assertSame([
+            'upcoming' => ['Previous day', 'Early', 'Late', 'Without time', 'Next day', 'Undated'],
+            'opened' => ['Next day', 'Late', 'Early', 'Without time', 'Previous day', 'Undated'],
+        ], $this->catalogServerNames());
+
+        $this->request('GET', '/api/v1/games/lineage-2/servers?sort=opening_date&order=asc');
+        self::assertSame(['Previous day', 'Early', 'Late', 'Without time', 'Next day', 'Undated'], array_column($this->data(), 'name'));
+
+        $this->request('GET', '/api/v1/games/lineage-2/servers?sort=opening_date&order=desc');
+        self::assertSame(['Next day', 'Late', 'Early', 'Without time', 'Previous day', 'Undated'], array_column($this->data(), 'name'));
+    }
+
+    public function testServerWithoutOpeningTimeIsReturnedWithDateOnly(): void
+    {
+        $gameId = $this->createGame();
+        $groupId = $this->createGroup($gameId);
+        $old = $this->server($gameId, 'Old', ['opening_date' => '2026-11-27', 'opening_time' => '12:00']);
+        $timed = $this->server($gameId, 'Timed', ['opening_date' => '2026-12-11', 'opening_time' => '21:00']);
+        $this->placement($old, $groupId);
+        $this->placement($timed, $groupId);
+        $this->withoutOpeningTime('Old');
+
+        $expected = [
+            'Timed' => ['2026-12-11', '21:00'],
+            'Old' => ['2026-11-27', null],
+        ];
+
+        $this->request('GET', '/api/v1/games/lineage-2/servers');
+        self::assertResponseIsSuccessful();
+        self::assertSame($expected, $this->openingMoments($this->data()));
+
+        $this->request('GET', '/api/v1/games/lineage-2/catalog');
+        self::assertResponseIsSuccessful();
+        $groups = $this->data()['groups'];
+        self::assertIsArray($groups);
+        self::assertIsArray($groups[0]);
+        self::assertIsArray($groups[0]['servers']);
+        self::assertSame($expected, $this->openingMoments(array_column($groups[0]['servers'], 'server')));
+
+        $this->admin('GET', '/api/v1/admin/servers/'.$old);
+        self::assertSame(['2026-11-27', null], [$this->data()['opening_date'], $this->data()['opening_time']]);
+    }
+
     public function testLikesSortModeOrdersStandardPlacementsByLikes(): void
     {
         $gameId = $this->createGame();
@@ -439,14 +508,44 @@ final class PublicCatalogTest extends CatalogAdminTestCase
     }
 
     /**
-     * @param array<string, mixed> $fields
+     * @param array<string, mixed> $fields an opening date without opening_time gets 12:00
      */
     private function server(int $gameId, string $name, array $fields = [], bool $active = true): int
     {
+        if (null !== ($fields['opening_date'] ?? null)) {
+            $fields += ['opening_time' => '12:00'];
+        }
+
         $this->admin('POST', '/api/v1/admin/servers', ['game_id' => $gameId, 'name' => $name, 'url' => 'https://example.com', 'is_active' => $active] + $fields);
         self::assertResponseStatusCodeSame(201);
 
         return $this->intAt($this->data(), 'id');
+    }
+
+    /**
+     * A server saved before opening time existed: the API no longer accepts a date without time.
+     */
+    private function withoutOpeningTime(string $name): void
+    {
+        $this->connection()->executeStatement('UPDATE servers SET opening_time = NULL WHERE name = ?', [$name]);
+        static::getContainer()->get('app.tagged_cache')->clear();
+    }
+
+    /**
+     * @param array<mixed> $servers
+     *
+     * @return array<string, array{mixed, mixed}> opening date and time by server name
+     */
+    private function openingMoments(array $servers): array
+    {
+        $moments = [];
+
+        foreach ($servers as $server) {
+            self::assertIsArray($server);
+            $moments[$this->stringAt($server, 'name')] = [$server['opening_date'] ?? null, $server['opening_time'] ?? null];
+        }
+
+        return $moments;
     }
 
     private function group(int $gameId, string $code, int $position = 0, ?int $serversLimit = null, bool $active = true, string $sortMode = 'created_at'): int
