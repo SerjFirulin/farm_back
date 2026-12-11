@@ -31,7 +31,7 @@ final class SeoController extends ApiController
     ) {
     }
 
-    #[DataResponse(PublicSeo::class, description: '404 when the game is missing or inactive, the game has no such chronicle, or the news is missing or not published.')]
+    #[DataResponse(PublicSeo::class, description: '404 when the game is missing or inactive, the game has no such chronicle, the news is missing or not published, or the static page is missing, a draft or has an invalid slug; 422 when page=page has no slug.')]
     #[Route('', methods: ['GET'], format: 'json')]
     public function page(#[MapQueryString] SeoPageQuery $query): JsonResponse
     {
@@ -39,6 +39,10 @@ final class SeoController extends ApiController
             $newsId = $query->id ?? throw new NotFound('News', '');
 
             return $this->data($this->seo->newsItemSeo($newsId, $this->locale->current()));
+        }
+
+        if (SeoPageQuery::STATIC_PAGE === $query->page) {
+            return $this->data($this->seo->staticPageSeo($query->slug ?? '', $this->locale->current()));
         }
 
         if (SeoPageType::Chronicle === $query->pageType()) {

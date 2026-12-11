@@ -10,7 +10,7 @@ use App\Shared\Domain\Locale;
 /**
  * Frontend page addresses (agreed scheme: language in the path):
  * {site}/{locale}, {site}/{locale}/news, {site}/{locale}/news/{id}, {site}/{locale}/games/{slug},
- * {site}/{locale}/games/{slug}/{chronicle}.
+ * {site}/{locale}/games/{slug}/{chronicle}, {site}/{locale}/pages/{slug}.
  */
 final class SiteUrls
 {
@@ -40,6 +40,11 @@ final class SiteUrls
         $path = '/games/'.$gameSlug.'/'.$chronicle;
 
         return 1 === $listPage ? $path : $path.'?page='.$listPage;
+    }
+
+    public static function staticPagePath(string $slug): string
+    {
+        return '/pages/'.$slug;
     }
 
     public static function newsItemPath(int $newsId): string

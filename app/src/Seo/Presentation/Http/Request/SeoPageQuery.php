@@ -6,15 +6,19 @@ namespace App\Seo\Presentation\Http\Request;
 
 use App\Seo\Domain\Model\SeoPageType;
 use Symfony\Component\Validator\Constraints as Assert;
+use Symfony\Component\Validator\Context\ExecutionContextInterface;
 
 /**
- * ?page=home | news | game&slug=lineage-2 | chronicle&slug=lineage-2&chronicle=interlude&list_page=2 | news_item&id=5.
+ * ?page=home | news | game&slug=lineage-2 | chronicle&slug=lineage-2&chronicle=interlude&list_page=2 | news_item&id=5 | page&slug=about.
  * "page" is the page type, so the page number of the chronicle server list is "list_page".
  */
 final readonly class SeoPageQuery
 {
     /** Not a SeoPageType: the manual SEO of a single news is stored in the news itself. */
     public const string NEWS_ITEM = 'news_item';
+
+    /** Not a SeoPageType: static pages have no manual SEO, everything is generated from the page. */
+    public const string STATIC_PAGE = 'page';
 
     private const int MAX_ID = 2_147_483_647;
 
@@ -41,7 +45,15 @@ final readonly class SeoPageQuery
      */
     public static function pages(): array
     {
-        return [...SeoPageType::values(), self::NEWS_ITEM];
+        return [...SeoPageType::values(), self::NEWS_ITEM, self::STATIC_PAGE];
+    }
+
+    #[Assert\Callback]
+    public function validateSlug(ExecutionContextInterface $context): void
+    {
+        if (self::STATIC_PAGE === $this->page && null === $this->slug) {
+            $context->buildViolation('This value should not be blank.')->atPath('slug')->addViolation();
+        }
     }
 
     public function pageType(): SeoPageType

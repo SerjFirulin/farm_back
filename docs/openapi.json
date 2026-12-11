@@ -4263,7 +4263,8 @@
                                 "news",
                                 "game",
                                 "chronicle",
-                                "news_item"
+                                "news_item",
+                                "page"
                             ]
                         }
                     },
@@ -4314,7 +4315,7 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "404 when the game is missing or inactive, the game has no such chronicle, or the news is missing or not published.",
+                        "description": "404 when the game is missing or inactive, the game has no such chronicle, the news is missing or not published, or the static page is missing, a draft or has an invalid slug; 422 when page=page has no slug.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -6092,7 +6093,8 @@
                             "news",
                             "game",
                             "chronicle",
-                            "news_item"
+                            "news_item",
+                            "page"
                         ]
                     },
                     "slug": {
