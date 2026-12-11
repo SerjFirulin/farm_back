@@ -4296,7 +4296,9 @@
                                 "game",
                                 "chronicle",
                                 "news_item",
-                                "page"
+                                "page",
+                                "forgot_password",
+                                "reset_password"
                             ]
                         }
                     },
@@ -4995,6 +4997,88 @@
                         "UserSession": []
                     }
                 ]
+            }
+        },
+        "/api/v1/auth/password-reset": {
+            "post": {
+                "tags": [
+                    "Auth"
+                ],
+                "operationId": "post_app_user_presentation_http_passwordreset_request",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PasswordResetRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "202": {
+                        "description": "Accepted. The same code, body and headers whether the email belongs to an active site user, a blocked one, an administrator or nobody: only an active site user gets a reset email (queued, in the Accept-Language language) with the link {site_url}/{locale}/reset-password#token=<token>, valid for 60 minutes; earlier links of the user stop working. Cache-Control: no-store. 422 validation_failed (field email), 429 too_many_requests with Retry-After (10 per hour per IP, 3 per hour per normalized email).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "data": {
+                                            "properties": {
+                                                "accepted": {
+                                                    "type": "boolean",
+                                                    "example": true
+                                                }
+                                            },
+                                            "type": "object"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/auth/password-reset/confirm": {
+            "post": {
+                "tags": [
+                    "Auth"
+                ],
+                "operationId": "post_app_user_presentation_http_passwordreset_confirm",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PasswordResetConfirmRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Password changed. All reset links and all sessions of the user (cookie and Bearer) are revoked, the site_session cookie is removed; no sign-in. Cache-Control: no-store. 422 validation_failed (field password: the same rules and errors as password in POST /api/v1/auth/register; the token stays valid), 422 invalid_reset_token (unknown, expired, used or replaced token, blocked or deleted user; the reason is not disclosed), 429 too_many_requests with Retry-After (10 per minute per IP).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "data": {
+                                            "properties": {
+                                                "password_changed": {
+                                                    "type": "boolean",
+                                                    "example": true
+                                                }
+                                            },
+                                            "type": "object"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     },
@@ -6335,6 +6419,36 @@
                         "maxLength": 4096
                     },
                     "new_password": {
+                        "type": "string",
+                        "maxLength": 4096,
+                        "minLength": 8
+                    }
+                },
+                "type": "object"
+            },
+            "PasswordResetRequest": {
+                "required": [
+                    "email"
+                ],
+                "properties": {
+                    "email": {
+                        "type": "string",
+                        "maxLength": 180
+                    }
+                },
+                "type": "object"
+            },
+            "PasswordResetConfirmRequest": {
+                "required": [
+                    "token",
+                    "password"
+                ],
+                "properties": {
+                    "token": {
+                        "type": "string",
+                        "maxLength": 256
+                    },
+                    "password": {
                         "type": "string",
                         "maxLength": 4096,
                         "minLength": 8
