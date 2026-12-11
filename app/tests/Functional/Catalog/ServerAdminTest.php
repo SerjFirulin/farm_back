@@ -149,6 +149,11 @@ final class ServerAdminTest extends CatalogAdminTestCase
         $this->admin('GET', '/api/v1/admin/servers?game_id='.$lineage.'&search=SCRY');
         self::assertSame(['Scryde x5'], array_column($this->data(), 'name'));
 
+        $this->admin('GET', '/api/v1/admin/servers?game_id='.$lineage.'&search=%20SCRY%20');
+        self::assertSame(['Scryde x5'], array_column($this->data(), 'name'));
+
+        $this->admin('GET', '/api/v1/admin/servers?game_id='.$lineage.'&search=%20%20');
+        self::assertCount(2, $this->data());
         $this->admin('GET', '/api/v1/admin/servers?game_id='.$lineage);
         $meta = $this->json()['meta'] ?? null;
         self::assertIsArray($meta);

@@ -316,6 +316,21 @@ final class PublicCatalogTest extends CatalogAdminTestCase
         $this->request('GET', '/api/v1/games/lineage-2/servers?search=STER');
         self::assertSame(['Asterios'], array_column($this->data(), 'name'));
 
+        foreach (['%20STER', 'STER%20', '%20%20STER%09'] as $search) {
+            $this->request('GET', '/api/v1/games/lineage-2/servers?search='.$search);
+            self::assertSame(['Asterios'], array_column($this->data(), 'name'), $search);
+        }
+
+        $this->request('GET', '/api/v1/games/lineage-2/servers?search=%20%20%20');
+        self::assertResponseIsSuccessful();
+        self::assertCount(3, $this->data());
+
+        $this->request('GET', '/api/v1/games/lineage-2/servers?search='.str_repeat('%20', 300).'STER');
+        self::assertSame(['Asterios'], array_column($this->data(), 'name'));
+
+        $this->request('GET', '/api/v1/games/lineage-2/servers?search='.str_repeat('a', 256));
+        self::assertResponseStatusCodeSame(422);
+
         $this->request('GET', '/api/v1/games/lineage-2/servers?sort=name&order=asc&per_page=2&page=2');
         self::assertSame(['Scryde'], array_column($this->data(), 'name'));
         self::assertSame(['page' => 2, 'per_page' => 2, 'total' => 3], $this->json()['meta'] ?? null);
