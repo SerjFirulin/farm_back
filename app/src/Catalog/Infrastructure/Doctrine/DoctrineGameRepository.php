@@ -42,6 +42,11 @@ final readonly class DoctrineGameRepository implements GameRepository
         return $this->entityManager->find(Game::class, $id);
     }
 
+    public function findBySlug(string $slug): ?Game
+    {
+        return $this->entityManager->getRepository(Game::class)->findOneBy(['slug' => $slug]);
+    }
+
     public function paginate(PageRequest $request, ?string $search): Page
     {
         $queryBuilder = $this->entityManager->createQueryBuilder()

@@ -38,6 +38,15 @@ final readonly class NewsRequest
         #[Assert\Positive]
         public ?int $imageId = null,
 
+        /** Game of the news; null means the news is not about a catalog game. */
+        #[Assert\Positive]
+        public ?int $gameId = null,
+
+        /** Link to the original, http or https; empty means none. */
+        #[Assert\Length(max: 2048)]
+        #[Assert\Url(protocols: ['http', 'https'], requireTld: true)]
+        public ?string $sourceUrl = null,
+
         /** Manual SEO title; an empty language is generated on the site. */
         #[Assert\Valid]
         public ?NewsSeoTitleRequest $metaTitle = null,
@@ -61,6 +70,8 @@ final readonly class NewsRequest
             $this->publishedAt,
             $this->likesCount,
             $this->imageId,
+            $this->gameId,
+            '' === $this->sourceUrl ? null : $this->sourceUrl,
         );
     }
 }

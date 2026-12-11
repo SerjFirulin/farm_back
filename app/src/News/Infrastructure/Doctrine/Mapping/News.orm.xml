@@ -8,6 +8,10 @@
             <index name="idx_news_status_published_at" columns="status,published_at"/>
         </indexes>
 
+        <unique-constraints>
+            <unique-constraint name="uniq_news_import_key" columns="import_key"/>
+        </unique-constraints>
+
         <id name="id" type="integer">
             <generator strategy="IDENTITY"/>
         </id>
@@ -17,6 +21,8 @@
         <field name="likesCount" column="likes_count" type="integer"/>
         <field name="createdAt" column="created_at" type="datetime_immutable"/>
         <field name="updatedAt" column="updated_at" type="datetime_immutable"/>
+        <field name="sourceUrl" column="source_url" type="string" length="2048" nullable="true"/>
+        <field name="importKey" column="import_key" type="string" length="100" nullable="true"/>
         <field name="contentChangedAt" column="content_changed_at" type="datetime_immutable" nullable="true"/>
 
         <embedded name="content" class="App\News\Domain\Model\NewsContent" use-column-prefix="false"/>
@@ -24,6 +30,10 @@
 
         <many-to-one field="image" target-entity="App\Media\Domain\Model\MediaFile">
             <join-column name="image_id" referenced-column-name="id" nullable="true"/>
+        </many-to-one>
+
+        <many-to-one field="game" target-entity="App\Catalog\Domain\Model\Game">
+            <join-column name="game_id" referenced-column-name="id" nullable="true" on-delete="SET NULL"/>
         </many-to-one>
     </entity>
 </doctrine-mapping>

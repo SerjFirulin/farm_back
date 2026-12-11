@@ -25,6 +25,8 @@ interface GameRepository
 
     public function findById(int $id): ?Game;
 
+    public function findBySlug(string $slug): ?Game;
+
     /**
      * @return Page<Game> ordered by position, then id
      */

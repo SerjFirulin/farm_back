@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\News\Application\Admin;
 
+use App\Catalog\Application\Admin\GameAdministration;
+use App\Catalog\Domain\Model\Game;
 use App\Media\Application\MediaLibrary;
 use App\News\Application\NewsCacheTags;
 use App\News\Domain\Model\News;
@@ -20,6 +22,7 @@ final readonly class NewsAdministration
     public function __construct(
         private NewsRepository $news,
         private MediaLibrary $media,
+        private GameAdministration $games,
         private Cache $cache,
         private ClockInterface $clock,
     ) {
@@ -27,8 +30,9 @@ final readonly class NewsAdministration
 
     public function create(NewsData $data): News
     {
+        $game = $this->game($data->gameId);
         $now = $this->clock->now();
-        $news = new News($data->content, $data->seo, $data->status, $data->publishedAt, $data->likesCount, $now);
+        $news = new News($data->content, $data->seo, $data->status, $data->publishedAt, $data->likesCount, $game, $data->sourceUrl, $now);
         $news->changeImage($this->media->find($data->imageId), $now);
         $this->news->save($news);
         $this->cache->invalidateTags([NewsCacheTags::NEWS]);
@@ -39,8 +43,9 @@ final readonly class NewsAdministration
     public function update(int $id, NewsData $data): News
     {
         $news = $this->get($id);
+        $game = $this->game($data->gameId);
         $now = $this->clock->now();
-        $news->update($data->content, $data->seo, $data->status, $data->publishedAt, $data->likesCount, $now);
+        $news->update($data->content, $data->seo, $data->status, $data->publishedAt, $data->likesCount, $game, $data->sourceUrl, $now);
         $news->changeImage($this->media->find($data->imageId), $now);
         $this->news->save($news);
         $this->cache->invalidateTags([NewsCacheTags::NEWS]);
@@ -60,6 +65,11 @@ final readonly class NewsAdministration
     public function get(int $id): News
     {
         return $this->news->findById($id) ?? throw new NotFound('News', $id);
+    }
+
+    private function game(?int $gameId): ?Game
+    {
+        return null === $gameId ? null : $this->games->get($gameId);
     }
 
     /**
