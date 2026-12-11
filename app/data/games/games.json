@@ -1,0 +1,198 @@
+{
+    "groups": [
+        {"code": "new", "title": ["Новые", "New"], "sort": "created_at", "limit": 30},
+        {"code": "popular", "title": ["Популярные", "Popular"], "sort": "likes_count_desc", "limit": null}
+    ],
+    "games": [
+        {
+            "slug": "minecraft",
+            "name": ["Minecraft", "Minecraft"],
+            "position": 3,
+            "logo": "minecraft.png",
+            "seo": {
+                "title": ["Серверы Minecraft: каталог и рейтинг", "Minecraft Servers: Catalog and Ranking"],
+                "description": [
+                    "Каталог серверов Minecraft: режимы, версии, онлайн и адреса подключения. Выбирайте сервер и голосуйте за лучшие.",
+                    "Minecraft server catalog: game modes, versions, online and connection addresses. Find a server and vote for the best ones."
+                ],
+                "keywords": [
+                    "серверы майнкрафт, сервера minecraft, список серверов, рейтинг серверов",
+                    "minecraft servers, minecraft server list, server ranking"
+                ]
+            },
+            "template": {
+                "name": "Minecraft: сервер",
+                "fields": [
+                    {"key": "ip", "type": "text", "label": ["Адрес сервера", "Server address"], "required": true},
+                    {"key": "edition", "type": "select", "label": ["Издание", "Edition"], "filterable": true, "options": [
+                        ["java", "Java", "Java"], ["bedrock", "Bedrock", "Bedrock"], ["both", "Java и Bedrock", "Java and Bedrock"]
+                    ]},
+                    {"key": "version", "type": "multi_select", "label": ["Версии", "Versions"], "filterable": true, "options": [
+                        ["1-8", "1.8", "1.8"], ["1-12-2", "1.12.2", "1.12.2"], ["1-16-5", "1.16.5", "1.16.5"], ["1-20-x", "1.20.x", "1.20.x"], ["1-21-x", "1.21.x", "1.21.x"]
+                    ]},
+                    {"key": "modes", "type": "multi_select", "label": ["Режимы", "Modes"], "filterable": true, "options": [
+                        ["survival", "Выживание", "Survival"], ["anarchy", "Анархия", "Anarchy"], ["minigames", "Мини-игры", "Minigames"], ["skyblock", "SkyBlock", "SkyBlock"],
+                        ["bedwars", "BedWars", "BedWars"], ["roleplay", "Ролевой", "Roleplay"], ["creative", "Творческий", "Creative"], ["pvp", "PvP", "PvP"]
+                    ]},
+                    {"key": "mods", "type": "select", "label": ["Моды и плагины", "Mods and plugins"], "filterable": true, "options": [
+                        ["vanilla", "Ванильный", "Vanilla"], ["plugins", "Плагины", "Plugins"], ["modpack", "Моды или сборка", "Mods or modpack"]
+                    ]},
+                    {"key": "modpack", "type": "text", "label": ["Сборка", "Modpack"]},
+                    {"key": "license", "type": "boolean", "label": ["Нужна лицензия", "Licence required"], "filterable": true},
+                    {"key": "whitelist", "type": "boolean", "label": ["Белый список", "Whitelist"]}
+                ]
+            }
+        },
+        {
+            "slug": "gta-v-rp",
+            "name": ["GTA V RP", "GTA V RP"],
+            "position": 4,
+            "logo": "gta-v-rp.png",
+            "seo": {
+                "title": ["Серверы GTA V RP: каталог и рейтинг", "GTA V RP Servers: Catalog and Ranking"],
+                "description": [
+                    "Каталог проектов GTA V RP: платформа, язык, правила и адрес подключения. Сравнивайте серверы и выбирайте свой.",
+                    "GTA V RP server catalog: platform, language, rules and connection address. Compare servers and pick yours."
+                ],
+                "keywords": [
+                    "gta v rp серверы, гта 5 рп, рп сервера, рейтинг серверов",
+                    "gta v rp servers, gta 5 roleplay servers, rp server list"
+                ]
+            },
+            "template": {
+                "name": "GTA V RP: сервер",
+                "fields": [
+                    {"key": "platform", "type": "select", "label": ["Платформа", "Platform"], "filterable": true, "options": [
+                        ["fivem", "FiveM", "FiveM"], ["ragemp", "RAGE:MP", "RAGE:MP"], ["altv", "alt:V", "alt:V"], ["own-launcher", "Свой лаунчер", "Own launcher"]
+                    ]},
+                    {"key": "project", "type": "text", "label": ["Проект", "Project"]},
+                    {"key": "server_number", "type": "text", "label": ["Сервер проекта", "Project server"]},
+                    {"key": "rp_level", "type": "select", "label": ["Уровень RP", "RP level"], "filterable": true, "options": [
+                        ["serious", "Serious RP", "Serious RP"], ["semi", "Semi-RP", "Semi-RP"], ["light", "Light RP", "Light RP"]
+                    ]},
+                    {"key": "whitelist", "type": "boolean", "label": ["Белый список", "Whitelist"], "filterable": true},
+                    {"key": "voice", "type": "boolean", "label": ["Голосовой чат", "Voice chat"], "filterable": true},
+                    {"key": "min_age", "type": "number", "label": ["Минимальный возраст", "Minimum age"]},
+                    {"key": "economy", "type": "multi_select", "label": ["Особенности", "Features"], "options": [
+                        ["business", "Бизнесы", "Businesses"], ["factions", "Фракции", "Factions"], ["newbie-bonus", "Бонусы для новичков", "Newcomer bonuses"]
+                    ]}
+                ]
+            }
+        },
+        {
+            "slug": "rust",
+            "name": ["Rust", "Rust"],
+            "position": 5,
+            "logo": "rust.png",
+            "seo": {
+                "title": ["Серверы Rust: каталог и рейтинг", "Rust Servers: Catalog and Ranking"],
+                "description": [
+                    "Каталог серверов Rust: режим, вайпы, размер карты и адрес подключения. Выбирайте сервер и следите за новыми.",
+                    "Rust server catalog: game mode, wipes, map size and connection address. Choose a server and follow new ones."
+                ],
+                "keywords": [
+                    "серверы раст, rust сервера, вайп серверов, рейтинг серверов",
+                    "rust servers, rust server list, wipe schedule"
+                ]
+            },
+            "template": {
+                "name": "Rust: сервер",
+                "fields": [
+                    {"key": "ip", "type": "text", "label": ["Адрес сервера", "Server address"], "required": true},
+                    {"key": "type", "type": "select", "label": ["Тип сервера", "Server type"], "filterable": true, "options": [
+                        ["official", "Официальный", "Official"], ["community", "Community", "Community"], ["modded", "Модовый", "Modded"]
+                    ]},
+                    {"key": "rates", "type": "text", "label": ["Рейты", "Rates"]},
+                    {"key": "team_limit", "type": "select", "label": ["Размер команды", "Team limit"], "filterable": true, "options": [
+                        ["solo", "Соло", "Solo"], ["duo", "Дуо", "Duo"], ["trio", "Трио", "Trio"], ["quad", "Квад", "Quad"], ["unlimited", "Без лимита", "No limit"]
+                    ]},
+                    {"key": "wipe_schedule", "type": "select", "label": ["Периодичность вайпов", "Wipe schedule"], "filterable": true, "options": [
+                        ["weekly", "Раз в неделю", "Weekly"], ["biweekly", "Раз в 2 недели", "Every 2 weeks"], ["monthly", "Раз в месяц", "Monthly"]
+                    ]},
+                    {"key": "last_wipe", "type": "date", "label": ["Последний вайп", "Last wipe"]},
+                    {"key": "bp_wipe", "type": "boolean", "label": ["Вайп чертежей", "Blueprint wipe"]},
+                    {"key": "map", "type": "select", "label": ["Карта", "Map"], "filterable": true, "options": [
+                        ["procedural", "Процедурная", "Procedural"], ["custom", "Кастомная", "Custom"]
+                    ]},
+                    {"key": "map_size", "type": "number", "label": ["Размер карты", "Map size"]},
+                    {"key": "region", "type": "select", "label": ["Регион", "Region"], "filterable": true, "options": [
+                        ["eu", "EU", "EU"], ["ru", "RU", "RU"], ["na", "NA", "NA"], ["asia", "Asia", "Asia"]
+                    ]},
+                    {"key": "pve", "type": "boolean", "label": ["PvE", "PvE"], "filterable": true}
+                ]
+            }
+        },
+        {
+            "slug": "cs2",
+            "name": ["Counter-Strike 2", "Counter-Strike 2"],
+            "position": 6,
+            "logo": "cs2.png",
+            "seo": {
+                "title": ["Серверы CS2: каталог и рейтинг", "CS2 Servers: Catalog and Ranking"],
+                "description": [
+                    "Каталог серверов CS2: режимы, карты, онлайн и адрес подключения. Находите серверы и голосуйте за лучшие.",
+                    "CS2 server catalog: game modes, maps, online and connection address. Find servers and vote for the best."
+                ],
+                "keywords": [
+                    "серверы cs2, сервера кс2, список серверов, рейтинг серверов",
+                    "cs2 servers, counter-strike 2 server list, server ranking"
+                ]
+            },
+            "template": {
+                "name": "CS2: сервер",
+                "fields": [
+                    {"key": "ip", "type": "text", "label": ["Адрес сервера", "Server address"], "required": true},
+                    {"key": "mode", "type": "multi_select", "label": ["Режимы", "Modes"], "filterable": true, "options": [
+                        ["public", "Паблик", "Public"], ["dm", "DM", "DM"], ["awp", "AWP", "AWP"], ["retake", "Retake", "Retake"], ["surf", "Surf", "Surf"], ["bhop", "Bhop", "Bhop"],
+                        ["kz", "KZ", "KZ"], ["zombie", "Zombie", "Zombie"], ["jail", "Jail", "Jail"], ["5v5", "5v5", "5v5"], ["aim", "Аим", "Aim"]
+                    ]},
+                    {"key": "tickrate", "type": "select", "label": ["Тикрейт", "Tickrate"], "filterable": true, "options": [
+                        ["64", "64", "64"], ["128", "128", "128"]
+                    ]},
+                    {"key": "map", "type": "text", "label": ["Карта", "Map"]},
+                    {"key": "slots", "type": "number", "label": ["Слоты", "Slots"]},
+                    {"key": "region", "type": "select", "label": ["Регион", "Region"], "filterable": true, "options": [
+                        ["eu", "EU", "EU"], ["ru", "RU", "RU"], ["na", "NA", "NA"], ["asia", "Asia", "Asia"]
+                    ]},
+                    {"key": "skins", "type": "boolean", "label": ["Плагин скинов", "Skins plugin"]},
+                    {"key": "vip", "type": "boolean", "label": ["VIP", "VIP"]}
+                ]
+            }
+        },
+        {
+            "slug": "world-of-warcraft",
+            "name": ["World of Warcraft", "World of Warcraft"],
+            "position": 7,
+            "logo": "world-of-warcraft.png",
+            "seo": {
+                "title": ["Приватные серверы World of Warcraft: каталог", "World of Warcraft Private Servers: Catalog"],
+                "description": [
+                    "Каталог неофициальных серверов World of Warcraft: версия клиента, рейты, язык и сайт проекта. Сравнивайте и выбирайте.",
+                    "Catalog of unofficial World of Warcraft servers: client version, rates, language and project site. Compare and choose."
+                ],
+                "keywords": [
+                    "приватные серверы wow, сервера world of warcraft, рейтинг серверов",
+                    "wow private servers, world of warcraft private server list"
+                ]
+            },
+            "template": {
+                "name": "WoW: сервер",
+                "fields": [
+                    {"key": "expansion", "type": "select", "label": ["Дополнение", "Expansion"], "filterable": true, "options": [
+                        ["classic", "Classic", "Classic"], ["tbc", "The Burning Crusade", "The Burning Crusade"], ["wotlk", "Wrath of the Lich King (3.3.5)", "Wrath of the Lich King (3.3.5)"],
+                        ["cataclysm", "Cataclysm", "Cataclysm"], ["mop", "Mists of Pandaria", "Mists of Pandaria"], ["legion", "Legion", "Legion"]
+                    ]},
+                    {"key": "rates", "type": "text", "label": ["Рейты", "Rates"]},
+                    {"key": "realm_type", "type": "multi_select", "label": ["Тип реалма", "Realm type"], "filterable": true, "options": [
+                        ["pvp", "PvP", "PvP"], ["pve", "PvE", "PvE"], ["rp", "RP", "RP"], ["fun", "Fun", "Fun"], ["seasonal", "Сезонный", "Seasonal"]
+                    ]},
+                    {"key": "custom", "type": "boolean", "label": ["Свой контент", "Custom content"]},
+                    {"key": "free", "type": "boolean", "label": ["Без доната", "No donate"], "filterable": true},
+                    {"key": "language", "type": "select", "label": ["Язык", "Language"], "filterable": true, "options": [
+                        ["ru", "Русский", "Russian"], ["en", "Английский", "English"]
+                    ]}
+                ]
+            }
+        }
+    ]
+}
