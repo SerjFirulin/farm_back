@@ -62,6 +62,23 @@ final class ServerLikeTest extends CatalogAdminTestCase
         self::assertSame('invalid_token', $this->errorCode());
     }
 
+    public function testLikeLimitIsCountedPerIp(): void
+    {
+        $token = $this->userToken('first@example.com');
+
+        // 30 per minute: the first request likes, the rest are answered 409 but still count.
+        for ($attempt = 1; $attempt <= 30; ++$attempt) {
+            $this->likeFrom('203.0.113.1', $token);
+            self::assertResponseStatusCodeSame(1 === $attempt ? 200 : 409);
+        }
+
+        $this->likeFrom('203.0.113.1', $token);
+        self::assertResponseStatusCodeSame(429);
+
+        $this->likeFrom('203.0.113.2', $this->userToken('second@example.com'));
+        self::assertResponseStatusCodeSame(200, 'Another IP has its own counter.');
+    }
+
     public function testServersNotShownInCatalogCannotBeLiked(): void
     {
         $token = $this->userToken('first@example.com');
@@ -76,5 +93,15 @@ final class ServerLikeTest extends CatalogAdminTestCase
         $this->admin('PUT', '/api/v1/admin/servers/'.$this->serverId, ['name' => 'Scryde', 'url' => 'https://example.com', 'is_active' => false]);
         $this->request('POST', '/api/v1/servers/'.$this->serverId.'/like', token: $token);
         self::assertResponseStatusCodeSame(404);
+    }
+
+    private function likeFrom(string $ip, string $token): void
+    {
+        $this->client->request('POST', '/api/v1/servers/'.$this->serverId.'/like', server: [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_ACCEPT' => 'application/json',
+            'HTTP_AUTHORIZATION' => 'Bearer '.$token,
+            'REMOTE_ADDR' => $ip,
+        ]);
     }
 }

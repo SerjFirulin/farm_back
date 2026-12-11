@@ -8,6 +8,7 @@ use App\Feedback\Application\SubmitFeedback;
 use App\Feedback\Presentation\Http\Request\FeedbackRequest;
 use App\Shared\Presentation\Http\ApiController;
 use OpenApi\Attributes as OA;
+use Symfony\Component\ExpressionLanguage\Expression;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
@@ -28,7 +29,7 @@ final class FeedbackController extends ApiController
      */
     #[OA\Response(response: 202, description: 'Accepted. 429 too_many_requests (5 per hour per IP).', content: new OA\JsonContent(properties: [new OA\Property(property: 'data', properties: [new OA\Property(property: 'accepted', type: 'boolean', example: true)], type: 'object')]))]
     #[Route('', methods: ['POST'])]
-    #[RateLimit('feedback', key: 'request.getClientIp()')]
+    #[RateLimit('feedback', key: new Expression('request.getClientIp()'))]
     public function submit(#[MapRequestPayload] FeedbackRequest $request): JsonResponse
     {
         if (!$request->isBot()) {
