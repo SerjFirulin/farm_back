@@ -38,15 +38,17 @@ final readonly class NewsImporter
         $games = [];
         $errors = [];
 
-        foreach ($entries as $entry) {
-            if (null === $entry->gameSlug || \array_key_exists($entry->gameSlug, $games)) {
+        foreach ($entries as $index => $entry) {
+            if (null === $entry->gameSlug) {
                 continue;
             }
 
-            $games[$entry->gameSlug] = $this->games->findBySlug($entry->gameSlug);
+            if (!\array_key_exists($entry->gameSlug, $games)) {
+                $games[$entry->gameSlug] = $this->games->findBySlug($entry->gameSlug);
+            }
 
             if (null === $games[$entry->gameSlug]) {
-                $errors[] = \sprintf('Game "%s" is not in the catalog.', $entry->gameSlug);
+                $errors[] = \sprintf('Record %d (%s): Game "%s" is not in the catalog.', $index + 1, $entry->key, $entry->gameSlug);
             }
         }
 
