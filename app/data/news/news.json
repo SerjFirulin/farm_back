@@ -363,7 +363,7 @@
     {
       "key": "minecraft-wilderness-bound-2026-09-15",
       "published_at": "2026-09-15",
-      "game": null,
+      "game": "minecraft",
       "source_url": "https://allthings.how/minecraft-wilderness-bound-release-date/",
       "title": {
         "ru": "Minecraft Wilderness Bound: осенний лес, тополя и соломенные кровати",
@@ -393,7 +393,7 @@
     {
       "key": "fivem-steam-record-2026-03-15",
       "published_at": "2026-03-15",
-      "game": null,
+      "game": "gta-v-rp",
       "source_url": "https://gameranx.com/updates/id/561777/article/gta-onlines-fivem-just-peaked-at-over-200000-players-on-steam-more-than-double-marathons-peak/",
       "title": {
         "ru": "FiveM для GTA V RP превысил 200 тысяч игроков одновременно в Steam",
@@ -423,7 +423,7 @@
     {
       "key": "rust-naval-update-2026-02-05",
       "published_at": "2026-02-05",
-      "game": null,
+      "game": "rust",
       "source_url": "https://shazoo.ru/2026/02/07/179298/rust-polucila-masstabnoe-morskoe-obnovlenie-s-ulucsennym-ii-i-vozmoznostiu-postroit-svoi-korabl",
       "title": {
         "ru": "Rust получила морское обновление Naval: свои корабли и глубоководная зона",
@@ -453,7 +453,7 @@
     {
       "key": "cs2-iem-cologne-major-2026-06-21",
       "published_at": "2026-06-21",
-      "game": null,
+      "game": "cs2",
       "source_url": "https://www.ginx.tv/en/iem-cologne-major-2026-falcons-niko",
       "title": {
         "ru": "CS2: Falcons выиграли IEM Cologne Major 2026, NiKo взял первый мейджор",
@@ -483,7 +483,7 @@
     {
       "key": "wow-midnight-launch-2026-03-02",
       "published_at": "2026-03-02",
-      "game": null,
+      "game": "world-of-warcraft",
       "source_url": "https://news.blizzard.com/en-us/article/24243639/world-of-warcraft-midnighttm-goes-live-march-2",
       "title": {
         "ru": "World of Warcraft: Midnight вышла — уровень 90, Луносвет и раса Харанир",
