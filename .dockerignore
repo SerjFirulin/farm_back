@@ -1,0 +1,26 @@
+# Build context of the production images (docker/prod/Dockerfile) is the repository root.
+# Keep secrets, dev settings, tests and local state out of the images.
+.git
+.claude
+CLAUDE.md
+docs
+docker
+!docker/prod
+docker-compose*.yml
+setup.ps1
+.env*
+app/.env.dev
+app/.env.test
+app/.env.local
+app/.env.*.local
+app/AGENTS.md
+app/vendor
+app/var
+app/tests
+app/phpstan
+app/phpstan.dist.neon
+app/phpunit.dist.xml
+app/.php-cs-fixer*
+app/.phpunit.cache
+app/public/uploads
+app/public/bundles
