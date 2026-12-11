@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Tests\Functional\News;
 
+use App\News\Application\NewsSourceUrl;
 use App\Tests\Functional\Catalog\CatalogAdminTestCase;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Tester\CommandTester;
+use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 final class NewsImportTest extends CatalogAdminTestCase
 {
@@ -218,8 +220,31 @@ final class NewsImportTest extends CatalogAdminTestCase
         yield 'no english content' => [['content' => ['ru' => 'Текст']], 'content.en is required'];
         yield 'empty russian title' => [['title' => ['ru' => ' ', 'en' => 'Title']], 'title.ru is required'];
         yield 'long meta title' => [['meta_title' => ['ru' => str_repeat('я', 256)]], 'meta_title.ru is longer than 255'];
-        yield 'bad source' => [['source_url' => 'javascript:alert(1)'], 'source_url must be an http or https URL'];
+        yield 'bad source' => [['source_url' => 'javascript:alert(1)'], 'Record 2 (bad): source_url: '];
+        yield 'source on localhost' => [['source_url' => 'http://localhost/news'], 'Record 2 (bad): source_url: '];
+        yield 'source with user and password' => [['source_url' => 'https://user:pass@example.com/news'], 'Record 2 (bad): source_url: '];
+        yield 'source with user only' => [['source_url' => 'https://user@example.com/news'], 'Record 2 (bad): source_url: '];
+        yield 'source too long' => [['source_url' => 'https://example.com/'.str_repeat('a', 2040)], 'Record 2 (bad): source_url: '];
+        yield 'source is not a string' => [['source_url' => 5], 'Record 2 (bad): source_url must be a string or null'];
+        yield 'too complex russian content' => [['content' => ['ru' => self::tooComplexHtml(), 'en' => 'Text']], 'Record 2 (bad): content.ru is HTML too complex'];
+        yield 'too complex english content' => [['content' => ['ru' => 'Текст', 'en' => self::tooComplexHtml()]], 'Record 2 (bad): content.en is HTML too complex'];
         yield 'null character' => [['content' => ['ru' => "a\0b", 'en' => 'Text']], 'content.ru is longer than'];
+    }
+
+    public function testSourceUrlErrorIsTheMessageOfTheAdminRule(): void
+    {
+        $violations = self::getContainer()->get(ValidatorInterface::class)->validate('http://localhost/news', new NewsSourceUrl());
+        self::assertCount(1, $violations);
+
+        $tester = $this->runImport($this->file([[...$this->record('bad'), 'source_url' => 'http://localhost/news']]));
+
+        self::assertSame(Command::FAILURE, $tester->getStatusCode());
+        self::assertStringContainsString('Record 1 (bad): source_url: '.$violations->get(0)->getMessage(), $tester->getDisplay());
+    }
+
+    private static function tooComplexHtml(): string
+    {
+        return implode('', array_map(static fn (int $number): string => '<p><b title='.$number.'>x', range(1, 1500)));
     }
 
     public function testBrokenFilesAreRejected(): void
