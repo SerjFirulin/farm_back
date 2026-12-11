@@ -174,7 +174,7 @@ npx openapi-typescript ../symfony-docker/docs/openapi.json -o src/api/schema.d.t
              "violations": [ { "field": "email", "message": "..." } ] } }
 ```
 
-- Все поля — `snake_case`. Даты — ISO 8601 (`2026-11-27T12:00:00+00:00`), дата открытия сервера — `Y-m-d`.
+- Все поля — `snake_case`. Даты — ISO 8601 (`2026-11-27T12:00:00+00:00`), дата открытия сервера — `Y-m-d`, время открытия `opening_time` — `HH:MM`; оба по московскому времени (UTC+3), без пояса в значении. Сервер, сохранённый до появления времени, отдаётся с `opening_time: null`: показывайте только дату.
 - `204 No Content` — тела нет.
 
 ### Коды ошибок
@@ -298,7 +298,7 @@ const { data, error } = await apiClient('ru').GET('/api/v1/games/{slug}/catalog'
         { "placement_type": "premium", "position": 1,
           "server": { "id": 3526, "name": "Scryde", "url": "https://...", "logo_url": null,
                       "description": "...", "likes_count": 250, "online": 1200, "max_online": 3000,
-                      "opening_date": "2026-11-27",
+                      "opening_date": "2026-11-27", "opening_time": "21:00",
                       "attributes": [
                         { "key": "rates", "type": "text", "label": "Рейты", "value": "x5", "value_label": null },
                         { "key": "chronicles", "type": "select", "label": "Хроники", "value": "high-five", "value_label": "High Five" }
@@ -326,7 +326,7 @@ const { data, error } = await apiClient('ru').GET('/api/v1/games/{slug}/catalog'
    - несколько значений одного фильтра через запятую — «или»: `chronicles=high-five,interlude`;
    - разные фильтры — «и»: `chronicles=interlude&modes=pvp`;
    - boolean: `pvp=true`;
-   - `search` — по названию, `sort` (`created_at`, `opening_date`, `likes_count`, `online`, `name`), `order` (`asc`/`desc`), `page`, `per_page`.
+   - `search` — по названию, `sort` (`created_at`, `opening_date`, `likes_count`, `online`, `name`), `order` (`asc`/`desc`), `page`, `per_page`. `opening_date` сортирует по дате, затем по времени в том же направлении; сервер без времени — после серверов со временем того же дня, без даты — в конце.
 
    Неизвестный фильтр или значение — `422 invalid_filters`. Отправляйте только то, что пришло из `/filters`.
 
@@ -354,9 +354,9 @@ const { data, error } = await apiClient('ru').GET('/api/v1/games/{slug}/catalog'
 
 ### Новости
 
-`GET /api/v1/news?page=1` — опубликованные, новые сверху: `title`, `short_description`, `content`, `image_url`, `likes_count`, `published_at`, `liked`. Для вошедшего пользователя (cookie `site_session` или Bearer) `liked` показывает его лайк, для гостя и с недействительной cookie — всегда `false`.
+`GET /api/v1/news?page=1` — опубликованные, новые сверху: `title`, `short_description`, `image_url`, `likes_count`, `published_at`, `liked`. Текста (`content`) в списке нет, он только в `GET /api/v1/news/{id}`. Для вошедшего пользователя (cookie `site_session` или Bearer) `liked` показывает его лайк, для гостя и с недействительной cookie — всегда `false`.
 
-`GET /api/v1/news/{id}` — одна новость с теми же полями для страницы `/{locale}/news/{id}`. Черновик, запланированная или несуществующая новость — `404`.
+`GET /api/v1/news/{id}` — одна новость с теми же полями и полным `content` для страницы `/{locale}/news/{id}`. Черновик, запланированная или несуществующая новость — `404`.
 
 `content` — обычный текст или HTML. Правило одно для сайта и API: текст, подходящий под `/<[a-z][\s\S]*>/i`, выводите как HTML, остальной — как обычный текст с переносами строк. HTML приходит уже очищенным: остаются абзацы, заголовки, списки, ссылки, картинки, таблицы и другая разметка текста, а скрипты, обработчики `on…`, ссылки `javascript:`, `iframe`, `svg`, `style`, `class` и `id` удалены. Если меняете правило на сайте, меняйте его и в API (`RichTextSanitizer`), иначе очистку можно обойти. То же относится к `content` страниц и блоков. Админский API отдаёт исходный текст без очистки.
 
@@ -466,7 +466,8 @@ HTML, который слишком дорого разбирать или ко�
 
 - `template_id` — шаблон характеристик игры (`GET attribute-templates?game_id=`);
 - `attributes: [{key, value}]` — значения полей шаблона. Тип значения по полю шаблона: `text` → `{"ru": "...", "en": "..."}`, `number` → число, `boolean`, `date` → `"Y-m-d"`, `select` → код варианта, `multi_select` → массив кодов;
-- `custom_attributes: [{key, type, label, value, position}]` — свои поля сервера вне шаблона (`text`, `number`, `boolean`, `date`).
+- `custom_attributes: [{key, type, label, value, position}]` — свои поля сервера вне шаблона (`text`, `number`, `boolean`, `date`);
+- `opening_date` (`Y-m-d`) и `opening_time` (`HH:MM`, `00:00`–`23:59`) — дата и время открытия по Москве. Задаются и очищаются вместе: дата без времени — `422 validation_failed` с `violations[].field` = `opening_time`, время без даты — с `opening_date`. Пустое значение передавайте как `null`, не `""` (пустая строка — тоже `422`).
 
 Ошибки значений — `422 invalid_attributes`, `violations[].field` = `attributes.{key}`.
 
@@ -486,7 +487,7 @@ HTML, который слишком дорого разбирать или ко�
 
 ### Группы каталога
 
-`sort_mode` — порядок обычных серверов в блоке: `created_at` (по дате добавления, новые выше; по умолчанию), `opening_date_asc` (по дате открытия, сначала ближайшие), `opening_date_desc` (по дате открытия, сначала недавно открывшиеся), `likes_count_desc` (по лайкам, сначала больше). `PUT` заменяет группу целиком: если не передать `sort_mode`, он сбросится в `created_at`.
+`sort_mode` — порядок обычных серверов в блоке: `created_at` (по дате добавления, новые выше; по умолчанию), `opening_date_asc` (по дате открытия, сначала ближайшие), `opening_date_desc` (по дате открытия, сначала недавно открывшиеся), `likes_count_desc` (по лайкам, сначала больше). В режимах по дате открытия серверы одного дня идут по времени в том же направлении, сервер без времени — после них. `PUT` заменяет группу целиком: если не передать `sort_mode`, он сбросится в `created_at`.
 
 ### Размещения
 

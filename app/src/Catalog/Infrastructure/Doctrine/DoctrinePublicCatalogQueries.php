@@ -25,12 +25,13 @@ use Doctrine\ORM\EntityManagerInterface;
 
 final readonly class DoctrinePublicCatalogQueries implements PublicCatalogQueries
 {
+    /** Sort expressions in priority order, all in the requested direction. */
     private const array SORT_COLUMNS = [
-        ServerSort::CreatedAt->value => 's.created_at',
-        ServerSort::OpeningDate->value => 's.opening_date',
-        ServerSort::LikesCount->value => 's.likes_count',
-        ServerSort::Online->value => 's.online',
-        ServerSort::Name->value => 'LOWER(s.name)',
+        ServerSort::CreatedAt->value => ['s.created_at'],
+        ServerSort::OpeningDate->value => ['s.opening_date', 's.opening_time'],
+        ServerSort::LikesCount->value => ['s.likes_count'],
+        ServerSort::Online->value => ['s.online'],
+        ServerSort::Name->value => ['LOWER(s.name)'],
     ];
 
     public function __construct(
@@ -88,6 +89,19 @@ final readonly class DoctrinePublicCatalogQueries implements PublicCatalogQuerie
                     WHEN g.sortMode = :byOpeningDesc THEN DATE_DIFF(CURRENT_DATE(), s.profile.openingDate)
                     ELSE 0 END AS HIDDEN sortModeOrder',
             )
+            // Within a day: servers without opening time go after those with it, in both directions.
+            ->addSelect(
+                'CASE WHEN p.terms.type <> :premium AND g.sortMode IN (:byOpeningAsc, :byOpeningDesc) AND s.profile.openingTime IS NULL
+                    THEN 1 ELSE 0 END AS HIDDEN untimedOrder',
+            )
+            ->addSelect(
+                'CASE WHEN p.terms.type <> :premium AND g.sortMode = :byOpeningAsc THEN s.profile.openingTime
+                    ELSE NULL END AS HIDDEN openingTimeAscOrder',
+            )
+            ->addSelect(
+                'CASE WHEN p.terms.type <> :premium AND g.sortMode = :byOpeningDesc THEN s.profile.openingTime
+                    ELSE NULL END AS HIDDEN openingTimeDescOrder',
+            )
             ->from(Placement::class, 'p')
             ->join('p.server', 's')
             ->join('p.group', 'g')
@@ -105,6 +119,9 @@ final readonly class DoctrinePublicCatalogQueries implements PublicCatalogQuerie
             ->addOrderBy('p.terms.position', 'ASC')
             ->addOrderBy('undatedOrder', 'ASC')
             ->addOrderBy('sortModeOrder', 'ASC')
+            ->addOrderBy('untimedOrder', 'ASC')
+            ->addOrderBy('openingTimeAscOrder', 'ASC')
+            ->addOrderBy('openingTimeDescOrder', 'DESC')
             ->addOrderBy('p.createdAt', 'DESC')
             ->addOrderBy('p.id', 'DESC')
             ->setParameter('game', $game)
@@ -142,9 +159,13 @@ final readonly class DoctrinePublicCatalogQueries implements PublicCatalogQuerie
 
         $total = self::toInt((clone $query)->select('COUNT(*)')->executeQuery()->fetchOne());
 
-        $ids = (clone $query)
-            ->select('s.id')
-            ->orderBy(self::SORT_COLUMNS[$criteria->sort->value].($criteria->descending ? ' DESC NULLS LAST' : ' ASC NULLS LAST'))
+        $idsQuery = (clone $query)->select('s.id');
+
+        foreach (self::SORT_COLUMNS[$criteria->sort->value] as $column) {
+            $idsQuery->addOrderBy($column.($criteria->descending ? ' DESC NULLS LAST' : ' ASC NULLS LAST'));
+        }
+
+        $ids = $idsQuery
             ->addOrderBy('s.id', $criteria->descending ? 'DESC' : 'ASC')
             ->setFirstResult($request->offset())
             ->setMaxResults($request->perPage)
