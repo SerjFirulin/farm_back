@@ -93,6 +93,18 @@ class News
         return $this->importKey;
     }
 
+    /**
+     * Whether the news already has exactly this data: a loaded news that did not change must stay untouched.
+     */
+    public function hasData(NewsContent $content, NewsSeo $seo, ?\DateTimeImmutable $publishedAt, ?Game $game, ?string $sourceUrl): bool
+    {
+        return $this->content->equals($content)
+            && $this->seo->equals($seo)
+            && $this->publishedAt?->getTimestamp() === $publishedAt?->getTimestamp()
+            && $this->game?->id() === $game?->id()
+            && $this->sourceUrl === $sourceUrl;
+    }
+
     public function markImported(string $importKey): void
     {
         $this->importKey = $importKey;
