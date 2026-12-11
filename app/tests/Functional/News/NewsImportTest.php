@@ -175,6 +175,18 @@ final class NewsImportTest extends CatalogAdminTestCase
         self::assertSame(0, $this->newsCount());
     }
 
+    public function testUnknownGameErrorNamesRecordNumberKeyAndSlug(): void
+    {
+        $this->createGame('poe2');
+        $file = $this->file([$this->record('good', ['game' => 'poe2']), $this->record('typo', ['game' => 'poe-2'])]);
+
+        $tester = $this->runImport($file);
+
+        self::assertSame(Command::FAILURE, $tester->getStatusCode());
+        self::assertStringContainsString('Record 2 (typo): Game "poe-2" is not in the catalog.', $tester->getDisplay());
+        self::assertStringNotContainsString('Record 1', $tester->getDisplay());
+    }
+
     /**
      * @param array<string, mixed> $override
      */
