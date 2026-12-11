@@ -238,8 +238,9 @@ final class NewsImportTest extends CatalogAdminTestCase
 
     public function testShippedDataFileLoadsAtLeastFifteenNewsInBothLanguages(): void
     {
-        $this->createGame('poe2');
-        $this->createGame('lineage-2');
+        foreach (['poe2', 'lineage-2', 'minecraft', 'gta-v-rp', 'rust', 'cs2', 'world-of-warcraft'] as $slug) {
+            $this->createGame($slug);
+        }
 
         $tester = $this->runImport(null);
 
@@ -247,7 +248,7 @@ final class NewsImportTest extends CatalogAdminTestCase
         self::assertMatchesRegularExpression('/Created: (\d+), updated: 0, skipped: 0/', $tester->getDisplay());
         self::assertGreaterThanOrEqual(15, $this->newsCount());
         self::assertSame(0, $this->rowCount("SELECT COUNT(*) FROM news WHERE status <> 'published' OR content::jsonb->>'en' IS NULL OR title::jsonb->>'en' IS NULL"));
-        self::assertSame(['lineage-2' => 4, 'poe2' => 3], $this->gamesOfNews());
+        self::assertSame(['cs2' => 1, 'gta-v-rp' => 1, 'lineage-2' => 4, 'minecraft' => 1, 'poe2' => 3, 'rust' => 1, 'world-of-warcraft' => 1], $this->gamesOfNews());
 
         $again = $this->runImport(null);
         self::assertStringContainsString('Created: 0, updated: 0, skipped:', $again->getDisplay());
