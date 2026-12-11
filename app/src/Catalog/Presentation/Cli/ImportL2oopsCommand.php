@@ -54,8 +54,10 @@ final class ImportL2oopsCommand extends Command
         }
 
         $this->print($io, $report);
-        if ($report->executed) {
+        if ($report->executed && [] !== $report->added) {
             $io->writeln('Report file: '.$this->save($report));
+        } elseif ($report->executed) {
+            $io->writeln('Nothing was added, the report file is not written.');
         } else {
             $io->note('Preview: nothing was written. Run with --execute to add the servers.');
         }
@@ -79,6 +81,9 @@ final class ImportL2oopsCommand extends Command
         ));
 
         $io->writeln(\sprintf('Cards on the page: %d. Found (unique announcements): %d. %s: %d. Skipped: %d.', $report->cardCount, $report->found, $verb, \count($report->added), \count($report->skipped)));
+        foreach ($report->warnings as $warning) {
+            $io->warning($warning->message());
+        }
         foreach ($report->skippedByReason() as $code => $count) {
             $io->writeln(\sprintf('  %s: %d (%s)', $code, $count, L2oopsSkipReason::from($code)->description()));
         }

@@ -148,6 +148,58 @@ final class ImportL2oopsTest extends ApiTestCase
         self::assertSame(1, substr_count($fields, '"value": "high-five"'));
     }
 
+    public function testWarnsAboutInactiveGroupAndGroupLimit(): void
+    {
+        $this->html = $this->page([
+            $this->card(1, 'scryde.game', 'x1', 'High Five', '+10 days'),
+            $this->card(2, 'moon-land.com', 'x15k', 'Interlude+', '-10 days'),
+            $this->card(3, 'l2mad.net', 'x30', 'Interlude', '-12 days'),
+        ]);
+        $this->connection()->executeStatement("UPDATE server_groups SET is_active = false WHERE code = 'upcoming'");
+        $this->connection()->executeStatement("UPDATE server_groups SET servers_limit = 1 WHERE code = 'opened'");
+        static::getContainer()->get('doctrine.orm.entity_manager')->clear();
+
+        $output = (string) preg_replace('/\s+/', ' ', $this->import([]));
+
+        self::assertStringContainsString('(upcoming) is switched off: 1 new server(s) will not be shown', $output);
+        self::assertStringContainsString('(opened) shows at most 1 servers: 1 new server(s) will not fit', $output);
+    }
+
+    public function testUnsupportedLabelsAreSkippedAndNewVariantsAreLimited(): void
+    {
+        $cards = [
+            $this->card(1, 'scryde.game', 'x1', 'High Five', '+10 days'),
+            $this->card(2, 'a-one.com', '<b>x5</b>', 'High Five', '+10 days'),
+            $this->card(3, 'a-two.com', 'x5', 'Unknown Chronicle', '+10 days'),
+            $this->card(4, 'a-three.com', str_repeat('x', 40), 'High Five', '+10 days'),
+        ];
+        for ($i = 0; $i < 25; ++$i) {
+            $cards[] = $this->card(100 + $i, 'many'.$i.'.com', 'x'.(1000 + $i), 'High Five', '+10 days');
+        }
+        $this->html = $this->page($cards);
+
+        $output = $this->import(['--execute' => true]);
+
+        self::assertStringContainsString('Added: 20', $output);
+        self::assertStringContainsString('unsupported_data: 9', $output);
+        self::assertSame(20, $this->rows('servers'));
+        self::assertSame(20, substr_count($this->scalar('SELECT fields FROM attribute_templates'), '"value": "x'));
+    }
+
+    public function testRunWithoutChangesWritesNoReportFile(): void
+    {
+        $this->html = $this->page([$this->card(1, 'scryde.game', 'x1', 'High Five', '+10 days')]);
+        $this->import(['--execute' => true]);
+        $directory = (string) static::getContainer()->getParameter('app.import_report_directory');
+        self::assertCount(1, glob($directory.'/*.json') ?: []);
+        sleep(1);
+
+        $output = $this->import(['--execute' => true]);
+
+        self::assertStringContainsString('report file is not written', $output);
+        self::assertCount(1, glob($directory.'/*.json') ?: []);
+    }
+
     /**
      * @param array<string, bool> $options
      */

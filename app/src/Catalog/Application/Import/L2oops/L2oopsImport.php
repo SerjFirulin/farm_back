@@ -17,10 +17,12 @@ use App\Catalog\Domain\Model\AttributeOption;
 use App\Catalog\Domain\Model\AttributeTemplate;
 use App\Catalog\Domain\Model\AttributeType;
 use App\Catalog\Domain\Model\Game;
+use App\Catalog\Domain\Model\PlacementStatus;
 use App\Catalog\Domain\Model\PlacementTerms;
 use App\Catalog\Domain\Model\PlacementType;
 use App\Catalog\Domain\Model\ServerGroup;
 use App\Catalog\Domain\Model\ServerProfile;
+use App\Catalog\Domain\PlacementRepository;
 use App\Catalog\Domain\ServerGroupRepository;
 use App\Catalog\Domain\ServerRepository;
 use App\Shared\Application\Transaction\TransactionManager;
@@ -42,6 +44,8 @@ final readonly class L2oopsImport
     public const string GROUP_OPENED = 'opened';
     public const string CHRONICLES = 'chronicles';
     public const string RATES = 'rates';
+    /** New chronicle or rate variants one run may add to the template. */
+    public const int MAX_NEW_OPTIONS = 20;
 
     public function __construct(
         private L2oopsPageFetcher $fetcher,
@@ -50,6 +54,7 @@ final readonly class L2oopsImport
         private AttributeTemplateRepository $templates,
         private ServerRepository $servers,
         private ServerGroupRepository $groups,
+        private PlacementRepository $placements,
         private ServerAdministration $serverAdministration,
         private PlacementAdministration $placementAdministration,
         private AttributeTemplateAdministration $templateAdministration,
@@ -76,11 +81,16 @@ final readonly class L2oopsImport
         $groups = $this->groupsByCode($game);
         $existing = $this->existingKeys($game);
         $seen = [];
+        $known = $this->knownOptions($game);
+        $newOptions = [self::CHRONICLES => [], self::RATES => []];
 
         $toAdd = [];
         $skipped = [];
         foreach ($parsed->records as $record) {
             $reason = $this->skipReason($record, $groups, $existing, $seen, $now);
+            if (null === $reason) {
+                $reason = $this->registerNewOptions($record, $known, $newOptions);
+            }
             if (null !== $reason) {
                 $skipped[] = ['record' => $record, 'reason' => $reason];
 
@@ -99,7 +109,7 @@ final readonly class L2oopsImport
             });
         }
 
-        return new L2oopsImportReport($execute, $now, $parsed->cardCount, \count($parsed->records), $toAdd, $skipped);
+        return new L2oopsImportReport($execute, $now, $parsed->cardCount, \count($parsed->records), $toAdd, $skipped, $this->groupWarnings($toAdd, $groups, $now));
     }
 
     private function game(): Game
@@ -163,7 +173,7 @@ final readonly class L2oopsImport
         if (null === $record->site) {
             return L2oopsSkipReason::NoSite;
         }
-        if (null === self::key($record)) {
+        if (!L2oopsCatalogValues::isSupportedRate($record->rate) || !L2oopsCatalogValues::isSupportedChronicle($record->chronicle) || null === self::key($record)) {
             return L2oopsSkipReason::UnsupportedData;
         }
         if (!isset($groups[$this->groupCode($record, $now)])) {
@@ -195,6 +205,94 @@ final readonly class L2oopsImport
     private function groupCode(L2oopsServerRecord $record, \DateTimeImmutable $now): string
     {
         return $record->openingDate > $now->setTimezone(new \DateTimeZone('UTC'))->setTime(0, 0) ? self::GROUP_UPCOMING : self::GROUP_OPENED;
+    }
+
+    /**
+     * @return array<string, list<string>> option values already in the template of the import
+     */
+    private function knownOptions(Game $game): array
+    {
+        $known = [self::CHRONICLES => [], self::RATES => []];
+        foreach ($this->templates->paginate(new PageRequest(1, PageRequest::MAX_PER_PAGE), $game->id())->items as $template) {
+            if (self::TEMPLATE_NAME !== $template->name()) {
+                continue;
+            }
+            foreach ($template->fields() as $field) {
+                if (\array_key_exists($field->key, $known)) {
+                    $known[$field->key] = array_map(static fn (AttributeOption $o): string => $o->value, $field->options);
+                }
+            }
+        }
+
+        return $known;
+    }
+
+    /**
+     * Counts the variants that the template does not have yet; too many new ones in one run look like a broken or hostile source.
+     *
+     * @param array<string, list<string>> $known
+     * @param array<string, list<string>> $newOptions
+     */
+    private function registerNewOptions(L2oopsServerRecord $record, array $known, array &$newOptions): ?L2oopsSkipReason
+    {
+        $values = [
+            self::CHRONICLES => (string) L2oopsCatalogValues::slug($record->chronicle),
+            self::RATES => (string) L2oopsCatalogValues::slug($record->rate),
+        ];
+        $additions = [];
+        foreach ($values as $key => $value) {
+            if (\in_array($value, $known[$key], true) || \in_array($value, $newOptions[$key], true)) {
+                continue;
+            }
+            if (\count($newOptions[$key]) + 1 > self::MAX_NEW_OPTIONS) {
+                return L2oopsSkipReason::UnsupportedData;
+            }
+            $additions[$key] = $value;
+        }
+        foreach ($additions as $key => $value) {
+            $newOptions[$key][] = $value;
+        }
+
+        return null;
+    }
+
+    /**
+     * Servers that will not be shown: the group is switched off or its limit is exceeded.
+     *
+     * @param list<L2oopsServerRecord>   $toAdd
+     * @param array<string, ServerGroup> $groups
+     *
+     * @return list<L2oopsGroupWarning>
+     */
+    private function groupWarnings(array $toAdd, array $groups, \DateTimeImmutable $now): array
+    {
+        $perGroup = [];
+        foreach ($toAdd as $record) {
+            $code = $this->groupCode($record, $now);
+            $perGroup[$code] = ($perGroup[$code] ?? 0) + 1;
+        }
+
+        $warnings = [];
+        foreach ($perGroup as $code => $count) {
+            $group = $groups[$code];
+            $title = $group->title()->toArray()['ru'] ?? $code;
+            if (!$group->isActive()) {
+                $warnings[] = new L2oopsGroupWarning($code, $title, L2oopsGroupWarning::INACTIVE, $count);
+
+                continue;
+            }
+            $limit = $group->serversLimit();
+            if (null === $limit) {
+                continue;
+            }
+            $current = $this->placements->paginate(new PageRequest(1, 1), null, $group->id(), PlacementStatus::Active)->total;
+            $hidden = $current + $count - $limit;
+            if ($hidden > 0) {
+                $warnings[] = new L2oopsGroupWarning($code, $title, L2oopsGroupWarning::LIMIT, min($hidden, $count), $limit);
+            }
+        }
+
+        return $warnings;
     }
 
     /**

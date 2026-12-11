@@ -11,6 +11,24 @@ use App\Catalog\Domain\Model\AttributeOption;
  */
 final class L2oopsCatalogValues
 {
+    public const int MAX_LABEL_LENGTH = 30;
+
+    /** @var list<string> chronicle labels of l2oops.com that the import accepts */
+    private const array CHRONICLES = [
+        'High Five', 'Interlude', 'Interlude+', 'Essence', 'GoD', 'C1', 'C2', 'C3', 'C4', 'C5',
+        'Classic', 'Gracia Final', 'Gracia Epilogue', 'Salvation', 'Freya', 'Kamael',
+    ];
+
+    public static function isSupportedRate(string $label): bool
+    {
+        return mb_strlen($label) <= self::MAX_LABEL_LENGTH && (1 === preg_match('/^x\d{1,7}k?$/', $label) || 'GVE' === $label);
+    }
+
+    public static function isSupportedChronicle(string $label): bool
+    {
+        return mb_strlen($label) <= self::MAX_LABEL_LENGTH && \in_array($label, self::CHRONICLES, true);
+    }
+
     /**
      * "High Five" => "high-five", "Interlude+" => "interlude-plus", "x1200" => "x1200".
      * Returns null when the label cannot be a catalog option value.

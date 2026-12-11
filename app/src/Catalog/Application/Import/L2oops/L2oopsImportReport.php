@@ -12,7 +12,7 @@ final readonly class L2oopsImportReport
     /**
      * @param list<L2oopsServerRecord>                                          $added
      * @param list<array{record: L2oopsServerRecord, reason: L2oopsSkipReason}> $skipped
-     */
+     * @param list<L2oopsGroupWarning>                                          $warnings servers that the site will not show     */
     public function __construct(
         public bool $executed,
         public \DateTimeImmutable $createdAt,
@@ -20,6 +20,7 @@ final readonly class L2oopsImportReport
         public int $found,
         public array $added,
         public array $skipped,
+        public array $warnings = [],
     ) {
     }
 
@@ -59,6 +60,7 @@ final readonly class L2oopsImportReport
             'added' => \count($this->added),
             'skipped' => \count($this->skipped),
             'skipped_by_reason' => $this->skippedByReason(),
+            'warnings' => array_map(static fn (L2oopsGroupWarning $w): array => $w->toArray() + ['message' => $w->message()], $this->warnings),
             'added_servers' => array_map($line, $this->added),
             'skipped_servers' => array_map(
                 static fn (array $item): array => $line($item['record']) + ['reason' => $item['reason']->value],
