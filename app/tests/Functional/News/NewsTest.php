@@ -193,7 +193,7 @@ final class NewsTest extends CatalogAdminTestCase
         self::assertSame(['page' => 1, 'per_page' => 20, 'total' => 2], $this->json()['meta'] ?? null);
         self::assertIsArray($items[0]);
         self::assertSame('Short', $items[0]['short_description']);
-        self::assertSame('Text', $items[0]['content']);
+        self::assertArrayNotHasKey('content', $items[0]);
         self::assertFalse($items[0]['liked']);
     }
 
@@ -234,10 +234,11 @@ final class NewsTest extends CatalogAdminTestCase
         $scheduled = $this->news(['status' => 'published', 'published_at' => (new \DateTimeImmutable('+1 day'))->format(\DATE_ATOM)]);
 
         $this->request('GET', '/api/v1/news', headers: ['Accept-Language' => 'en']);
-        $listed = $this->data()[0] ?? null;
+        $listed = $this->first();
         $this->request('GET', '/api/v1/news/'.$id, headers: ['Accept-Language' => 'en']);
         self::assertResponseIsSuccessful();
-        self::assertSame($listed, $this->data(), 'Same representation as in the list.');
+        self::assertArrayNotHasKey('content', $listed);
+        self::assertEqualsCanonicalizing($listed + ['content' => 'Text'], $this->data(), 'Same fields as in the list, plus the text.');
         self::assertSame('News', $this->data()['title']);
 
         foreach ([$draft, $scheduled, 999999, '99999999999999999999'] as $hidden) {
@@ -280,7 +281,7 @@ final class NewsTest extends CatalogAdminTestCase
                 $this->request('GET', '/api/v1/news/'.$id, headers: ['Accept-Language' => $locale]);
                 self::assertSame($expected, $this->data()['content'], $attempt);
                 $this->request('GET', '/api/v1/news', headers: ['Accept-Language' => $locale]);
-                self::assertSame($expected, $this->first()['content'], $attempt);
+                self::assertArrayNotHasKey('content', $this->first(), $attempt);
             }
         }
 
@@ -342,7 +343,7 @@ final class NewsTest extends CatalogAdminTestCase
             $this->request('GET', '/api/v1/news', headers: ['Accept-Language' => 'ru']);
             self::assertResponseIsSuccessful();
             self::assertSame([$id, $other], array_column($this->data(), 'id'), $attempt);
-            self::assertSame([$text, 'Текст'], array_column($this->data(), 'content'), $attempt);
+            self::assertSame([[$id, false], [$other, false]], array_map(static fn (mixed $item): array => \is_array($item) ? [$item['id'], isset($item['content'])] : [], $this->data()), $attempt);
 
             $this->request('GET', '/api/v1/news/'.$id, headers: ['Accept-Language' => 'ru']);
             self::assertResponseIsSuccessful();
@@ -354,6 +355,48 @@ final class NewsTest extends CatalogAdminTestCase
 
         $this->admin('GET', '/api/v1/admin/news/'.$id);
         self::assertSame($content, $this->data()['content'], 'The stored text is not changed.');
+    }
+
+    public function testPublicListDoesNotCarryTextsAndIsSmall(): void
+    {
+        $text = str_repeat('Я😀<&>"\'', 14000);
+        $this->news(['status' => 'published', 'content' => ['ru' => $text, 'en' => $text]]);
+        $connection = $this->connection();
+        $columns = $connection->fetchFirstColumn("SELECT column_name FROM information_schema.columns WHERE table_name = 'news' AND table_schema = current_schema() AND column_name <> 'id'");
+        $list = implode(', ', array_map(static fn (mixed $column): string => \is_string($column) ? $column : '', $columns));
+        $connection->executeStatement(\sprintf('INSERT INTO news (%s) SELECT %s FROM news CROSS JOIN generate_series(1, 99)', $list, $list));
+
+        foreach (['ru', 'en'] as $locale) {
+            $this->request('GET', '/api/v1/news?per_page=100', headers: ['Accept-Language' => $locale]);
+            self::assertResponseStatusCodeSame(200);
+            self::assertCount(100, $this->data());
+            self::assertSame(['page' => 1, 'per_page' => 100, 'total' => 100], $this->json()['meta'] ?? null);
+            self::assertLessThan(100000, \strlen((string) $this->client->getResponse()->getContent()), 'The list does not carry the texts.');
+
+            foreach ($this->data() as $item) {
+                self::assertIsArray($item);
+                self::assertArrayNotHasKey('content', $item);
+            }
+        }
+
+        $this->request('GET', '/api/v1/news/1');
+        self::assertSame($text, $this->data()['content']);
+        self::assertLessThan(128 * 1024 * 1024, memory_get_peak_usage(true), 'The list of 100 long news fits in 128 MB.');
+    }
+
+    public function testStaleCachedListOfOldFormatIsNotShown(): void
+    {
+        $this->news(['status' => 'published']);
+        $cache = static::getContainer()->get('app.tagged_cache');
+        foreach (['news.list.ru.1.20', 'news.list.v2.ru.1.20'] as $oldKey) {
+            $cache->get($oldKey, static fn (): string => 'list from the previous version');
+        }
+
+        $this->request('GET', '/api/v1/news');
+
+        self::assertResponseIsSuccessful();
+        self::assertCount(1, $this->data());
+        self::assertArrayNotHasKey('content', $this->first());
     }
 
     public function testAdminChangesRefreshPublicList(): void

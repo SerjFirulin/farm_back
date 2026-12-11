@@ -7,8 +7,10 @@ namespace App\Cms\Application\Public;
 use App\Cms\Application\CmsCacheTags;
 use App\Cms\Application\Public\View\PublicContentBlock;
 use App\Cms\Application\Public\View\PublicPage;
+use App\Cms\Application\Public\View\PublicPageLink;
 use App\Cms\Domain\ContentBlockRepository;
 use App\Cms\Domain\Model\ContentBlock;
+use App\Cms\Domain\Model\Page;
 use App\Cms\Domain\PageRepository;
 use App\Media\Application\MediaUrls;
 use App\Shared\Application\Cache\Cache;
@@ -51,6 +53,22 @@ final readonly class PublicCms
                 $page->title()->resolve($locale, $this->mainLocale),
                 $this->richText->sanitize($page->content()->resolve($locale, $this->mainLocale)),
                 $page->updatedAt(),
+            );
+        });
+    }
+
+    /**
+     * @return list<PublicPageLink>
+     */
+    public function pages(Locale $locale): array
+    {
+        return $this->cache->get('cms.pages.'.$locale->value, function (CacheEntry $entry) use ($locale): array {
+            $entry->tag(CmsCacheTags::CMS);
+            $entry->expiresAfter($this->cacheTtl);
+
+            return array_map(
+                fn (Page $page): PublicPageLink => new PublicPageLink($page->slug(), $page->title()->resolve($locale, $this->mainLocale)),
+                $this->pages->published(),
             );
         });
     }

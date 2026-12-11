@@ -74,6 +74,20 @@ final class FeedbackTest extends CatalogAdminTestCase
         self::assertResponseStatusCodeSame(202, 'Another IP has its own counter.');
     }
 
+    public function testRateLimitIsSharedWithinIpv6Network(): void
+    {
+        for ($i = 1; $i <= 5; ++$i) {
+            $this->submitFrom('2001:db8:1:1::'.$i);
+            self::assertResponseStatusCodeSame(202);
+        }
+
+        $this->submitFrom('2001:db8:1:1::ffff');
+        self::assertResponseStatusCodeSame(429, 'The same /64 network shares the counter.');
+
+        $this->submitFrom('2001:db8:1:2::1');
+        self::assertResponseStatusCodeSame(202, 'Another /64 network has its own counter.');
+    }
+
     public function testNullCharacterIsRejectedAndNothingIsStored(): void
     {
         $valid = ['email' => 'player@example.com', 'subject' => 'Вопрос', 'message' => 'Текст'];

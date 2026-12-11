@@ -22,11 +22,14 @@ final class SiteUrls
         return $siteUrl.'/'.$locale->value.$path;
     }
 
-    public static function pagePath(SeoPageType $pageType, ?string $gameSlug): string
+    /**
+     * @param int $listPage page of the news list; the first one has no number in the address
+     */
+    public static function pagePath(SeoPageType $pageType, ?string $gameSlug, int $listPage = 1): string
     {
         return match ($pageType) {
             SeoPageType::Home => '',
-            SeoPageType::News => '/news',
+            SeoPageType::News => 1 === $listPage ? '/news' : '/news?page='.$listPage,
             SeoPageType::Game => '/games/'.($gameSlug ?? throw new \LogicException('Game page needs a slug.')),
             SeoPageType::Chronicle => throw new \LogicException('Use chroniclePath().'),
         };
