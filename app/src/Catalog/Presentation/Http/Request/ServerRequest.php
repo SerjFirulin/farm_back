@@ -11,6 +11,7 @@ use App\Catalog\Domain\Model\ServerProfile;
 use App\Shared\Presentation\Http\Request\LocalizedTextRequest;
 use App\Shared\Presentation\Http\Request\NoNullCharacter;
 use Symfony\Component\Validator\Constraints as Assert;
+use Symfony\Component\Validator\Context\ExecutionContextInterface;
 
 final readonly class ServerRequest
 {
@@ -43,8 +44,14 @@ final readonly class ServerRequest
         #[Assert\PositiveOrZero]
         public ?int $maxOnline = null,
 
+        #[Assert\NotBlank(allowNull: true)]
         #[Assert\Date]
         public ?string $openingDate = null,
+
+        /** Moscow time HH:MM; required together with the opening date. */
+        #[Assert\NotBlank(allowNull: true)]
+        #[Assert\Time(withSeconds: false)]
+        public ?string $openingTime = null,
 
         #[Assert\Valid]
         public array $attributes = [],
@@ -60,6 +67,21 @@ final readonly class ServerRequest
     ) {
     }
 
+    /**
+     * Opening date and time are set and cleared together.
+     */
+    #[Assert\Callback]
+    public function validateOpeningMoment(ExecutionContextInterface $context): void
+    {
+        if (null !== $this->openingDate && null === $this->openingTime) {
+            self::addBlankViolation($context, 'openingTime');
+        }
+
+        if (null === $this->openingDate && null !== $this->openingTime) {
+            self::addBlankViolation($context, 'openingDate');
+        }
+    }
+
     public function toData(): ServerData
     {
         $openingDate = null === $this->openingDate
@@ -68,6 +90,14 @@ final readonly class ServerRequest
 
         if (false === $openingDate) {
             throw new \LogicException('Opening date is validated before conversion.');
+        }
+
+        $openingTime = null === $this->openingTime
+            ? null
+            : \DateTimeImmutable::createFromFormat('!H:i', $this->openingTime);
+
+        if (false === $openingTime) {
+            throw new \LogicException('Opening time is validated before conversion.');
         }
 
         return new ServerData(
@@ -80,11 +110,20 @@ final readonly class ServerRequest
                 $this->online,
                 $this->maxOnline,
                 $openingDate,
+                $openingTime,
             ),
             array_map(static fn (AttributeValueRequest $value): AttributeValueInput => $value->toInput(), $this->attributes),
             array_map(static fn (CustomAttributeRequest $value): CustomAttributeInput => $value->toInput(), $this->customAttributes),
             $this->isActive,
             $this->logoId,
         );
+    }
+
+    private static function addBlankViolation(ExecutionContextInterface $context, string $property): void
+    {
+        $context->buildViolation((new Assert\NotBlank())->message)
+            ->atPath($property)
+            ->setCode(Assert\NotBlank::IS_BLANK_ERROR)
+            ->addViolation();
     }
 }

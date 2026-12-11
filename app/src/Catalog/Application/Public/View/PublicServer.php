@@ -19,6 +19,7 @@ final readonly class PublicServer
         public int $online,
         public ?int $maxOnline,
         public ?string $openingDate,
+        public ?string $openingTime,
         public array $attributes,
     ) {
     }
