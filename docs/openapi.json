@@ -151,6 +151,7 @@
                         "schema": {
                             "type": "integer",
                             "default": 1,
+                            "maximum": 100000,
                             "minimum": 0,
                             "exclusiveMinimum": true
                         }
@@ -450,6 +451,7 @@
                         "schema": {
                             "type": "integer",
                             "default": 1,
+                            "maximum": 100000,
                             "minimum": 0,
                             "exclusiveMinimum": true
                         }
@@ -548,6 +550,7 @@
                         "schema": {
                             "type": "integer",
                             "default": 1,
+                            "maximum": 100000,
                             "minimum": 0,
                             "exclusiveMinimum": true
                         }
@@ -829,6 +832,7 @@
                         "schema": {
                             "type": "integer",
                             "default": 1,
+                            "maximum": 100000,
                             "minimum": 0,
                             "exclusiveMinimum": true
                         }
@@ -1104,6 +1108,7 @@
                         "schema": {
                             "type": "integer",
                             "default": 1,
+                            "maximum": 100000,
                             "minimum": 0,
                             "exclusiveMinimum": true
                         }
@@ -1475,6 +1480,7 @@
                         "schema": {
                             "type": "integer",
                             "default": 1,
+                            "maximum": 100000,
                             "minimum": 0,
                             "exclusiveMinimum": true
                         }
@@ -1740,6 +1746,7 @@
                         "schema": {
                             "type": "integer",
                             "default": 1,
+                            "maximum": 100000,
                             "minimum": 0,
                             "exclusiveMinimum": true
                         }
@@ -2226,6 +2233,7 @@
                         "schema": {
                             "type": "integer",
                             "default": 1,
+                            "maximum": 100000,
                             "minimum": 0,
                             "exclusiveMinimum": true
                         }
@@ -2346,6 +2354,7 @@
                         "schema": {
                             "type": "integer",
                             "default": 1,
+                            "maximum": 100000,
                             "minimum": 0,
                             "exclusiveMinimum": true
                         }
@@ -2622,6 +2631,7 @@
                         "schema": {
                             "type": "integer",
                             "default": 1,
+                            "maximum": 100000,
                             "minimum": 0,
                             "exclusiveMinimum": true
                         }
@@ -2955,6 +2965,7 @@
                         "schema": {
                             "type": "integer",
                             "default": 1,
+                            "maximum": 100000,
                             "minimum": 0,
                             "exclusiveMinimum": true
                         }
@@ -3356,6 +3367,7 @@
                         "schema": {
                             "type": "integer",
                             "default": 1,
+                            "maximum": 100000,
                             "minimum": 0,
                             "exclusiveMinimum": true
                         }
@@ -3574,6 +3586,7 @@
                         "schema": {
                             "type": "integer",
                             "default": 1,
+                            "maximum": 100000,
                             "minimum": 0,
                             "exclusiveMinimum": true
                         }
@@ -3851,6 +3864,7 @@
                         "schema": {
                             "type": "integer",
                             "default": 1,
+                            "maximum": 100000,
                             "minimum": 0,
                             "exclusiveMinimum": true
                         }
@@ -3969,6 +3983,7 @@
                         "schema": {
                             "type": "integer",
                             "default": 1,
+                            "maximum": 100000,
                             "minimum": 0,
                             "exclusiveMinimum": true
                         }
@@ -4486,6 +4501,7 @@
                         "schema": {
                             "type": "integer",
                             "default": 1,
+                            "maximum": 100000,
                             "minimum": 0,
                             "exclusiveMinimum": true
                         }
@@ -4971,6 +4987,7 @@
                     "page": {
                         "type": "integer",
                         "default": 1,
+                        "maximum": 100000,
                         "minimum": 0,
                         "exclusiveMinimum": true
                     },
