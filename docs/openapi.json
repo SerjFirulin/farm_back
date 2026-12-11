@@ -5888,6 +5888,21 @@
                         "minimum": 0,
                         "exclusiveMinimum": true
                     },
+                    "game_id": {
+                        "title": "Game of the news; null means the news is not about a catalog game.",
+                        "type": "integer",
+                        "nullable": true,
+                        "default": null,
+                        "minimum": 0,
+                        "exclusiveMinimum": true
+                    },
+                    "source_url": {
+                        "title": "Link to the original, http or https; empty means none.",
+                        "type": "string",
+                        "nullable": true,
+                        "default": null,
+                        "maxLength": 2048
+                    },
                     "meta_title": {
                         "title": "Manual SEO title; an empty language is generated on the site.",
                         "oneOf": [
@@ -7479,6 +7494,28 @@
                             }
                         ]
                     },
+                    "game_id": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "game": {
+                        "type": "object",
+                        "nullable": true,
+                        "additionalProperties": {
+                            "oneOf": [
+                                {
+                                    "type": "integer"
+                                },
+                                {
+                                    "type": "string"
+                                }
+                            ]
+                        }
+                    },
+                    "source_url": {
+                        "type": "string",
+                        "nullable": true
+                    },
                     "meta_title": {
                         "type": "object",
                         "nullable": true,
@@ -7547,6 +7584,21 @@
                         "type": "string",
                         "format": "date-time"
                     },
+                    "game": {
+                        "title": "Game of the news; null when there is none or the game is switched off.",
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/PublicGame"
+                            },
+                            {
+                                "type": "object",
+                                "nullable": true,
+                                "enum": [
+                                    null
+                                ]
+                            }
+                        ]
+                    },
                     "liked": {
                         "title": "Whether the current user has liked the news; false for guests.",
                         "type": "boolean"
@@ -7594,6 +7646,26 @@
                         "title": "Last change of the visible content; equals publishedAt when the content was never changed.",
                         "type": "string",
                         "format": "date-time"
+                    },
+                    "game": {
+                        "title": "Game of the news; null when there is none or the game is switched off.",
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/PublicGame"
+                            },
+                            {
+                                "type": "object",
+                                "nullable": true,
+                                "enum": [
+                                    null
+                                ]
+                            }
+                        ]
+                    },
+                    "source_url": {
+                        "title": "Link to the original of the news.",
+                        "type": "string",
+                        "nullable": true
                     },
                     "liked": {
                         "title": "Whether the current user has liked the news; false for guests.",

@@ -17,6 +17,8 @@ final readonly class NewsData
         public ?\DateTimeImmutable $publishedAt,
         public int $likesCount,
         public ?int $imageId,
+        public ?int $gameId,
+        public ?string $sourceUrl,
     ) {
     }
 }

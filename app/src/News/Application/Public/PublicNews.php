@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\News\Application\Public;
 
+use App\Catalog\Application\Public\PublicViewFactory;
+use App\Catalog\Application\Public\View\PublicGame;
 use App\Media\Application\MediaUrls;
 use App\News\Application\NewsCacheTags;
 use App\News\Application\Public\View\PublicNewsItem;
@@ -31,6 +33,7 @@ final readonly class PublicNews
         private PublicNewsQueries $queries,
         private NewsLikesLookup $likes,
         private MediaUrls $media,
+        private PublicViewFactory $views,
         private RichTextSanitizer $richText,
         private Cache $cache,
         private ClockInterface $clock,
@@ -47,7 +50,7 @@ final readonly class PublicNews
      */
     public function list(Locale $locale, PageRequest $request, ?int $userId): Page
     {
-        $key = \sprintf('news.list.v4.%s.%d.%d', $locale->value, $request->page, $request->perPage);
+        $key = \sprintf('news.list.v5.%s.%d.%d', $locale->value, $request->page, $request->perPage);
 
         $page = $this->cache->get($key, function (CacheEntry $entry) use ($locale, $request): Page {
             $now = $this->clock->now();
@@ -84,7 +87,7 @@ final readonly class PublicNews
      */
     public function get(int $id, Locale $locale, ?int $userId): PublicNewsItem
     {
-        $item = $this->cache->get(\sprintf('news.item.v2.%d.%s', $id, $locale->value), function (CacheEntry $entry) use ($id, $locale): PublicNewsItem {
+        $item = $this->cache->get(\sprintf('news.item.v3.%d.%s', $id, $locale->value), function (CacheEntry $entry) use ($id, $locale): PublicNewsItem {
             $entry->tag(NewsCacheTags::NEWS);
             $entry->expiresAfter($this->cacheTtl);
 
@@ -111,8 +114,21 @@ final readonly class PublicNews
             $news->likesCount(),
             $news->publishedAt() ?? throw new \LogicException('Published news has a publication date.'),
             $news->modifiedAt() ?? throw new \LogicException('Published news has a modification date.'),
+            $this->game($news, $locale),
+            $news->sourceUrl(),
             false,
         );
+    }
+
+    private function game(News $news, Locale $locale): ?PublicGame
+    {
+        $game = $news->game();
+
+        if (null === $game || !$game->isActive()) {
+            return null;
+        }
+
+        return $this->views->game($game, $locale);
     }
 
     private function listItem(News $news, Locale $locale): PublicNewsListItem
@@ -125,6 +141,7 @@ final readonly class PublicNews
             $news->likesCount(),
             $news->publishedAt() ?? throw new \LogicException('Published news has a publication date.'),
             $news->modifiedAt() ?? throw new \LogicException('Published news has a modification date.'),
+            $this->game($news, $locale),
             false,
         );
     }

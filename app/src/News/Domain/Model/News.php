@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\News\Domain\Model;
 
+use App\Catalog\Domain\Model\Game;
 use App\Media\Domain\Model\MediaFile;
 use App\Shared\Domain\Exception\DomainRuleViolation;
 use App\Shared\Domain\LocalizedText;
@@ -28,6 +29,15 @@ class News
 
     private ?MediaFile $image = null;
 
+    /** Game the news is about; null when the game is not in the catalog or was deleted. */
+    private ?Game $game;
+
+    /** Link to the original of the news, http or https. */
+    private ?string $sourceUrl;
+
+    /** Stable key of a news loaded from a data file; null for news created in other ways. Never shown in the API. */
+    private ?string $importKey = null;
+
     private \DateTimeImmutable $createdAt;
 
     private \DateTimeImmutable $updatedAt;
@@ -35,17 +45,17 @@ class News
     /** Last change of the visible content (texts, image) of a saved news; null when it was never changed. */
     private ?\DateTimeImmutable $contentChangedAt = null;
 
-    public function __construct(NewsContent $content, NewsSeo $seo, NewsStatus $status, ?\DateTimeImmutable $publishedAt, int $likesCount, \DateTimeImmutable $now)
+    public function __construct(NewsContent $content, NewsSeo $seo, NewsStatus $status, ?\DateTimeImmutable $publishedAt, int $likesCount, ?Game $game, ?string $sourceUrl, \DateTimeImmutable $now)
     {
-        $this->apply($content, $seo, $status, $publishedAt, $likesCount, $now);
+        $this->apply($content, $seo, $status, $publishedAt, $likesCount, $game, $sourceUrl, $now);
         $this->createdAt = $now;
         $this->updatedAt = $now;
     }
 
-    public function update(NewsContent $content, NewsSeo $seo, NewsStatus $status, ?\DateTimeImmutable $publishedAt, int $likesCount, \DateTimeImmutable $now): void
+    public function update(NewsContent $content, NewsSeo $seo, NewsStatus $status, ?\DateTimeImmutable $publishedAt, int $likesCount, ?Game $game, ?string $sourceUrl, \DateTimeImmutable $now): void
     {
         $contentChanged = null !== $this->id && !$this->content->equals($content);
-        $this->apply($content, $seo, $status, $publishedAt, $likesCount, $now);
+        $this->apply($content, $seo, $status, $publishedAt, $likesCount, $game, $sourceUrl, $now);
         $this->updatedAt = $now;
 
         if ($contentChanged) {
@@ -66,6 +76,26 @@ class News
     public function image(): ?MediaFile
     {
         return $this->image;
+    }
+
+    public function game(): ?Game
+    {
+        return $this->game;
+    }
+
+    public function sourceUrl(): ?string
+    {
+        return $this->sourceUrl;
+    }
+
+    public function importKey(): ?string
+    {
+        return $this->importKey;
+    }
+
+    public function markImported(string $importKey): void
+    {
+        $this->importKey = $importKey;
     }
 
     public function id(): int
@@ -141,7 +171,7 @@ class News
     /**
      * Publishing without a date publishes immediately.
      */
-    private function apply(NewsContent $content, NewsSeo $seo, NewsStatus $status, ?\DateTimeImmutable $publishedAt, int $likesCount, \DateTimeImmutable $now): void
+    private function apply(NewsContent $content, NewsSeo $seo, NewsStatus $status, ?\DateTimeImmutable $publishedAt, int $likesCount, ?Game $game, ?string $sourceUrl, \DateTimeImmutable $now): void
     {
         if ($likesCount < 0) {
             throw new DomainRuleViolation('invalid_counter', 'Likes count must not be negative.');
@@ -152,5 +182,7 @@ class News
         $this->status = $status;
         $this->publishedAt = NewsStatus::Published === $status ? ($publishedAt ?? $now) : $publishedAt;
         $this->likesCount = $likesCount;
+        $this->game = $game;
+        $this->sourceUrl = $sourceUrl;
     }
 }
