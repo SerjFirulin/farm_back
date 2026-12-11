@@ -50,7 +50,8 @@ COPY docker/prod/php.ini "$PHP_INI_DIR/conf.d/zz-app.ini"
 ENV APP_ENV=prod \
     APP_DEBUG=0
 
-COPY --from=build --chown=www-data:www-data /var/www/app /var/www/app
+# The code belongs to root and is read-only for www-data (security R1).
+COPY --from=build /var/www/app /var/www/app
 
 # The workers do not need root. var/ and public/uploads are the only writable places.
 RUN chown -R www-data:www-data /var/www/app/var /var/www/app/public/uploads
