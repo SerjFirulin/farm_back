@@ -37,6 +37,20 @@ final class AdminAuthTest extends ApiTestCase
         self::assertSame('invalid_credentials', $this->errorCode());
     }
 
+    public function testLoginRejectsUnknownEmailLikeWrongPassword(): void
+    {
+        $this->createAdmin(AdminRole::Administrator);
+
+        $this->request('POST', '/api/v1/admin/auth/login', ['email' => self::EMAIL, 'password' => 'wrong-password']);
+        self::assertResponseStatusCodeSame(401);
+        $wrongPasswordBody = $this->client->getResponse()->getContent();
+
+        $this->request('POST', '/api/v1/admin/auth/login', ['email' => 'nobody@example.com', 'password' => self::PASSWORD]);
+        self::assertResponseStatusCodeSame(401);
+        self::assertSame('invalid_credentials', $this->errorCode());
+        self::assertSame($wrongPasswordBody, $this->client->getResponse()->getContent());
+    }
+
     public function testAdminEndpointsRequireAdminToken(): void
     {
         $this->request('GET', '/api/v1/admin/auth/me');
