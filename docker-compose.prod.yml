@@ -1,0 +1,127 @@
+# Production stack of the backend (T-064). Not for development: use docker-compose.yml for that.
+#
+#   cp .env.prod.example .env.prod        # then fill in the values, see the comments in the file
+#   docker compose --env-file .env.prod -f docker-compose.prod.yml up -d --build --wait
+#
+# Differences from the dev stack: the code is baked into the images (no mounts), APP_ENV=prod, APP_DEBUG=0,
+# no dev dependencies, no Mailpit, no published ports (database, redis and php-fpm are not reachable from the host
+# or from the site container), secrets come only from .env.prod (which is never committed).
+#
+# Networks:
+#   internal - php, scheduler, database, redis, nginx. Nothing else joins it.
+#   api      - nginx only. The site container (frontend) joins this network with the fixed address
+#              FRONTEND_IP, which is the only trusted proxy (docs/trusted-proxies.md).
+# TLS: the API is not exposed to the internet. The reverse proxy in front of the site terminates https;
+# the session cookies are issued with the Secure flag (AUTH_COOKIE_SECURE=1 below).
+
+name: serversside-prod
+
+x-php-env: &php-env
+  APP_ENV: prod
+  APP_DEBUG: "0"
+  APP_SECRET: ${APP_SECRET:?APP_SECRET is required, see .env.prod.example}
+  DATABASE_URL: postgresql://${POSTGRES_USER:-app}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@database:5432/${POSTGRES_DB:-app}?serverVersion=17&charset=utf8
+  REDIS_URL: redis://redis:6379
+  MESSENGER_TRANSPORT_DSN: doctrine://default?auto_setup=0
+  MAILER_DSN: ${MAILER_DSN:?MAILER_DSN is required, see .env.prod.example}
+  MAILER_FROM: ${MAILER_FROM:?MAILER_FROM is required, see .env.prod.example}
+  MEDIA_BASE_URL: ${MEDIA_BASE_URL:?MEDIA_BASE_URL is required, see .env.prod.example}
+  DEFAULT_URI: ${DEFAULT_URI:?DEFAULT_URI is required, see .env.prod.example}
+  # Fixed: the cookies must never be issued without Secure on a production site.
+  AUTH_COOKIE_SECURE: "1"
+  SYMFONY_TRUSTED_PROXIES: ${FRONTEND_IP:-172.30.0.10}
+
+services:
+  php:
+    image: serversside-backend-php:${APP_VERSION:-local}
+    build:
+      context: .
+      dockerfile: docker/prod/Dockerfile
+      target: php
+    restart: unless-stopped
+    environment: *php-env
+    volumes:
+      - uploads:/var/www/app/public/uploads
+    networks: [internal]
+    depends_on:
+      database:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  # Runs recurring jobs (src/Schedule.php) and asynchronous messages such as e-mails.
+  # The worker restarts every hour to release memory.
+  scheduler:
+    image: serversside-backend-php:${APP_VERSION:-local}
+    restart: unless-stopped
+    command: ["php", "bin/console", "messenger:consume", "scheduler_default", "async", "--time-limit=3600"]
+    environment: *php-env
+    networks: [internal]
+    depends_on:
+      database:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  nginx:
+    image: serversside-backend-nginx:${APP_VERSION:-local}
+    build:
+      context: .
+      dockerfile: docker/prod/Dockerfile
+      target: nginx
+    restart: unless-stopped
+    volumes:
+      - uploads:/var/www/app/public/uploads:ro
+    networks:
+      internal:
+      api:
+    depends_on:
+      - php
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/api/v1/games || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  database:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-app}
+      POSTGRES_USER: ${POSTGRES_USER:-app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+    volumes:
+      - database_data:/var/lib/postgresql/data
+    networks: [internal]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    volumes:
+      - redis_data:/data
+    networks: [internal]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  database_data:
+  redis_data:
+  uploads:
+
+networks:
+  internal: {}
+  # The site container joins this network as external: serversside_prod_api.
+  api:
+    name: serversside_prod_api
+    ipam:
+      config:
+        - subnet: ${API_SUBNET:-172.30.0.0/24}
