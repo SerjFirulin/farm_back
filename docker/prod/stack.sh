@@ -31,13 +31,15 @@ env_value() { grep -E "^$2=" "$1" | tail -n1 | cut -d= -f2- || true; }
 case "${1:-}" in
     up)
         need_files
-        echo "== 1/4 backend: build and start"
-        be up -d --build --wait
-        echo "== 2/4 migrations"
+        echo "== 1/5 backend: build and start (scheduler waits for the migrations: its queue table does not exist yet on an empty database)"
+        be up -d --build --wait database redis php nginx
+        echo "== 2/5 migrations"
         be exec -T php php bin/console doctrine:migrations:migrate --no-interaction
-        echo "== 3/4 catalog cache"
+        echo "== 3/5 catalog cache"
         be exec -T php php bin/console cache:pool:clear app.tagged_cache
-        echo "== 4/4 site and https proxy: build and start"
+        echo "== 4/5 scheduler: start after the migrations"
+        be up -d --build --wait scheduler
+        echo "== 5/5 site and https proxy: build and start"
         fe up -d --build --wait
         site=$(env_value "$FRONTEND_ENV" SITE_ADDRESS)
         port=$(env_value "$FRONTEND_ENV" HTTPS_PORT)
