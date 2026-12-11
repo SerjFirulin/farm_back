@@ -5,6 +5,10 @@ services:
       - ./app:/var/www/app
       - ./docker/php/uploads.ini:/usr/local/etc/php/conf.d/uploads.ini:ro
     working_dir: /var/www/app
+    environment:
+      # Next (the site) is the only trusted proxy: it is pinned to this address in frontend/compose.yaml.
+      # Do not widen to the whole subnet: the host reaches :8080 from the gateway 172.28.0.1.
+      SYMFONY_TRUSTED_PROXIES: 172.28.0.10
     depends_on:
       database:
         condition: service_healthy
@@ -72,3 +76,11 @@ services:
 volumes:
   database_data:
   redis_data:
+
+# Fixed subnet and name so that the frontend container can join with a pinned address (T-035).
+networks:
+  default:
+    name: serversside_api
+    ipam:
+      config:
+        - subnet: 172.28.0.0/24
