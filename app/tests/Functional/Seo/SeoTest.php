@@ -208,6 +208,64 @@ final class SeoTest extends CatalogAdminTestCase
         self::assertStringContainsString('/ru/news/'.$added.'</loc>', (string) $this->client->getResponse()->getContent(), 'Cache was reset.');
     }
 
+    public function testUntranslatedNewsIsLeftOutOfEnglishHreflangAndSitemap(): void
+    {
+        $this->configureSite();
+        $translated = $this->createNews([]);
+        $untranslated = $this->createNews(['title' => ['ru' => 'Итоги осады', 'en' => 'Siege results'], 'content' => ['ru' => 'Текст']]);
+        $onlyContent = $this->createNews(['title' => ['ru' => 'Итоги осады'], 'content' => ['ru' => 'Текст', 'en' => 'Text']]);
+
+        foreach ([$untranslated, $onlyContent] as $id) {
+            foreach (['ru', 'en'] as $language) {
+                $this->request('GET', '/api/v1/seo?page=news_item&id='.$id, headers: ['Accept-Language' => $language]);
+                $seo = $this->data();
+                self::assertSame('https://example.com/ru/news/'.$id, $seo['canonical_url'], $language);
+                self::assertSame([
+                    ['hreflang' => 'ru', 'url' => 'https://example.com/ru/news/'.$id],
+                    ['hreflang' => 'x-default', 'url' => 'https://example.com/ru/news/'.$id],
+                ], $seo['alternates'], $language);
+            }
+        }
+
+        $this->request('GET', '/api/v1/seo?page=news_item&id='.$translated, headers: ['Accept-Language' => 'en']);
+        self::assertSame('https://example.com/en/news/'.$translated, $this->data()['canonical_url']);
+        self::assertSame(['ru', 'en', 'x-default'], $this->hreflangs());
+
+        $xml = $this->sitemap();
+        self::assertStringContainsString('<loc>https://example.com/ru/news/'.$untranslated.'</loc>', $xml);
+        self::assertStringNotContainsString('/en/news/'.$untranslated.'<', $xml);
+        self::assertStringNotContainsString('/en/news/'.$untranslated.'"', $xml);
+        self::assertStringNotContainsString('/en/news/'.$onlyContent.'<', $xml);
+        self::assertStringContainsString('<loc>https://example.com/en/news/'.$translated.'</loc>', $xml);
+        self::assertStringContainsString('hreflang="en" href="https://example.com/en/news/'.$translated.'"', $xml);
+    }
+
+    public function testAddingAndRemovingTranslationChangesSeoAndSitemapAtOnce(): void
+    {
+        $this->configureSite();
+        $russian = ['title' => ['ru' => 'Итоги осады'], 'content' => ['ru' => 'Текст'], 'status' => 'published'];
+        $id = $this->createNews($russian);
+        $url = '/api/v1/seo?page=news_item&id='.$id;
+
+        $this->request('GET', $url, headers: ['Accept-Language' => 'en']);
+        self::assertSame('https://example.com/ru/news/'.$id, $this->data()['canonical_url']);
+        self::assertStringNotContainsString('/en/news/'.$id.'<', $this->sitemap());
+
+        $this->admin('PUT', '/api/v1/admin/news/'.$id, [...$russian, 'title' => ['ru' => 'Итоги осады', 'en' => 'Siege results'], 'content' => ['ru' => 'Текст', 'en' => 'Text']]);
+        self::assertResponseIsSuccessful();
+        $this->request('GET', $url, headers: ['Accept-Language' => 'en']);
+        self::assertSame('https://example.com/en/news/'.$id, $this->data()['canonical_url']);
+        self::assertSame(['ru', 'en', 'x-default'], $this->hreflangs());
+        self::assertStringContainsString('<loc>https://example.com/en/news/'.$id.'</loc>', $this->sitemap());
+
+        $this->admin('PUT', '/api/v1/admin/news/'.$id, $russian);
+        self::assertResponseIsSuccessful();
+        $this->request('GET', $url, headers: ['Accept-Language' => 'en']);
+        self::assertSame('https://example.com/ru/news/'.$id, $this->data()['canonical_url']);
+        self::assertSame(['ru', 'x-default'], $this->hreflangs());
+        self::assertStringNotContainsString('/en/news/'.$id.'<', $this->sitemap());
+    }
+
     public function testAdminListPaginatesAndFiltersByPageType(): void
     {
         $gameId = $this->createGame();
@@ -350,6 +408,25 @@ final class SeoTest extends CatalogAdminTestCase
         self::assertResponseStatusCodeSame(201);
 
         return $this->intAt($this->data(), 'id');
+    }
+
+    /**
+     * @return list<mixed>
+     */
+    private function hreflangs(): array
+    {
+        $alternates = $this->data()['alternates'];
+        self::assertIsArray($alternates);
+
+        return array_column($alternates, 'hreflang');
+    }
+
+    private function sitemap(): string
+    {
+        $this->request('GET', '/api/v1/seo/sitemap.xml');
+        self::assertResponseIsSuccessful();
+
+        return (string) $this->client->getResponse()->getContent();
     }
 
     private function configureSite(): void
