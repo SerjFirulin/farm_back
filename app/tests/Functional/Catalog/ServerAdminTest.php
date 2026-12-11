@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tests\Functional\Catalog;
 
+use PHPUnit\Framework\Attributes\DataProvider;
+
 final class ServerAdminTest extends CatalogAdminTestCase
 {
     public function testCreateWithTemplateAndCustomAttributes(): void
@@ -21,6 +23,7 @@ final class ServerAdminTest extends CatalogAdminTestCase
             'online' => 1200,
             'max_online' => 3000,
             'opening_date' => '2026-11-27',
+            'opening_time' => '21:00',
             'attributes' => [
                 ['key' => 'modes', 'value' => ['pvp', 'pve']],
                 ['key' => 'chronicles', 'value' => 'high-five'],
@@ -35,6 +38,7 @@ final class ServerAdminTest extends CatalogAdminTestCase
         $server = $this->data();
         self::assertSame(250, $server['likes_count']);
         self::assertSame('2026-11-27', $server['opening_date']);
+        self::assertSame('21:00', $server['opening_time']);
         self::assertSame(['ru' => 'Описание', 'en' => 'Description'], $server['description']);
         self::assertTrue($server['is_active']);
         self::assertSame([
@@ -172,13 +176,105 @@ final class ServerAdminTest extends CatalogAdminTestCase
         self::assertResponseIsSuccessful();
     }
 
+    public function testEmptyOpeningDateIsRejected(): void
+    {
+        $gameId = $this->createGame();
+
+        $this->admin('POST', '/api/v1/admin/servers', ['game_id' => $gameId, 'name' => 'S', 'url' => 'u', 'opening_date' => '', 'opening_time' => '13:00']);
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertSame('validation_failed', $this->errorCode());
+        self::assertSame(['opening_date'], $this->violationFields());
+    }
+
     public function testRejectsNegativeCounters(): void
     {
         $gameId = $this->createGame();
 
-        $this->admin('POST', '/api/v1/admin/servers', ['game_id' => $gameId, 'name' => 'S', 'url' => 'u', 'online' => -1, 'opening_date' => '2026-13-01']);
+        $this->admin('POST', '/api/v1/admin/servers', ['game_id' => $gameId, 'name' => 'S', 'url' => 'u', 'online' => -1, 'opening_date' => '2026-13-01', 'opening_time' => '10:00']);
 
         self::assertResponseStatusCodeSame(422);
         self::assertSame(['online', 'opening_date'], $this->violationFields());
+    }
+
+    public function testOpeningTimeIsSavedReturnedAndCanBeSentBack(): void
+    {
+        $gameId = $this->createGame();
+
+        $this->admin('POST', '/api/v1/admin/servers', ['game_id' => $gameId, 'name' => 'Scryde', 'url' => 'https://example.com', 'opening_date' => '2026-12-18', 'opening_time' => '00:05']);
+        self::assertResponseStatusCodeSame(201);
+        $created = $this->data();
+        self::assertSame(['2026-12-18', '00:05'], [$created['opening_date'], $created['opening_time']]);
+
+        $this->admin('PUT', '/api/v1/admin/servers/'.$this->intAt($created, 'id'), ['opening_time' => '23:59'] + $created);
+        self::assertResponseIsSuccessful();
+
+        $this->admin('GET', '/api/v1/admin/servers/'.$this->intAt($created, 'id'));
+        self::assertSame(['2026-12-18', '23:59'], [$this->data()['opening_date'], $this->data()['opening_time']]);
+
+        $this->admin('PUT', '/api/v1/admin/servers/'.$this->intAt($created, 'id'), ['opening_date' => null, 'opening_time' => null] + $created);
+        self::assertResponseIsSuccessful();
+        self::assertSame([null, null], [$this->data()['opening_date'], $this->data()['opening_time']]);
+    }
+
+    public function testOpeningDateRequiresTimeOnCreateAndUpdate(): void
+    {
+        $gameId = $this->createGame();
+        $serverId = $this->createServer($gameId);
+
+        $this->admin('POST', '/api/v1/admin/servers', ['game_id' => $gameId, 'name' => 'S', 'url' => 'u', 'opening_date' => '2026-12-18']);
+        self::assertResponseStatusCodeSame(422);
+        self::assertSame('validation_failed', $this->errorCode());
+        self::assertSame([['field' => 'opening_time', 'message' => 'This value should not be blank.']], $this->violations());
+
+        $this->admin('PUT', '/api/v1/admin/servers/'.$serverId, ['name' => 'S', 'url' => 'u', 'opening_date' => '2026-12-18', 'opening_time' => null]);
+        self::assertResponseStatusCodeSame(422);
+        self::assertSame(['opening_time'], $this->violationFields());
+
+        $this->admin('PUT', '/api/v1/admin/servers/'.$serverId, ['name' => 'S', 'url' => 'u', 'opening_time' => '13:00']);
+        self::assertResponseStatusCodeSame(422);
+        self::assertSame(['opening_date'], $this->violationFields());
+
+        $this->admin('GET', '/api/v1/admin/servers?game_id='.$gameId);
+        self::assertSame(['Scryde'], array_column($this->data(), 'name'), 'No server is created.');
+        $this->admin('GET', '/api/v1/admin/servers/'.$serverId);
+        self::assertSame([null, null], [$this->data()['opening_date'], $this->data()['opening_time']], 'Rejected change is not saved.');
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function invalidOpeningTimes(): iterable
+    {
+        yield 'one-digit hour' => ['9:00'];
+        yield 'hour 24' => ['24:00'];
+        yield 'minute 60' => ['12:60'];
+        yield 'with seconds' => ['13:00:00'];
+        yield 'empty' => [''];
+        yield 'blank' => [' '];
+    }
+
+    #[DataProvider('invalidOpeningTimes')]
+    public function testRejectsInvalidOpeningTime(string $openingTime): void
+    {
+        $gameId = $this->createGame();
+
+        $this->admin('POST', '/api/v1/admin/servers', ['game_id' => $gameId, 'name' => 'S', 'url' => 'u', 'opening_date' => '2026-12-18', 'opening_time' => $openingTime]);
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertSame('validation_failed', $this->errorCode());
+        self::assertSame(['opening_time'], array_values(array_unique($this->violationFields())));
+    }
+
+    /**
+     * @return list<mixed>
+     */
+    private function violations(): array
+    {
+        $json = $this->json();
+        self::assertIsArray($json['error'] ?? null);
+        self::assertIsArray($json['error']['violations'] ?? null);
+
+        return array_values($json['error']['violations']);
     }
 }
