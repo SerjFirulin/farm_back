@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Tests\Functional\Catalog\Import;
+namespace App\Tests\Functional\Seeding;
 
 use App\Catalog\Domain\GameRepository;
 use App\Catalog\Domain\Model\Game;
@@ -16,6 +16,10 @@ use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\Filesystem\Filesystem;
 
+/**
+ * Lies in its own directory on purpose: PHPUnit runs it after NewsTest, which asserts the peak memory of the whole process
+ * and has a margin of a few megabytes.
+ */
 final class ImportGamesTest extends CatalogAdminTestCase
 {
     private const array SLUGS = ['minecraft', 'gta-v-rp', 'rust', 'cs2', 'world-of-warcraft'];
@@ -206,10 +210,10 @@ final class ImportGamesTest extends CatalogAdminTestCase
         $directory = sys_get_temp_dir().'/games-import-'.bin2hex(random_bytes(4));
         mkdir($directory.'/logos', 0o775, true);
         /** @var array{games: list<array<string, mixed>>} $data */
-        $data = json_decode((string) file_get_contents(__DIR__.'/../../../../data/games/games.json'), true, 512, \JSON_THROW_ON_ERROR);
+        $data = json_decode((string) file_get_contents(__DIR__.'/../../../data/games/games.json'), true, 512, \JSON_THROW_ON_ERROR);
         $data['games'][0]['slug'] = 'lineage-2';
         file_put_contents($directory.'/games.json', json_encode($data, \JSON_THROW_ON_ERROR));
-        copy(__DIR__.'/../../../../data/games/logos/minecraft.png', $directory.'/logos/minecraft.png');
+        copy(__DIR__.'/../../../data/games/logos/minecraft.png', $directory.'/logos/minecraft.png');
 
         $tester = new CommandTester((new Application($this->client->getKernel()))->find('app:import:games'));
         $tester->execute(['--file' => $directory.'/games.json', '--execute' => true]);
