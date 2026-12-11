@@ -268,6 +268,31 @@ final class SeoTest extends CatalogAdminTestCase
         self::assertSame('Lineage 2', $this->data()['h1']);
     }
 
+    public function testSlugIsIgnoredForPagesWithoutGame(): void
+    {
+        $this->configureSite();
+        $this->createGame();
+
+        foreach (['home', 'news'] as $page) {
+            $this->request('GET', '/api/v1/seo?page='.$page);
+            self::assertResponseIsSuccessful();
+            $expected = $this->data();
+
+            foreach (['a:b', 'a%2Fb', 'a%7Bb', 'abc', 'lineage-2'] as $slug) {
+                $this->request('GET', \sprintf('/api/v1/seo?page=%s&slug=%s', $page, $slug));
+                self::assertResponseIsSuccessful($page.' '.$slug);
+                self::assertSame($expected, $this->data(), $page.' '.$slug);
+            }
+        }
+
+        $this->request('GET', '/api/v1/seo?page=game&slug=a:b');
+        self::assertResponseStatusCodeSame(404);
+
+        $this->request('GET', '/api/v1/seo?page=game&slug=lineage-2');
+        self::assertResponseIsSuccessful();
+        self::assertSame('Lineage 2', $this->data()['h1']);
+    }
+
     public function testSitemapAndRobots(): void
     {
         $this->request('GET', '/api/v1/seo/sitemap.xml');
