@@ -1,0 +1,12 @@
+# AI-assistant files: kept locally, never committed (T-064)
+CLAUDE.md
+AGENTS.md
+BACKEND_NOTES.md
+.claude/
+
+# Real server settings and secrets (the *.example templates stay tracked)
+/.env
+/.env.*
+!/.env.*.example
+.env.local
+.env.*.local
