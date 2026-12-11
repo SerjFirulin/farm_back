@@ -10,5 +10,6 @@
         <field name="online" type="integer"/>
         <field name="maxOnline" column="max_online" type="integer" nullable="true"/>
         <field name="openingDate" column="opening_date" type="date_immutable" nullable="true"/>
+        <field name="openingTime" column="opening_time" type="time_immutable" nullable="true"/>
     </embeddable>
 </doctrine-mapping>
