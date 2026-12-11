@@ -45,7 +45,7 @@ final class SeoController extends ApiController
             return $this->data($this->seo->chronicleSeo($query->slug ?? '', $query->chronicle ?? '', $query->listPage, $this->locale->current()));
         }
 
-        return $this->data($this->seo->seo($query->pageType(), $query->slug, $this->locale->current()));
+        return $this->data($this->seo->seo($query->pageType(), $query->slug, $this->locale->current(), $query->listPage));
     }
 
     #[OA\Response(response: 200, description: 'sitemap.xml; 404 until the site URL is set in the settings.', content: new OA\MediaType(mediaType: 'application/xml', schema: new OA\Schema(type: 'string')))]

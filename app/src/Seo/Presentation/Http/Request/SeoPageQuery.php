@@ -9,7 +9,8 @@ use Symfony\Component\Validator\Constraints as Assert;
 
 /**
  * ?page=home | news | game&slug=lineage-2 | chronicle&slug=lineage-2&chronicle=interlude&list_page=2 | news_item&id=5.
- * "page" is the page type, so the page number of the chronicle server list is "list_page".
+ * news&list_page=2 is the second page of the news list.
+ * "page" is the page type, so the page number of the chronicle server list or the news list is "list_page".
  */
 final readonly class SeoPageQuery
 {

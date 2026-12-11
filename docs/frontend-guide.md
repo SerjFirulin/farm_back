@@ -370,7 +370,7 @@ HTML, который слишком дорого разбирать или ко�
 
 ### SEO
 
-`GET /api/v1/seo?page=home|news|game|chronicle|news_item` (для `game` добавьте `&slug=...`, для `chronicle` — `&slug=...&chronicle=...&list_page=...`, для `news_item` — `&id=...`) → `meta_title`, `meta_description`, `meta_keywords`, `h1`, `canonical_url`, `robots`, `og_title`, `og_description`, `og_image_url`, `og_image_width`, `og_image_height`, `site_name`, `og_locale`, `og_locale_alternates`, `alternates`.
+`GET /api/v1/seo?page=home|news|game|chronicle|news_item` (для `game` добавьте `&slug=...`, для `chronicle` — `&slug=...&chronicle=...&list_page=...`, для `news` — по желанию `&list_page=...`, для `news_item` — `&id=...`; со `list_page` ≥ 2 у `chronicle` и `news` `meta_title` и `og_title` получают « — страница N» / « — page N», `canonical_url` ведёт на саму страницу (`/{язык}/news?page=N`, даже при ручном canonical), `alternates` и `og_locale_alternates` пустые; `list_page` 1 или без него — прежний ответ) → `meta_title`, `meta_description`, `meta_keywords`, `h1`, `canonical_url`, `robots`, `og_title`, `og_description`, `og_image_url`, `og_image_width`, `og_image_height`, `site_name`, `og_locale`, `og_locale_alternates`, `alternates`.
 
 ```html
 <title>{meta_title}</title>
