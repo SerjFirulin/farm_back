@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Catalog\Presentation\Http\Response;
 
 use App\Catalog\Domain\Model\ServerGroup;
+use App\Catalog\Domain\Model\ServerGroupDisplayMode;
 use App\Catalog\Domain\Model\ServerGroupSortMode;
 
 final readonly class ServerGroupView
@@ -21,6 +22,7 @@ final readonly class ServerGroupView
         public bool $isActive,
         public ?int $serversLimit,
         public ServerGroupSortMode $sortMode,
+        public ServerGroupDisplayMode $displayMode,
         public \DateTimeImmutable $createdAt,
         public \DateTimeImmutable $updatedAt,
     ) {
@@ -37,6 +39,7 @@ final readonly class ServerGroupView
             $group->isActive(),
             $group->serversLimit(),
             $group->sortMode(),
+            $group->displayMode(),
             $group->createdAt(),
             $group->updatedAt(),
         );

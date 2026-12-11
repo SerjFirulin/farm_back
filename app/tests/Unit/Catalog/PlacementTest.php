@@ -12,6 +12,7 @@ use App\Catalog\Domain\Model\PlacementTerms;
 use App\Catalog\Domain\Model\PlacementType;
 use App\Catalog\Domain\Model\Server;
 use App\Catalog\Domain\Model\ServerGroup;
+use App\Catalog\Domain\Model\ServerGroupDisplayMode;
 use App\Catalog\Domain\Model\ServerGroupSortMode;
 use App\Catalog\Domain\Model\ServerProfile;
 use App\Shared\Domain\Exception\DomainRuleViolation;
@@ -93,6 +94,6 @@ final class PlacementTest extends TestCase
 
     private function group(Game $game): ServerGroup
     {
-        return new ServerGroup($game, 'upcoming', new LocalizedText(['ru' => 'Скоро']), 0, true, null, ServerGroupSortMode::CreatedAt, $this->now);
+        return new ServerGroup($game, 'upcoming', new LocalizedText(['ru' => 'Скоро']), 0, true, null, ServerGroupSortMode::CreatedAt, ServerGroupDisplayMode::List, $this->now);
     }
 }

@@ -107,6 +107,60 @@ final class ServerGroupAdminTest extends CatalogAdminTestCase
         yield 'number' => [1];
     }
 
+    public function testDisplayModeIsSavedAndDefaultsToList(): void
+    {
+        $gameId = $this->createGame();
+        $body = ['code' => 'league', 'title' => ['ru' => 'Старт лиги']];
+
+        $this->admin('POST', '/api/v1/admin/server-groups', ['game_id' => $gameId] + $body);
+        self::assertResponseStatusCodeSame(201);
+        self::assertSame('list', $this->data()['display_mode']);
+        $uri = '/api/v1/admin/server-groups/'.$this->intAt($this->data(), 'id');
+
+        foreach ([$this->adminToken, $this->administratorToken()] as $index => $token) {
+            $mode = ['cards', 'list'][$index];
+            $this->request('PUT', $uri, $body + ['display_mode' => $mode], $token);
+            self::assertResponseIsSuccessful();
+            self::assertSame($mode, $this->data()['display_mode']);
+
+            $this->request('GET', $uri, token: $token);
+            self::assertSame($mode, $this->data()['display_mode']);
+        }
+
+        $this->admin('PUT', $uri, $body + ['display_mode' => 'cards']);
+        $this->admin('GET', '/api/v1/admin/server-groups?game_id='.$gameId);
+        self::assertSame(['cards'], array_column($this->data(), 'display_mode'));
+
+        $this->admin('PUT', $uri, $body);
+        self::assertResponseIsSuccessful();
+        self::assertSame('list', $this->data()['display_mode'], 'PUT replaces the group, omitted fields get their defaults.');
+
+        $this->admin('POST', '/api/v1/admin/server-groups', ['game_id' => $gameId, 'code' => 'cards', 'display_mode' => 'cards'] + $body);
+        self::assertResponseStatusCodeSame(201);
+        self::assertSame('cards', $this->data()['display_mode']);
+    }
+
+    #[DataProvider('invalidSortModes')]
+    public function testRejectsInvalidDisplayMode(mixed $displayMode): void
+    {
+        $gameId = $this->createGame();
+        $body = ['code' => 'league', 'title' => ['ru' => 'Старт лиги']];
+        $this->admin('POST', '/api/v1/admin/server-groups', ['game_id' => $gameId, 'display_mode' => 'cards'] + $body);
+        $uri = '/api/v1/admin/server-groups/'.$this->intAt($this->data(), 'id');
+
+        $this->admin('POST', '/api/v1/admin/server-groups', ['game_id' => $gameId, 'code' => 'other', 'display_mode' => $displayMode] + $body);
+        self::assertResponseStatusCodeSame(422);
+        self::assertSame('validation_failed', $this->errorCode());
+        self::assertSame(['display_mode'], $this->violationFields());
+
+        $this->admin('PUT', $uri, ['display_mode' => $displayMode] + $body);
+        self::assertResponseStatusCodeSame(422);
+        self::assertSame(['display_mode'], $this->violationFields());
+
+        $this->admin('GET', $uri);
+        self::assertSame('cards', $this->data()['display_mode']);
+    }
+
     public function testCodeIsUniqueWithinGame(): void
     {
         $lineage = $this->createGame('lineage-2');

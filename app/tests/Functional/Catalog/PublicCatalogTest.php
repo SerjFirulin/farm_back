@@ -315,6 +315,46 @@ final class PublicCatalogTest extends CatalogAdminTestCase
         ], $server['attributes']);
     }
 
+    public function testCatalogGroupHasDisplayModeAndFullDescription(): void
+    {
+        $gameId = $this->createGame();
+        $this->admin('POST', '/api/v1/admin/server-groups', ['game_id' => $gameId, 'code' => 'league', 'title' => ['ru' => 'Лига'], 'position' => 0, 'display_mode' => 'cards']);
+        self::assertResponseStatusCodeSame(201);
+        $cardsId = $this->intAt($this->data(), 'id');
+        $listId = $this->group($gameId, 'plain', 1);
+
+        $ru = str_repeat("Строка описания с переносами\n", 120).'https://example.com/a?b=1 <script>alert(1)</script>';
+        $en = str_repeat("Description line\n\n", 200).'https://example.com/en';
+        self::assertGreaterThan(3000, mb_strlen($ru));
+        self::assertGreaterThan(3000, mb_strlen($en));
+        $serverId = $this->server($gameId, 'рое 2', ['description' => ['ru' => $ru, 'en' => $en]]);
+        $this->placement($serverId, $cardsId);
+        $this->placement($serverId, $listId);
+
+        foreach (['ru' => $ru, 'en' => $en] as $locale => $expected) {
+            $this->request('GET', '/api/v1/games/lineage-2/catalog', headers: ['Accept-Language' => $locale]);
+            self::assertResponseIsSuccessful();
+            $groups = $this->data()['groups'];
+            self::assertIsArray($groups);
+            self::assertSame(['cards', 'list'], array_column($groups, 'display_mode'));
+            self::assertSame($expected, $this->firstCatalogServer()['description']);
+        }
+    }
+
+    public function testDisplayModeChangeIsVisibleAtOnce(): void
+    {
+        $gameId = $this->createGame();
+        $groupId = $this->group($gameId, 'league');
+        $this->request('GET', '/api/v1/games/lineage-2/catalog');
+        self::assertSame(['list'], array_column($this->catalogGroups(), 'display_mode'));
+
+        $this->admin('PUT', '/api/v1/admin/server-groups/'.$groupId, ['code' => 'league', 'title' => ['ru' => 'league'], 'display_mode' => 'cards']);
+        self::assertResponseIsSuccessful();
+
+        $this->request('GET', '/api/v1/games/lineage-2/catalog');
+        self::assertSame(['cards'], array_column($this->catalogGroups(), 'display_mode'));
+    }
+
     public function testAdminChangesInvalidateCache(): void
     {
         $gameId = $this->createGame();
@@ -494,6 +534,17 @@ final class PublicCatalogTest extends CatalogAdminTestCase
         $this->request('GET', '/api/v1/games/lineage-2/servers?rank=2');
         self::assertResponseIsSuccessful();
         self::assertSame(['Numeric'], array_column($this->data(), 'name'));
+    }
+
+    /**
+     * @return list<mixed>
+     */
+    private function catalogGroups(): array
+    {
+        $groups = $this->data()['groups'] ?? null;
+        self::assertIsArray($groups);
+
+        return array_values($groups);
     }
 
     /**

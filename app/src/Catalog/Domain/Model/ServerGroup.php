@@ -28,6 +28,8 @@ class ServerGroup
 
     private ServerGroupSortMode $sortMode;
 
+    private ServerGroupDisplayMode $displayMode;
+
     private \DateTimeImmutable $createdAt;
 
     private \DateTimeImmutable $updatedAt;
@@ -40,9 +42,10 @@ class ServerGroup
         bool $active,
         ?int $serversLimit,
         ServerGroupSortMode $sortMode,
+        ServerGroupDisplayMode $displayMode,
         \DateTimeImmutable $now,
     ) {
-        $this->apply($code, $title, $position, $active, $serversLimit, $sortMode);
+        $this->apply($code, $title, $position, $active, $serversLimit, $sortMode, $displayMode);
         $this->createdAt = $now;
         $this->updatedAt = $now;
     }
@@ -54,9 +57,10 @@ class ServerGroup
         bool $active,
         ?int $serversLimit,
         ServerGroupSortMode $sortMode,
+        ServerGroupDisplayMode $displayMode,
         \DateTimeImmutable $now,
     ): void {
-        $this->apply($code, $title, $position, $active, $serversLimit, $sortMode);
+        $this->apply($code, $title, $position, $active, $serversLimit, $sortMode, $displayMode);
         $this->updatedAt = $now;
     }
 
@@ -107,6 +111,11 @@ class ServerGroup
         return $this->sortMode;
     }
 
+    public function displayMode(): ServerGroupDisplayMode
+    {
+        return $this->displayMode;
+    }
+
     public function createdAt(): \DateTimeImmutable
     {
         return $this->createdAt;
@@ -117,7 +126,7 @@ class ServerGroup
         return $this->updatedAt;
     }
 
-    private function apply(string $code, LocalizedText $title, int $position, bool $active, ?int $serversLimit, ServerGroupSortMode $sortMode): void
+    private function apply(string $code, LocalizedText $title, int $position, bool $active, ?int $serversLimit, ServerGroupSortMode $sortMode, ServerGroupDisplayMode $displayMode): void
     {
         if (1 !== preg_match(self::CODE_PATTERN, $code)) {
             throw new DomainRuleViolation('invalid_group_code', 'Code must start with a latin letter and contain only lowercase letters, digits and "_" (max 64).');
@@ -137,5 +146,6 @@ class ServerGroup
         $this->active = $active;
         $this->serversLimit = $serversLimit;
         $this->sortMode = $sortMode;
+        $this->displayMode = $displayMode;
     }
 }

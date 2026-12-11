@@ -56,7 +56,7 @@ final readonly class PublicViewFactory
      */
     public function group(ServerGroup $group, array $entries, Locale $locale): CatalogGroup
     {
-        return new CatalogGroup($group->id(), $group->code(), $group->title()->resolve($locale, $this->mainLocale), $entries);
+        return new CatalogGroup($group->id(), $group->code(), $group->title()->resolve($locale, $this->mainLocale), $group->displayMode(), $entries);
     }
 
     public function server(Server $server, Locale $locale): PublicServer
