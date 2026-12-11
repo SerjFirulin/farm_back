@@ -1497,18 +1497,6 @@
                         }
                     },
                     {
-                        "name": "game_id",
-                        "in": "query",
-                        "required": false,
-                        "schema": {
-                            "type": "integer",
-                            "nullable": true,
-                            "default": null,
-                            "minimum": 0,
-                            "exclusiveMinimum": true
-                        }
-                    },
-                    {
                         "name": "search",
                         "in": "query",
                         "required": false,
@@ -1519,6 +1507,18 @@
                             "default": null,
                             "maxLength": 255,
                             "minLength": 1
+                        }
+                    },
+                    {
+                        "name": "game_id",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "nullable": true,
+                            "default": null,
+                            "minimum": 0,
+                            "exclusiveMinimum": true
                         }
                     }
                 ],
@@ -2254,7 +2254,7 @@
                         "in": "query",
                         "required": false,
                         "schema": {
-                            "title": "Case-insensitive substring of the server name.",
+                            "title": "Case-insensitive substring of the server name. Leading and trailing whitespace is ignored; whitespace only means no search.",
                             "type": "string",
                             "nullable": true,
                             "default": null,
@@ -5319,13 +5319,6 @@
             },
             "ServerListQuery": {
                 "properties": {
-                    "game_id": {
-                        "type": "integer",
-                        "nullable": true,
-                        "default": null,
-                        "minimum": 0,
-                        "exclusiveMinimum": true
-                    },
                     "search": {
                         "title": "Case-insensitive substring of the server name.",
                         "type": "string",
@@ -5333,6 +5326,13 @@
                         "default": null,
                         "maxLength": 255,
                         "minLength": 1
+                    },
+                    "game_id": {
+                        "type": "integer",
+                        "nullable": true,
+                        "default": null,
+                        "minimum": 0,
+                        "exclusiveMinimum": true
                     }
                 },
                 "type": "object"
@@ -5515,7 +5515,7 @@
             "ServerSearchQuery": {
                 "properties": {
                     "search": {
-                        "title": "Case-insensitive substring of the server name.",
+                        "title": "Case-insensitive substring of the server name. Leading and trailing whitespace is ignored; whitespace only means no search.",
                         "type": "string",
                         "nullable": true,
                         "default": null,

@@ -18,6 +18,12 @@ final class UsersDashboardAndLogTest extends CatalogAdminTestCase
         self::assertSame(['player@example.com'], array_column($this->data(), 'email'));
         $userId = $this->intAt($this->first(), 'id');
 
+        $this->request('GET', '/api/v1/admin/users?search=%20PLAYER%20', token: $root);
+        self::assertSame(['player@example.com'], array_column($this->data(), 'email'));
+
+        $this->request('GET', '/api/v1/admin/users?search=%20', token: $root);
+        self::assertCount(2, $this->data());
+
         $this->request('POST', '/api/v1/admin/users/'.$userId.'/block', token: $root);
         self::assertResponseIsSuccessful();
         self::assertTrue($this->data()['is_blocked']);

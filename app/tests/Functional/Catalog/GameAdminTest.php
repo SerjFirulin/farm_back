@@ -51,6 +51,12 @@ final class GameAdminTest extends CatalogAdminTestCase
 
         $this->admin('GET', '/api/v1/admin/games?search=craft');
         self::assertSame(['minecraft'], array_column($this->data(), 'slug'));
+
+        $this->admin('GET', '/api/v1/admin/games?search=%20craft%20');
+        self::assertSame(['minecraft'], array_column($this->data(), 'slug'));
+
+        $this->admin('GET', '/api/v1/admin/games?search=%20%20');
+        self::assertCount(3, $this->data());
     }
 
     public function testSlugMustBeUnique(): void
