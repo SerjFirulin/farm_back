@@ -240,6 +240,7 @@ final class NewsImportTest extends CatalogAdminTestCase
 
         self::assertSame(Command::FAILURE, $tester->getStatusCode());
         self::assertStringContainsString('Record 1 (bad): source_url: '.$violations->get(0)->getMessage(), $tester->getDisplay());
+        self::assertStringNotContainsString('..', $tester->getDisplay());
     }
 
     private static function tooComplexHtml(): string
