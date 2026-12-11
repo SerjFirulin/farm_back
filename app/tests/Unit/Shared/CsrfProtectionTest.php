@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Shared;
 
 use App\Shared\Presentation\Http\Security\CsrfProtection;
-use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\AssertionFailedError;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
 
@@ -28,8 +28,18 @@ final class CsrfProtectionTest extends TestCase
         yield 'OPTIONS' => ['OPTIONS'];
     }
 
-    #[DataProvider('safeMethods')]
-    public function testSafeMethodsNeedNoProof(string $method): void
+    public function testSafeMethodsNeedNoProof(): void
+    {
+        foreach (self::safeMethods() as $case => $arguments) {
+            try {
+                $this->checkSafeMethodsNeedNoProof(...$arguments);
+            } catch (AssertionFailedError $failure) {
+                self::fail('Case "'.$case.'": '.$failure->getMessage());
+            }
+        }
+    }
+
+    private function checkSafeMethodsNeedNoProof(string $method): void
     {
         self::assertTrue($this->csrf->allows(Request::create('/', $method)));
     }
@@ -46,14 +56,34 @@ final class CsrfProtectionTest extends TestCase
         yield 'unusual method' => ['PURGE'];
     }
 
-    #[DataProvider('changingMethods')]
-    public function testChangingMethodsWithoutProofAreRejected(string $method): void
+    public function testChangingMethodsWithoutProofAreRejected(): void
+    {
+        foreach (self::changingMethods() as $case => $arguments) {
+            try {
+                $this->checkChangingMethodsWithoutProofAreRejected(...$arguments);
+            } catch (AssertionFailedError $failure) {
+                self::fail('Case "'.$case.'": '.$failure->getMessage());
+            }
+        }
+    }
+
+    private function checkChangingMethodsWithoutProofAreRejected(string $method): void
     {
         self::assertFalse($this->csrf->allows(Request::create('/', $method)));
     }
 
-    #[DataProvider('changingMethods')]
-    public function testChangingMethodsWithProofAreAllowed(string $method): void
+    public function testChangingMethodsWithProofAreAllowed(): void
+    {
+        foreach (self::changingMethods() as $case => $arguments) {
+            try {
+                $this->checkChangingMethodsWithProofAreAllowed(...$arguments);
+            } catch (AssertionFailedError $failure) {
+                self::fail('Case "'.$case.'": '.$failure->getMessage());
+            }
+        }
+    }
+
+    private function checkChangingMethodsWithProofAreAllowed(string $method): void
     {
         self::assertTrue($this->csrf->allows($this->withHeaders($method, [CsrfProtection::HEADER => '1'])));
     }

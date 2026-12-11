@@ -7,7 +7,7 @@ namespace App\Tests\Unit\Catalog;
 use App\Catalog\Domain\Model\Game;
 use App\Shared\Domain\Exception\DomainRuleViolation;
 use App\Shared\Domain\LocalizedText;
-use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\AssertionFailedError;
 use PHPUnit\Framework\TestCase;
 
 final class GameTest extends TestCase
@@ -23,8 +23,18 @@ final class GameTest extends TestCase
         yield 'several parts' => ['path-of-exile-2'];
     }
 
-    #[DataProvider('validSlugs')]
-    public function testAcceptsSlug(string $slug): void
+    public function testAcceptsSlug(): void
+    {
+        foreach (self::validSlugs() as $case => $arguments) {
+            try {
+                $this->checkAcceptsSlug(...$arguments);
+            } catch (AssertionFailedError $failure) {
+                self::fail('Case "'.$case.'": '.$failure->getMessage());
+            }
+        }
+    }
+
+    private function checkAcceptsSlug(string $slug): void
     {
         self::assertSame($slug, $this->game($slug)->slug());
     }
@@ -46,12 +56,28 @@ final class GameTest extends TestCase
         yield 'cyrillic' => ['линейка'];
     }
 
-    #[DataProvider('invalidSlugs')]
-    public function testRejectsSlug(string $slug): void
+    public function testRejectsSlug(): void
     {
-        $this->expectException(DomainRuleViolation::class);
+        foreach (self::invalidSlugs() as $case => $arguments) {
+            try {
+                $this->checkRejectsSlug(...$arguments);
+            } catch (AssertionFailedError $failure) {
+                self::fail('Case "'.$case.'": '.$failure->getMessage());
+            }
+        }
+    }
 
-        $this->game($slug);
+    private function checkRejectsSlug(string $slug): void
+    {
+        try {
+            $this->game($slug);
+        } catch (DomainRuleViolation) {
+            $this->addToAssertionCount(1);
+
+            return;
+        }
+
+        self::fail('Slug "'.$slug.'" must be rejected.');
     }
 
     public function testRejectsNegativePositionOnCreateAndUpdate(): void

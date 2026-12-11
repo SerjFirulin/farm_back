@@ -6,7 +6,7 @@ namespace App\Tests\Unit\Shared;
 
 use App\Shared\Domain\Pagination\Page;
 use App\Shared\Domain\Pagination\PageRequest;
-use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\AssertionFailedError;
 use PHPUnit\Framework\TestCase;
 
 final class PaginationTest extends TestCase
@@ -22,8 +22,18 @@ final class PaginationTest extends TestCase
         yield 'maximum size' => [3, PageRequest::MAX_PER_PAGE, 200];
     }
 
-    #[DataProvider('offsets')]
-    public function testOffset(int $page, int $perPage, int $expected): void
+    public function testOffset(): void
+    {
+        foreach (self::offsets() as $case => $arguments) {
+            try {
+                $this->checkOffset(...$arguments);
+            } catch (AssertionFailedError $failure) {
+                self::fail('Case "'.$case.'": '.$failure->getMessage());
+            }
+        }
+    }
+
+    private function checkOffset(int $page, int $perPage, int $expected): void
     {
         $request = new PageRequest($page, $perPage);
 
@@ -42,12 +52,28 @@ final class PaginationTest extends TestCase
         yield 'per page above maximum' => [1, PageRequest::MAX_PER_PAGE + 1];
     }
 
-    #[DataProvider('invalidRequests')]
-    public function testRejectsOutOfRangeValues(int $page, int $perPage): void
+    public function testRejectsOutOfRangeValues(): void
     {
-        $this->expectException(\InvalidArgumentException::class);
+        foreach (self::invalidRequests() as $case => $arguments) {
+            try {
+                $this->checkRejectsOutOfRangeValues(...$arguments);
+            } catch (AssertionFailedError $failure) {
+                self::fail('Case "'.$case.'": '.$failure->getMessage());
+            }
+        }
+    }
 
-        new PageRequest($page, $perPage);
+    private function checkRejectsOutOfRangeValues(int $page, int $perPage): void
+    {
+        try {
+            new PageRequest($page, $perPage);
+        } catch (\InvalidArgumentException) {
+            $this->addToAssertionCount(1);
+
+            return;
+        }
+
+        self::fail('Page '.$page.' with '.$perPage.' per page must be rejected.');
     }
 
     public function testPageKeepsItemsTotalAndRequest(): void

@@ -10,7 +10,7 @@ use App\Catalog\Domain\Model\ServerGroupDisplayMode;
 use App\Catalog\Domain\Model\ServerGroupSortMode;
 use App\Shared\Domain\Exception\DomainRuleViolation;
 use App\Shared\Domain\LocalizedText;
-use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\AssertionFailedError;
 use PHPUnit\Framework\TestCase;
 
 final class ServerGroupTest extends TestCase
@@ -59,8 +59,18 @@ final class ServerGroupTest extends TestCase
         yield 'too long' => [str_repeat('a', 65)];
     }
 
-    #[DataProvider('invalidCodes')]
-    public function testRejectsInvalidCode(string $code): void
+    public function testRejectsInvalidCode(): void
+    {
+        foreach (self::invalidCodes() as $case => $arguments) {
+            try {
+                $this->checkRejectsInvalidCode(...$arguments);
+            } catch (AssertionFailedError $failure) {
+                self::fail('Case "'.$case.'": '.$failure->getMessage());
+            }
+        }
+    }
+
+    private function checkRejectsInvalidCode(string $code): void
     {
         $this->assertViolation('invalid_group_code', fn () => $this->group($code));
     }
@@ -75,8 +85,18 @@ final class ServerGroupTest extends TestCase
         $this->assertViolation('invalid_position', fn () => $this->group('top', -1));
     }
 
-    #[DataProvider('invalidLimits')]
-    public function testRejectsLimitBelowOne(int $limit): void
+    public function testRejectsLimitBelowOne(): void
+    {
+        foreach (self::invalidLimits() as $case => $arguments) {
+            try {
+                $this->checkRejectsLimitBelowOne(...$arguments);
+            } catch (AssertionFailedError $failure) {
+                self::fail('Case "'.$case.'": '.$failure->getMessage());
+            }
+        }
+    }
+
+    private function checkRejectsLimitBelowOne(int $limit): void
     {
         $this->assertViolation('invalid_servers_limit', fn () => $this->group('top', 1, true, $limit));
     }

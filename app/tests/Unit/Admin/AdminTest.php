@@ -8,7 +8,7 @@ use App\Admin\Domain\Model\Admin;
 use App\Admin\Domain\Model\AdminRole;
 use App\Feedback\Domain\Model\FeedbackMessage;
 use App\Feedback\Domain\Model\FeedbackStatus;
-use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\AssertionFailedError;
 use PHPUnit\Framework\TestCase;
 
 final class AdminTest extends TestCase
@@ -57,8 +57,18 @@ final class AdminTest extends TestCase
         yield 'empty' => [''];
     }
 
-    #[DataProvider('unknownRoles')]
-    public function testUnknownRoleIsNotAccepted(string $value): void
+    public function testUnknownRoleIsNotAccepted(): void
+    {
+        foreach (self::unknownRoles() as $case => $arguments) {
+            try {
+                $this->checkUnknownRoleIsNotAccepted(...$arguments);
+            } catch (AssertionFailedError $failure) {
+                self::fail('Case "'.$case.'": '.$failure->getMessage());
+            }
+        }
+    }
+
+    private function checkUnknownRoleIsNotAccepted(string $value): void
     {
         self::assertNull(AdminRole::tryFrom($value));
     }

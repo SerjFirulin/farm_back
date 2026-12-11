@@ -6,6 +6,7 @@ namespace App\Tests\Functional\News;
 
 use App\Tests\Functional\Catalog\CatalogAdminTestCase;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 
 final class NewsTest extends CatalogAdminTestCase
 {
@@ -358,6 +359,11 @@ final class NewsTest extends CatalogAdminTestCase
         self::assertSame($content, $this->data()['content'], 'The stored text is not changed.');
     }
 
+    /**
+     * Runs in its own process: the check is about the peak memory of the whole process, which otherwise depends on
+     * how many tests ran before it and sits close to the 128 MB limit.
+     */
+    #[RunInSeparateProcess]
     public function testPublicListDoesNotCarryTextsAndIsSmall(): void
     {
         $text = str_repeat('Я😀<&>"\'', 14000);

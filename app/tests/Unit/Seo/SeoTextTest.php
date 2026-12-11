@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Seo;
 
 use App\Seo\Application\Public\SeoText;
-use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\AssertionFailedError;
 use PHPUnit\Framework\TestCase;
 
 final class SeoTextTest extends TestCase
@@ -40,8 +40,18 @@ final class SeoTextTest extends TestCase
         yield 'empty html' => ['<p> </p>', ''];
     }
 
-    #[DataProvider('bodies')]
-    public function testFromBody(string $body, string $expected): void
+    public function testFromBody(): void
+    {
+        foreach (self::bodies() as $case => $arguments) {
+            try {
+                $this->checkFromBody(...$arguments);
+            } catch (AssertionFailedError $failure) {
+                self::fail('Case "'.$case.'": '.$failure->getMessage());
+            }
+        }
+    }
+
+    private function checkFromBody(string $body, string $expected): void
     {
         self::assertSame($expected, SeoText::fromBody($body));
     }

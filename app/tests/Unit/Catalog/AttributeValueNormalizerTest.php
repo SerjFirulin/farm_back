@@ -10,7 +10,7 @@ use App\Catalog\Domain\Model\AttributeField;
 use App\Catalog\Domain\Model\AttributeOption;
 use App\Catalog\Domain\Model\AttributeType;
 use App\Shared\Domain\LocalizedText;
-use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\AssertionFailedError;
 use PHPUnit\Framework\TestCase;
 
 final class AttributeValueNormalizerTest extends TestCase
@@ -33,8 +33,18 @@ final class AttributeValueNormalizerTest extends TestCase
         yield 'empty multi select list' => [AttributeType::MultiSelect, [], []];
     }
 
-    #[DataProvider('acceptedValues')]
-    public function testAcceptsValueOfItsType(AttributeType $type, mixed $raw, mixed $expected): void
+    public function testAcceptsValueOfItsType(): void
+    {
+        foreach (self::acceptedValues() as $case => $arguments) {
+            try {
+                $this->checkAcceptsValueOfItsType(...$arguments);
+            } catch (AssertionFailedError $failure) {
+                self::fail('Case "'.$case.'": '.$failure->getMessage());
+            }
+        }
+    }
+
+    private function checkAcceptsValueOfItsType(AttributeType $type, mixed $raw, mixed $expected): void
     {
         $result = AttributeValueNormalizer::normalize($type, $raw, $this->field($type));
 
@@ -75,8 +85,18 @@ final class AttributeValueNormalizerTest extends TestCase
         yield 'multi select with non-string' => [AttributeType::MultiSelect, [1]];
     }
 
-    #[DataProvider('rejectedValues')]
-    public function testRejectsOtherValuesWithMessage(AttributeType $type, mixed $raw): void
+    public function testRejectsOtherValuesWithMessage(): void
+    {
+        foreach (self::rejectedValues() as $case => $arguments) {
+            try {
+                $this->checkRejectsOtherValuesWithMessage(...$arguments);
+            } catch (AssertionFailedError $failure) {
+                self::fail('Case "'.$case.'": '.$failure->getMessage());
+            }
+        }
+    }
+
+    private function checkRejectsOtherValuesWithMessage(AttributeType $type, mixed $raw): void
     {
         $result = AttributeValueNormalizer::normalize($type, $raw, $this->field($type));
 

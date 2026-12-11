@@ -9,7 +9,7 @@ use App\Catalog\Domain\Model\AttributeOption;
 use App\Catalog\Domain\Model\AttributeType;
 use App\Shared\Domain\Exception\DomainRuleViolation;
 use App\Shared\Domain\LocalizedText;
-use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\AssertionFailedError;
 use PHPUnit\Framework\TestCase;
 
 final class AttributeFieldTest extends TestCase
@@ -29,8 +29,18 @@ final class AttributeFieldTest extends TestCase
         yield 'too long' => [str_repeat('a', 65)];
     }
 
-    #[DataProvider('invalidKeys')]
-    public function testRejectsInvalidKey(string $key): void
+    public function testRejectsInvalidKey(): void
+    {
+        foreach (self::invalidKeys() as $case => $arguments) {
+            try {
+                $this->checkRejectsInvalidKey(...$arguments);
+            } catch (AssertionFailedError $failure) {
+                self::fail('Case "'.$case.'": '.$failure->getMessage());
+            }
+        }
+    }
+
+    private function checkRejectsInvalidKey(string $key): void
     {
         $this->assertViolation('invalid_attribute_key', fn () => $this->text($key));
     }
@@ -131,8 +141,18 @@ final class AttributeFieldTest extends TestCase
         yield 'dot' => ['x1.5'];
     }
 
-    #[DataProvider('invalidOptionValues')]
-    public function testRejectsInvalidOptionValue(string $value): void
+    public function testRejectsInvalidOptionValue(): void
+    {
+        foreach (self::invalidOptionValues() as $case => $arguments) {
+            try {
+                $this->checkRejectsInvalidOptionValue(...$arguments);
+            } catch (AssertionFailedError $failure) {
+                self::fail('Case "'.$case.'": '.$failure->getMessage());
+            }
+        }
+    }
+
+    private function checkRejectsInvalidOptionValue(string $value): void
     {
         $this->assertViolation('invalid_attribute_option', fn () => $this->option($value));
     }
@@ -149,8 +169,18 @@ final class AttributeFieldTest extends TestCase
         yield 'mixed' => ['x5-pvp_2'];
     }
 
-    #[DataProvider('validOptionValues')]
-    public function testAcceptsValidOptionValue(string $value): void
+    public function testAcceptsValidOptionValue(): void
+    {
+        foreach (self::validOptionValues() as $case => $arguments) {
+            try {
+                $this->checkAcceptsValidOptionValue(...$arguments);
+            } catch (AssertionFailedError $failure) {
+                self::fail('Case "'.$case.'": '.$failure->getMessage());
+            }
+        }
+    }
+
+    private function checkAcceptsValidOptionValue(string $value): void
     {
         self::assertSame($value, $this->option($value)->value);
     }
