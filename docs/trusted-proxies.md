@@ -17,9 +17,9 @@
 nginx перед PHP не прокси: он передаёт запрос по fastcgi и не меняет `X-Forwarded-For`, `REMOTE_ADDR` равен адресу того, кто
 открыл соединение с nginx (Next или хост). Поэтому nginx в доверенные добавлять не нужно.
 
-Переменная только задана в окружении. Подключить её к `framework.trusted_proxies` и ограничить заголовки (`X-Forwarded-For`)
-нужно в коде бэкенда (`config/packages/framework.yaml`, подзадача П2 тикета T-035). Symfony читает её как
-`%env(default::SYMFONY_TRUSTED_PROXIES)%`.
+Переменная подключена в pp/config/packages/framework.yaml: 	rusted_proxies: '%env(default::SYMFONY_TRUSTED_PROXIES)%',
+	rusted_headers: ['x-forwarded-for']. Остальные заголовки (X-Forwarded-Proto, X-Forwarded-Host) не доверяются. Пустая или
+не заданная переменная означает, что не доверяем никому. В тестовом окружении доверенный прокси задан литералом 10.0.0.10`n(тесты: 	ests/Functional/Shared/ClientIpRateLimitTest.php).
 
 До T-035: и Next (`host.docker.internal:8080`), и хост видели адрес шлюза `172.18.0.1` и были неразличимы.
 
