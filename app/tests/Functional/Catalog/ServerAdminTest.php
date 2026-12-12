@@ -287,6 +287,15 @@ final class ServerAdminTest extends CatalogAdminTestCase
         yield 'file' => ['file:///etc/passwd'];
         yield 'ftp' => ['ftp://example.com'];
         yield 'scheme without slashes' => ['mailto:a@example.com'];
+        yield 'protocol-relative' => ['//evil.example'];
+        yield 'protocol-relative with path' => ['//evil.example/path?a=1'];
+        yield 'protocol-relative after spaces' => ['   //evil.example'];
+        yield 'protocol-relative after control character' => ["\x01//evil.example"];
+        yield 'protocol-relative with tab inside' => ["/\t/evil.example"];
+        yield 'protocol-relative with line break inside' => ["/\n/evil.example"];
+        yield 'double backslash' => ['\\\\evil.example'];
+        yield 'slash and backslash' => ['/\\evil.example'];
+        yield 'backslash and slash' => ['\\/evil.example'];
     }
 
     #[DataProvider('forbiddenUrls')]
@@ -326,6 +335,8 @@ final class ServerAdminTest extends CatalogAdminTestCase
         yield 'ip with port' => ['1.2.3.4:7777', '1.2.3.4:7777'];
         yield 'host with port and path' => ['mc.example.com:25565/info', 'mc.example.com:25565/info'];
         yield 'host without scheme' => ['example.com', 'example.com'];
+        yield 'host with path and slashes inside' => ['example.com//path', 'example.com//path'];
+        yield 'single slash path' => ['/path/x', '/path/x'];
     }
 
     #[DataProvider('allowedUrls')]
