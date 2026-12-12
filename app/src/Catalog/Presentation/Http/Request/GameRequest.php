@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Catalog\Presentation\Http\Request;
 
 use App\Catalog\Application\Admin\GameData;
-use App\Shared\Presentation\Http\Request\LocalizedTextRequest;
+use App\Shared\Presentation\Http\Request\ShortLocalizedTextRequest;
 use Symfony\Component\Validator\Constraints as Assert;
 
 final readonly class GameRequest
@@ -16,7 +16,7 @@ final readonly class GameRequest
         public string $slug,
 
         #[Assert\Valid]
-        public LocalizedTextRequest $name,
+        public ShortLocalizedTextRequest $name,
 
         #[Assert\PositiveOrZero]
         public int $position = 0,

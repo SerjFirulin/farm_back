@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace App\Settings\Presentation\Http\Request;
 
 use App\Settings\Application\SiteSettingsData;
-use App\Shared\Presentation\Http\Request\LocalizedTextRequest;
 use App\Shared\Presentation\Http\Request\NoNullCharacter;
+use App\Shared\Presentation\Http\Request\ShortLocalizedTextRequest;
+use App\Shared\Presentation\Http\Request\SummaryLocalizedTextRequest;
 use Symfony\Component\Validator\Constraints as Assert;
 
 final readonly class SiteSettingsRequest
@@ -16,7 +17,7 @@ final readonly class SiteSettingsRequest
      */
     public function __construct(
         #[Assert\Valid]
-        public ?LocalizedTextRequest $siteName = null,
+        public ?ShortLocalizedTextRequest $siteName = null,
 
         #[Assert\Url(requireTld: false)]
         #[Assert\Length(max: 255)]
@@ -27,10 +28,10 @@ final readonly class SiteSettingsRequest
         public array $feedbackEmails = [],
 
         #[Assert\Valid]
-        public ?LocalizedTextRequest $defaultMetaTitle = null,
+        public ?ShortLocalizedTextRequest $defaultMetaTitle = null,
 
         #[Assert\Valid]
-        public ?LocalizedTextRequest $defaultMetaDescription = null,
+        public ?SummaryLocalizedTextRequest $defaultMetaDescription = null,
 
         #[Assert\Length(max: 10000)]
         #[NoNullCharacter]
