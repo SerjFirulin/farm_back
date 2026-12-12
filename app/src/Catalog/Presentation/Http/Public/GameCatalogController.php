@@ -18,12 +18,14 @@ use App\Shared\Presentation\Http\OpenApi\DataResponse;
 use App\Shared\Presentation\Http\OpenApi\ListResponse;
 use App\Shared\Presentation\Http\Request\PaginationQuery;
 use App\Shared\Presentation\Http\RequestLocale;
+use App\User\Infrastructure\Security\AuthenticatedUser;
 use OpenApi\Attributes as OA;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\MapQueryString;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Http\Attribute\CurrentUser;
 
 /**
  * Public catalog. Texts are returned in the Accept-Language language with fallback to the main language.
@@ -59,9 +61,9 @@ final class GameCatalogController extends ApiController
      */
     #[DataResponse(Catalog::class, description: 'Send a user token or the site_session cookie (optional) to get the liked flag of each server; guests get false.')]
     #[Route('/{slug}/catalog', requirements: ['slug' => self::SLUG], methods: ['GET'])]
-    public function catalog(string $slug): JsonResponse
+    public function catalog(string $slug, #[CurrentUser] ?AuthenticatedUser $identity = null): JsonResponse
     {
-        return $this->data($this->catalog->catalog($slug, $this->locale->current()));
+        return $this->data($this->catalog->catalog($slug, $this->locale->current(), $identity?->userId));
     }
 
     #[DataResponse(PublicFilter::class, isList: true)]
@@ -89,6 +91,7 @@ final class GameCatalogController extends ApiController
     public function servers(
         string $slug,
         Request $request,
+        #[CurrentUser] ?AuthenticatedUser $identity = null,
         #[MapQueryString] PaginationQuery $pagination = new PaginationQuery(),
         #[MapQueryString] ServerSearchQuery $query = new ServerSearchQuery(),
     ): JsonResponse {
@@ -115,6 +118,7 @@ final class GameCatalogController extends ApiController
                 'desc' === $query->order,
                 $filters,
                 $pagination->toPageRequest(),
+                $identity?->userId,
             ),
             static fn (mixed $server): mixed => $server,
         );

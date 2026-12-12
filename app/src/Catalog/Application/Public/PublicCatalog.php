@@ -6,6 +6,7 @@ namespace App\Catalog\Application\Public;
 
 use App\Catalog\Application\Public\View\Catalog;
 use App\Catalog\Application\Public\View\CatalogEntry;
+use App\Catalog\Application\Public\View\CatalogGroup;
 use App\Catalog\Application\Public\View\PublicChronicle;
 use App\Catalog\Application\Public\View\PublicFilter;
 use App\Catalog\Application\Public\View\PublicGame;
@@ -27,12 +28,15 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 /**
  * Public catalog read models. Results are cached per language and invalidated by catalog changes in the
  * administration panel; entries also expire when the nearest placement of the game starts or ends.
+ * The cache is shared by all users: servers are cached with liked = false, and the "liked" flag of the current
+ * user is added after reading the cache with one lookup per response.
  */
 final readonly class PublicCatalog
 {
     public function __construct(
         private PublicCatalogQueries $queries,
         private PublicViewFactory $views,
+        private ServerLikesLookup $likes,
         private GameChronicles $chronicles,
         private Cache $cache,
         private ClockInterface $clock,
@@ -67,9 +71,9 @@ final readonly class PublicCatalog
     /**
      * Game page: active groups in page order, each with its currently placed servers.
      */
-    public function catalog(string $slug, Locale $locale): Catalog
+    public function catalog(string $slug, Locale $locale, ?int $userId): Catalog
     {
-        return $this->cache->get('catalog.page.'.$slug.'.'.$locale->value, function (CacheEntry $entry) use ($slug, $locale): Catalog {
+        $catalog = $this->cache->get('catalog.page.'.$slug.'.'.$locale->value, function (CacheEntry $entry) use ($slug, $locale): Catalog {
             $game = $this->activeGame($slug);
             $now = $this->clock->now();
             $this->configureGameEntry($entry, $game, $now);
@@ -98,6 +102,39 @@ final readonly class PublicCatalog
 
             return new Catalog($this->views->game($game, $locale), $groups);
         });
+
+        if (null === $userId) {
+            return $catalog;
+        }
+
+        $serverIds = [];
+
+        foreach ($catalog->groups as $group) {
+            foreach ($group->servers as $catalogEntry) {
+                $serverIds[] = $catalogEntry->server->id;
+            }
+        }
+
+        if ([] === $serverIds) {
+            return $catalog;
+        }
+
+        $liked = array_flip($this->likes->likedServerIds($userId, array_values(array_unique($serverIds))));
+
+        return new Catalog(
+            $catalog->game,
+            array_map(static fn (CatalogGroup $group): CatalogGroup => new CatalogGroup(
+                $group->id,
+                $group->code,
+                $group->title,
+                $group->displayMode,
+                array_map(static fn (CatalogEntry $catalogEntry): CatalogEntry => new CatalogEntry(
+                    $catalogEntry->placementType,
+                    $catalogEntry->position,
+                    $catalogEntry->server->withLiked(isset($liked[$catalogEntry->server->id])),
+                ), $group->servers),
+            ), $catalog->groups),
+        );
     }
 
     /**
@@ -155,6 +192,7 @@ final readonly class PublicCatalog
         bool $descending,
         array $rawFilters,
         PageRequest $request,
+        ?int $userId,
     ): Page {
         ksort($rawFilters);
         $key = \sprintf(
@@ -164,7 +202,7 @@ final readonly class PublicCatalog
             sha1(serialize([$search, $sort->value, $descending, $rawFilters, $request->page, $request->perPage])),
         );
 
-        return $this->cache->get($key, function (CacheEntry $entry) use ($slug, $locale, $search, $sort, $descending, $rawFilters, $request): Page {
+        $page = $this->cache->get($key, function (CacheEntry $entry) use ($slug, $locale, $search, $sort, $descending, $rawFilters, $request): Page {
             $game = $this->activeGame($slug);
             $now = $this->clock->now();
             $criteria = new ServerCriteria($search, $sort, $descending, $this->parseFilters($game, $rawFilters));
@@ -178,6 +216,18 @@ final readonly class PublicCatalog
                 $page->request,
             );
         });
+
+        if (null === $userId || [] === $page->items) {
+            return $page;
+        }
+
+        $liked = array_flip($this->likes->likedServerIds($userId, array_map(static fn (PublicServer $server): int => $server->id, $page->items)));
+
+        return new Page(
+            array_map(static fn (PublicServer $server): PublicServer => $server->withLiked(isset($liked[$server->id])), $page->items),
+            $page->total,
+            $page->request,
+        );
     }
 
     /**

@@ -12,7 +12,9 @@ use App\Shared\Domain\LocalizedText;
  */
 final readonly class AttributeOption
 {
-    public const string VALUE_PATTERN = '/^[a-z0-9]+(?:[-_][a-z0-9]+)*$/D';
+    /** The value format without delimiters, anchors and modifiers, as in the HTML and OpenAPI "pattern". */
+    public const string VALUE_FORMAT = '[a-z0-9]+(?:[-_][a-z0-9]+)*';
+    public const string VALUE_PATTERN = '/^'.self::VALUE_FORMAT.'$/D';
 
     public function __construct(
         public string $value,
