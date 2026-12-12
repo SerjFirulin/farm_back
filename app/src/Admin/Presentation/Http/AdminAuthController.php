@@ -5,11 +5,14 @@ declare(strict_types=1);
 namespace App\Admin\Presentation\Http;
 
 use App\Admin\Application\AdminAuthentication;
+use App\Admin\Application\AdminSignInSource;
+use App\Admin\Domain\Model\AdminSignInEndpoint;
 use App\Admin\Infrastructure\Security\AuthenticatedAdmin;
 use App\Admin\Presentation\Http\Request\AdminLoginRequest;
 use App\Admin\Presentation\Http\Response\AdminView;
 use App\Shared\Application\Security\InvalidCredentials;
 use App\Shared\Application\Security\IssuedAccessToken;
+use App\Shared\Application\Security\SignInThrottled;
 use App\Shared\Presentation\Http\ApiController;
 use App\Shared\Presentation\Http\ApiProblemException;
 use App\Shared\Presentation\Http\ClientRateLimitKey;
@@ -26,6 +29,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
 use Symfony\Component\HttpKernel\Attribute\RateLimit;
+use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
@@ -57,9 +61,9 @@ final class AdminAuthController extends ApiController
     #[OA\Post(description: self::SIGN_IN_LIMITS)]
     #[Route('/login', methods: ['POST'])]
     #[RateLimit('admin_login', key: new Expression('this.signInRateLimitKey(request)'))]
-    public function login(#[MapRequestPayload] AdminLoginRequest $request): JsonResponse
+    public function login(#[MapRequestPayload] AdminLoginRequest $request, Request $httpRequest): JsonResponse
     {
-        return $this->data(AccessTokenView::fromIssued($this->issueToken($request)));
+        return $this->data(AccessTokenView::fromIssued($this->issueToken($request, $httpRequest, AdminSignInEndpoint::Login)));
     }
 
     #[OA\Response(
@@ -74,9 +78,9 @@ final class AdminAuthController extends ApiController
     #[Route('/session', methods: ['POST'])]
     #[RequireCsrfProtection]
     #[RateLimit('admin_login', key: new Expression('this.signInRateLimitKey(request)'))]
-    public function signIn(#[MapRequestPayload] AdminLoginRequest $request): Response
+    public function signIn(#[MapRequestPayload] AdminLoginRequest $request, Request $httpRequest): Response
     {
-        $token = $this->issueToken($request);
+        $token = $this->issueToken($request, $httpRequest, AdminSignInEndpoint::Session);
 
         $response = $this->noContent();
         $this->sessionCookie->issueOn($response, $token);
@@ -133,12 +137,17 @@ final class AdminAuthController extends ApiController
         return ClientRateLimitKey::of($request, 'admin-sign-in');
     }
 
-    private function issueToken(AdminLoginRequest $request): IssuedAccessToken
+    private function issueToken(AdminLoginRequest $request, Request $httpRequest, AdminSignInEndpoint $endpoint): IssuedAccessToken
     {
+        $source = new AdminSignInSource($httpRequest->getClientIp() ?? 'unknown', $endpoint);
+
         try {
-            return $this->authentication->login($request->email, $request->password);
+            return $this->authentication->login($request->email, $request->password, $source);
         } catch (InvalidCredentials $exception) {
             throw new ApiProblemException(Response::HTTP_UNAUTHORIZED, 'invalid_credentials', $exception->getMessage(), $exception);
+        } catch (SignInThrottled $exception) {
+            // The same response as the per-IP limit: it must not tell whether the account exists.
+            throw new TooManyRequestsHttpException($exception->retryAfterSeconds, previous: $exception);
         }
     }
 }

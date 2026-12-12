@@ -55,6 +55,23 @@ final class CreateAdminCommandTest extends ApiTestCase
         self::assertSame(Command::INVALID, $tester->getStatusCode());
     }
 
+    public function testPasswordNeedsTwelveCharacters(): void
+    {
+        $tester = $this->commandTester();
+        $tester->setInputs(['abcdefghijk']);
+        $tester->execute(['email' => 'root@example.com', '--role' => 'administrator']);
+
+        self::assertSame(Command::INVALID, $tester->getStatusCode());
+        self::assertStringContainsString('Invalid password', $tester->getDisplay());
+        self::assertSame(0, $this->connection()->fetchOne('SELECT COUNT(*) FROM admin_users'));
+
+        $tester = $this->commandTester();
+        $tester->setInputs(['abcdefghijkl']);
+        $tester->execute(['email' => 'root@example.com', '--role' => 'administrator']);
+
+        self::assertSame(Command::SUCCESS, $tester->getStatusCode());
+    }
+
     public function testRejectsDuplicateEmail(): void
     {
         $first = $this->commandTester();

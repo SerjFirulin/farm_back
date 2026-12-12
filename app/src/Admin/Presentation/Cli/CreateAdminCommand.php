@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Admin\Presentation\Cli;
 
+use App\Admin\Application\AdminPasswordPolicy;
 use App\Admin\Application\CreateAdmin;
 use App\Admin\Domain\Exception\AdminEmailAlreadyTaken;
 use App\Admin\Domain\Model\AdminRole;
-use App\Shared\Application\Security\PasswordPolicy;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
@@ -81,7 +81,7 @@ final class CreateAdminCommand extends Command
 
         $passwordViolations = $this->validator->validate(
             $password,
-            new Assert\Length(min: PasswordPolicy::MIN_LENGTH, max: PasswordPolicy::MAX_LENGTH),
+            new Assert\Length(min: AdminPasswordPolicy::MIN_LENGTH, max: AdminPasswordPolicy::MAX_LENGTH),
         );
 
         if (\count($passwordViolations) > 0) {

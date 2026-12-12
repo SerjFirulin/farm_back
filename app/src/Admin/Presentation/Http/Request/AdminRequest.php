@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Admin\Presentation\Http\Request;
 
+use App\Admin\Application\AdminPasswordPolicy;
 use App\Admin\Domain\Model\AdminRole;
-use App\Shared\Application\Security\PasswordPolicy;
 use Symfony\Component\Validator\Constraints as Assert;
 
 final readonly class AdminRequest
@@ -18,7 +18,7 @@ final readonly class AdminRequest
 
         /** 12–4096 characters; existing shorter passwords still sign in. */
         #[Assert\NotBlank]
-        #[Assert\Length(min: PasswordPolicy::MIN_LENGTH, max: PasswordPolicy::MAX_LENGTH)]
+        #[Assert\Length(min: AdminPasswordPolicy::MIN_LENGTH, max: AdminPasswordPolicy::MAX_LENGTH)]
         #[\SensitiveParameter]
         public string $password,
 
