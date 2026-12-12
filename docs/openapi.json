@@ -2104,7 +2104,7 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "OK",
+                        "description": "Send a user token or the site_session cookie (optional) to get the liked flag of each server; guests get false.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -2294,7 +2294,7 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "Attribute filters from /filters are extra GET parameters: ?chronicles=high-five,interlude&pvp=true. 422 invalid_filters.",
+                        "description": "Attribute filters from /filters are extra GET parameters: ?chronicles=high-five,interlude&pvp=true. Send a user token or the site_session cookie (optional) to get the liked flag of each server; guests get false. 422 invalid_filters.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -6191,6 +6191,7 @@
                     },
                     "chronicle": {
                         "type": "string",
+                        "pattern": "[a-z0-9]+(?:[-_][a-z0-9]+)*",
                         "nullable": true,
                         "default": null,
                         "maxLength": 43
@@ -7065,7 +7066,8 @@
                     "url",
                     "likes_count",
                     "online",
-                    "attributes"
+                    "attributes",
+                    "liked"
                 ],
                 "properties": {
                     "id": {
@@ -7108,6 +7110,10 @@
                         "items": {
                             "$ref": "#/components/schemas/PublicAttribute"
                         }
+                    },
+                    "liked": {
+                        "title": "Whether the current user has liked the server; false for guests. Not cached: set after reading the shared cache.",
+                        "type": "boolean"
                     }
                 },
                 "type": "object"

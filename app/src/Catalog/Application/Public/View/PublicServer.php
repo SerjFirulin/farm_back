@@ -21,6 +21,26 @@ final readonly class PublicServer
         public ?string $openingDate,
         public ?string $openingTime,
         public array $attributes,
+        /** Whether the current user has liked the server; false for guests. Not cached: set after reading the shared cache. */
+        public bool $liked,
     ) {
+    }
+
+    public function withLiked(bool $liked): self
+    {
+        return new self(
+            $this->id,
+            $this->name,
+            $this->url,
+            $this->logoUrl,
+            $this->description,
+            $this->likesCount,
+            $this->online,
+            $this->maxOnline,
+            $this->openingDate,
+            $this->openingTime,
+            $this->attributes,
+            $liked,
+        );
     }
 }
