@@ -45,6 +45,12 @@ final class SeoController extends ApiController
             return $this->data($this->seo->staticPageSeo($query->slug ?? '', $this->locale->current()));
         }
 
+        $accountPage = $query->accountPage();
+
+        if (null !== $accountPage) {
+            return $this->data($this->seo->accountPageSeo($accountPage, $this->locale->current()));
+        }
+
         if (SeoPageType::Chronicle === $query->pageType()) {
             return $this->data($this->seo->chronicleSeo($query->slug ?? '', $query->chronicle ?? '', $query->listPage, $this->locale->current()));
         }

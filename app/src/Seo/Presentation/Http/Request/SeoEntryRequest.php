@@ -58,7 +58,8 @@ final readonly class SeoEntryRequest
         public ?string $robots = null,
 
         #[Assert\Length(max: SeoEntry::MAX_CHRONICLE_LENGTH)]
-        #[Assert\Regex(AttributeOption::VALUE_PATTERN)]
+        // The D modifier hides the pattern from the API description, so the HTML pattern is given explicitly.
+        #[Assert\Regex(AttributeOption::VALUE_PATTERN, htmlPattern: AttributeOption::VALUE_FORMAT)]
         public ?string $chronicle = null,
 
         #[Assert\Valid]

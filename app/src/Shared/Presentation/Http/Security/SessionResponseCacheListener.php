@@ -11,11 +11,17 @@ use Symfony\Component\HttpKernel\KernelEvents;
 /**
  * Every response of the browser session endpoints, errors included, is "no-store":
  * they set or clear the session cookie and depend on it.
+ * The password reset endpoints are "no-store" as well: they handle a reset link and clear the cookie.
  */
 #[AsEventListener(event: KernelEvents::RESPONSE)]
 final class SessionResponseCacheListener
 {
-    private const array SESSION_PATHS = ['/api/v1/auth/session', '/api/v1/admin/auth/session'];
+    private const array SESSION_PATHS = [
+        '/api/v1/auth/session',
+        '/api/v1/admin/auth/session',
+        '/api/v1/auth/password-reset',
+        '/api/v1/auth/password-reset/confirm',
+    ];
 
     public function __invoke(ResponseEvent $event): void
     {

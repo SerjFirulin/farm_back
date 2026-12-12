@@ -11,6 +11,7 @@ use App\Catalog\Application\Public\PublicCatalog;
 use App\Catalog\Application\Public\PublicCatalogQueries;
 use App\Catalog\Application\Public\PublicViewFactory;
 use App\Catalog\Application\Public\ServerCriteria;
+use App\Catalog\Application\Public\ServerLikesLookup;
 use App\Catalog\Domain\Attribute\ServerAttributeResolver;
 use App\Catalog\Domain\Model\Game;
 use App\Catalog\Domain\Model\Server;
@@ -110,8 +111,14 @@ final class PublicCatalogCacheTest extends TestCase
                 return 'https://cdn.test/'.$file->path();
             }
         }, 'ru');
-        $catalog = new PublicCatalog($queries, $views, new GameChronicles($queries, $views), $cache, new MockClock($now), self::DEFAULT_TTL);
-        $catalog->catalog('lineage-2', Locale::Ru);
+        $likes = new class implements ServerLikesLookup {
+            public function likedServerIds(int $userId, array $serverIds): array
+            {
+                throw new \LogicException('Guests do not look up likes.');
+            }
+        };
+        $catalog = new PublicCatalog($queries, $views, $likes, new GameChronicles($queries, $views), $cache, new MockClock($now), self::DEFAULT_TTL);
+        $catalog->catalog('lineage-2', Locale::Ru, null);
 
         return [$catalog, $cache];
     }

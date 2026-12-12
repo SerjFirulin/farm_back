@@ -38,6 +38,19 @@ framework:
             policy: sliding_window
             limit: 5
             interval: '1 hour'
+        # Password reset (T-084): requesting a link per IP and per normalized e-mail, setting the password per IP.
+        password_reset_request_ip:
+            policy: sliding_window
+            limit: 10
+            interval: '1 hour'
+        password_reset_request_email:
+            policy: sliding_window
+            limit: 3
+            interval: '1 hour'
+        password_reset_confirm:
+            policy: sliding_window
+            limit: 10
+            interval: '1 minute'
 
 when@test:
     framework:

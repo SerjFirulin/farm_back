@@ -190,6 +190,7 @@ npx openapi-typescript ../symfony-docker/docs/openapi.json -o src/api/schema.d.t
 | 409 | конфликт: `already_liked`, `email_already_registered`, `game_slug_taken`… | Показать сообщение |
 | 422 | `validation_failed` + `violations` | Подсветить поля |
 | 422 | бизнес-правило: `invalid_attributes`, `premium_position_required`… | Показать сообщение, у некоторых есть `violations` |
+| 422 | `invalid_reset_token` | Ссылка восстановления пароля недействительна: истекла, использована, заменена новой |
 | 429 | `too_many_requests` | Заголовок `Retry-After` — через сколько секунд повторить |
 
 `violations[].field` — путь в теле запроса: `email`, `name.ru`, `fields[0].type`, `attributes.chronicles`.
@@ -352,7 +353,7 @@ const { data, error } = await apiClient('ru').GET('/api/v1/games/{slug}/catalog'
 
 `POST /api/v1/servers/{id}/like` и `POST /api/v1/news/{id}/like` — только вошедшему пользователю (cookie с `X-CSRF-Protection: 1` или Bearer). Ответ: `{ "likes_count": 251, "liked": true }`. Повторный лайк — `409 already_liked`, гостю — `401` (покажите «войдите, чтобы поставить лайк»). Снять лайк нельзя.
 
-Каталог кешируется для всех одинаково, поэтому в карточках серверов признака «я уже лайкнул» нет. У новостей он есть (см. ниже).
+У каждого сервера в `GET /games/{slug}/catalog` (во всех группах) и `GET /games/{slug}/servers` есть обязательное поле `liked` (boolean): лайкнул ли сервер текущий пользователь. Пользователь определяется cookie `site_session` или Bearer-токеном, как у новостей; гость и недействительная (просроченная, отозванная) cookie дают `false`, а недействительный или чужой (например, админский) Bearer-токен — `401 invalid_token`, как у всего API. Каталог кешируется для всех одинаково, `liked` добавляется после чтения кеша, поэтому серверному рендеру нужно передавать cookie посетителя. Одного сервера по отдельности публичный API не отдаёт. У новостей признак устроен так же (см. ниже).
 
 ### Новости
 
@@ -413,11 +414,19 @@ HTML, который слишком дорого разбирать или ко�
 | Вход | `POST /api/v1/auth/session` `{email, password}` → `204` и cookie (без браузера — `POST /api/v1/auth/login`) |
 | Текущий пользователь | `GET /api/v1/auth/session` → `user` или `null` (`GET /api/v1/auth/me` отвечает гостю `401`) |
 | Выход | `DELETE /api/v1/auth/session` (без браузера — `POST /api/v1/auth/logout`) |
-| Смена пароля | `POST /api/v1/auth/password` `{current_password, new_password}` — остальные сессии завершаются, текущая действует |
+| Смена пароля | `POST /api/v1/auth/password` `{current_password, new_password}` — остальные сессии завершаются, текущая действует, ссылки восстановления пароля перестают работать |
+| Запрос ссылки восстановления | `POST /api/v1/auth/password-reset` `{email}` → всегда `202` `{"data":{"accepted":true}}` |
+| Новый пароль по ссылке | `POST /api/v1/auth/password-reset/confirm` `{token, password}` → `200` `{"data":{"password_changed":true}}` |
 
 Подробности о cookie и защите от подделки — в разделе 4, «Авторизация».
 
-Восстановления пароля пока нет.
+#### Восстановление пароля
+
+- Запрос ссылки отвечает одинаково (код, тело, заголовки) для любого email: письмо получает только активный посетитель. Письмо уходит на языке `Accept-Language` со ссылкой `{site_url}/{locale}/reset-password#token=<64 hex>`, ссылка действует 60 минут, один раз, и только из последнего письма. Если адрес сайта в настройках не задан, письма нет, ответ тот же.
+- Страница `/{locale}/reset-password` читает `token` из фрагмента адреса, сразу убирает фрагмент (`history.replaceState`) и передаёт токен в `confirm`. Без токена — сразу состояние «Ссылка недействительна», API не вызывается.
+- `confirm`: `422 validation_failed` с полем `password` — те же правила и тексты, что у `password` при регистрации, ссылка остаётся рабочей; `422 invalid_reset_token` или `validation_failed` с полем `token` — «Ссылка недействительна». После успеха все сессии посетителя (cookie и Bearer) завершены, cookie `site_session` удалена, входа нет.
+- Лимиты (`429` + `Retry-After`): запрос ссылки — 10 в час с IP и 3 в час на email; `confirm` — 10 в минуту с IP. Оба ответа с `Cache-Control: no-store`.
+- SEO страниц: `GET /api/v1/seo?page=forgot_password` и `?page=reset_password` — `robots` всегда `noindex,follow`, в sitemap и в админке SEO этих страниц нет.
 
 ### Обратная связь
 
