@@ -6191,7 +6191,6 @@
                     },
                     "chronicle": {
                         "type": "string",
-                        "pattern": "[a-z0-9]+(?:[-_][a-z0-9]+)*",
                         "nullable": true,
                         "default": null,
                         "maxLength": 43
@@ -6240,7 +6239,9 @@
                             "game",
                             "chronicle",
                             "news_item",
-                            "page"
+                            "page",
+                            "forgot_password",
+                            "reset_password"
                         ]
                     },
                     "slug": {
