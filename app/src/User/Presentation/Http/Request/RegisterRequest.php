@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\User\Presentation\Http\Request;
 
-use App\Shared\Application\Security\PasswordPolicy;
 use Symfony\Component\Validator\Constraints as Assert;
 
 final readonly class RegisterRequest
@@ -15,8 +14,7 @@ final readonly class RegisterRequest
         #[Assert\Length(max: 180, normalizer: 'trim')]
         public string $email,
 
-        #[Assert\NotBlank]
-        #[Assert\Length(min: PasswordPolicy::MIN_LENGTH, max: PasswordPolicy::MAX_LENGTH)]
+        #[NewUserPassword]
         #[\SensitiveParameter]
         public string $password,
     ) {
