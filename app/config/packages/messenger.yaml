@@ -19,6 +19,8 @@ framework:
 
         routing:
             Symfony\Component\Mailer\Messenger\SendEmailMessage: async
+            # The worker creates the token and sends the e-mail directly, so the token is never stored in the queue.
+            App\User\Infrastructure\Messenger\SendPasswordResetLinkMessage: async
 
             # Route your messages to the transports
             # 'App\Message\YourMessage': async

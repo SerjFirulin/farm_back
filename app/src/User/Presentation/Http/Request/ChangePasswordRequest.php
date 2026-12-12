@@ -15,8 +15,7 @@ final readonly class ChangePasswordRequest
         #[\SensitiveParameter]
         public string $currentPassword,
 
-        #[Assert\NotBlank]
-        #[Assert\Length(min: PasswordPolicy::MIN_LENGTH, max: PasswordPolicy::MAX_LENGTH)]
+        #[NewUserPassword]
         #[\SensitiveParameter]
         public string $newPassword,
     ) {

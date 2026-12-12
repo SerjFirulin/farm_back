@@ -11,6 +11,7 @@ use App\Shared\Application\Transaction\TransactionManager;
 use App\User\Application\UserAuthentication;
 use App\User\Domain\Model\User;
 use App\User\Domain\UserAccessTokenRepository;
+use App\User\Domain\UserPasswordResetTokenRepository;
 use App\User\Domain\UserRepository;
 use PHPUnit\Framework\TestCase;
 use Psr\Clock\ClockInterface;
@@ -48,6 +49,7 @@ final class UserAuthenticationTest extends TestCase
         return new UserAuthentication(
             $users,
             $this->createStub(UserAccessTokenRepository::class),
+            $this->createStub(UserPasswordResetTokenRepository::class),
             $passwordHasher,
             new AccessTokenGenerator(),
             $this->createStub(TransactionManager::class),
