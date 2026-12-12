@@ -5513,7 +5513,7 @@
                         "maxLength": 255
                     },
                     "url": {
-                        "title": "Server address; a link must use the http or https scheme, other schemes are rejected with 422.",
+                        "title": "Server address. Only an absolute http(s) address becomes a link on the site; other values show as text. ftp:, javascript: and //host are rejected with 422.",
                         "type": "string",
                         "maxLength": 2048
                     },
