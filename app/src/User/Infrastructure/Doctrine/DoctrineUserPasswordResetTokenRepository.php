@@ -23,10 +23,33 @@ final readonly class DoctrineUserPasswordResetTokenRepository implements UserPas
         $this->entityManager->flush();
     }
 
-    public function findByHash(string $tokenHash): ?UserPasswordResetToken
+    /**
+     * SKIP LOCKED: the second of two concurrent requests with one token does not wait for the first one
+     * and does not see the token, instead of consuming it again after the first commits.
+     */
+    public function consume(string $tokenHash, \DateTimeImmutable $now): ?int
     {
-        return $this->entityManager->getRepository(UserPasswordResetToken::class)
-            ->findOneBy(['tokenHash' => $tokenHash]);
+        $userId = $this->entityManager->getConnection()->fetchOne(
+            'DELETE FROM user_password_reset_tokens
+                WHERE id = (
+                    SELECT id FROM user_password_reset_tokens
+                    WHERE token_hash = :tokenHash AND expires_at > :now
+                    FOR UPDATE SKIP LOCKED
+                )
+                RETURNING user_id',
+            ['tokenHash' => $tokenHash, 'now' => $now],
+            ['now' => Types::DATETIME_IMMUTABLE],
+        );
+
+        if (false === $userId) {
+            return null;
+        }
+
+        if (!\is_int($userId)) {
+            throw new \UnexpectedValueException('Password reset token user id is not an integer.');
+        }
+
+        return $userId;
     }
 
     public function removeAllOfUser(User $user): void

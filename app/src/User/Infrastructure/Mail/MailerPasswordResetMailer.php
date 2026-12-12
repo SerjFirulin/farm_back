@@ -7,12 +7,13 @@ namespace App\User\Infrastructure\Mail;
 use App\Shared\Domain\Locale;
 use App\User\Application\PasswordResetMailer;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
-use Symfony\Component\Mailer\MailerInterface;
+use Symfony\Component\Mailer\Transport\TransportInterface;
 use Symfony\Component\Mime\Address;
 use Symfony\Component\Mime\Email;
 
 /**
- * Plain text e-mail; sent asynchronously through the Messenger "async" transport.
+ * Plain text e-mail, sent directly through the mail transport: it is called from the queue worker, and going through
+ * MailerInterface would queue the e-mail again and store the link with the token in messenger_messages.
  * Texts: T-084, analyst document, section 8.
  */
 final readonly class MailerPasswordResetMailer implements PasswordResetMailer
@@ -56,7 +57,7 @@ final readonly class MailerPasswordResetMailer implements PasswordResetMailer
     ];
 
     public function __construct(
-        private MailerInterface $mailer,
+        private TransportInterface $transport,
         #[Autowire(env: 'MAILER_FROM')]
         private string $from,
     ) {
@@ -70,6 +71,6 @@ final readonly class MailerPasswordResetMailer implements PasswordResetMailer
             ->subject(\sprintf(self::SUBJECTS[$locale->value], $siteName))
             ->text(\sprintf(self::BODIES[$locale->value], $recipient, $siteName, $link));
 
-        $this->mailer->send($email);
+        $this->transport->send($email);
     }
 }

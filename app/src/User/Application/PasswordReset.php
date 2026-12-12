@@ -24,6 +24,7 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  *
  * Requesting a link never tells whether the e-mail belongs to anybody: an unknown e-mail, an administrator's one,
  * a blocked user and a missing site URL end silently, only an active user gets the e-mail.
+ * The token is created by the queue worker (sendLink), so the plain token exists only in the e-mail.
  */
 final readonly class PasswordReset
 {
@@ -37,6 +38,7 @@ final readonly class PasswordReset
         private UserAccessTokenRepository $accessTokens,
         private PasswordHasher $passwordHasher,
         private AccessTokenGenerator $tokenGenerator,
+        private PasswordResetLinkQueue $linkQueue,
         private PasswordResetMailer $mailer,
         private SiteSettingsService $settings,
         private TransactionManager $transactions,
@@ -51,12 +53,23 @@ final readonly class PasswordReset
         $this->mainLocale = Locale::from($mainLocale);
     }
 
-    /**
-     * Earlier unused links of the user stop working: only the link from the last e-mail is valid.
-     */
     public function requestLink(string $email, Locale $locale): void
     {
         $user = $this->users->findByEmail($email);
+
+        if (null === $user || $user->isBlocked()) {
+            return;
+        }
+
+        $this->linkQueue->enqueue($user->id(), $locale);
+    }
+
+    /**
+     * Runs in the queue worker. Earlier unused links of the user stop working: only the link from the last e-mail is valid.
+     */
+    public function sendLink(int $userId, Locale $locale): void
+    {
+        $user = $this->users->findById($userId);
 
         if (null === $user || $user->isBlocked()) {
             return;
@@ -89,25 +102,33 @@ final readonly class PasswordReset
 
     /**
      * Sets the new password and revokes every reset link and every session of the user.
+     * The token is consumed atomically, so of two concurrent requests with one token only one succeeds.
      *
      * @throws InvalidPasswordResetToken when the token is unknown, expired, used or replaced, or the user is blocked
      */
     public function resetPassword(#[\SensitiveParameter] string $plainToken, #[\SensitiveParameter] string $newPassword): void
     {
-        $token = $this->resetTokens->findByHash($this->tokenGenerator->hash($plainToken));
-
-        if (null === $token || $token->isExpiredAt($this->clock->now()) || $token->user()->isBlocked()) {
-            throw new InvalidPasswordResetToken();
-        }
-
-        $user = $token->user();
+        $tokenHash = $this->tokenGenerator->hash($plainToken);
         $newHash = $this->passwordHasher->hash($newPassword);
 
-        $this->transactions->transactional(function () use ($user, $newHash): void {
+        $user = $this->transactions->transactional(function () use ($tokenHash, $newHash) {
+            $userId = $this->resetTokens->consume($tokenHash, $this->clock->now());
+            $user = null === $userId ? null : $this->users->findById($userId);
+
+            if (null === $user || $user->isBlocked()) {
+                return null;
+            }
+
             $user->changePasswordHash($newHash, $this->clock->now());
             $this->resetTokens->removeAllOfUser($user);
             $this->accessTokens->removeAllOfUser($user);
+
+            return $user;
         });
+
+        if (null === $user) {
+            throw new InvalidPasswordResetToken();
+        }
 
         // T-079/T-092: reset the failed sign-in counter of $user->email() here once the per-account limiter is in dev.
     }

@@ -6,7 +6,9 @@ namespace App\Tests\Functional\User;
 
 use App\Tests\Functional\Catalog\CatalogAdminTestCase;
 use App\User\Presentation\Scheduler\RemoveExpiredUserTokensMessage;
+use Doctrine\DBAL\DriverManager;
 use Symfony\Component\Messenger\MessageBusInterface;
+use Symfony\Component\Messenger\Stamp\ReceivedStamp;
 use Symfony\Component\Mime\Email;
 
 final class PasswordResetTest extends CatalogAdminTestCase
@@ -26,7 +28,7 @@ final class PasswordResetTest extends CatalogAdminTestCase
         $this->administrator = $this->administratorToken();
     }
 
-    public function testActiveUserGetsQueuedEmailWithLinkToSite(): void
+    public function testActiveUserGetsEmailWithLinkToSite(): void
     {
         $this->configureSite();
         $this->register();
@@ -36,7 +38,12 @@ final class PasswordResetTest extends CatalogAdminTestCase
         self::assertResponseStatusCodeSame(202);
         self::assertSame(['accepted' => true], $this->data());
         self::assertResponseHeaderSame('Cache-Control', 'no-store, private');
-        self::assertQueuedEmailCount(1);
+        self::assertSame(1, $this->queuedMessageCount());
+        self::assertSame(0, $this->connection()->fetchOne('SELECT COUNT(*) FROM user_password_reset_tokens'), 'The worker creates the token.');
+
+        $this->processQueue();
+
+        self::assertEmailCount(1);
         $email = $this->lastEmail();
         self::assertEmailAddressContains($email, 'to', self::EMAIL);
         self::assertSame('Восстановление пароля — Топ серверов', $email->getSubject());
@@ -44,6 +51,7 @@ final class PasswordResetTest extends CatalogAdminTestCase
         self::assertMatchesRegularExpression('~^https://example\.com/ru/reset-password#token=[0-9a-f]{64}$~m', (string) $email->getTextBody());
 
         $this->request('POST', self::REQUEST, ['email' => self::EMAIL], headers: ['Accept-Language' => 'en']);
+        $this->processQueue();
 
         $email = $this->lastEmail();
         self::assertSame('Password reset — Server Top', $email->getSubject());
@@ -52,6 +60,26 @@ final class PasswordResetTest extends CatalogAdminTestCase
         self::assertSame(1, $this->connection()->fetchOne('SELECT COUNT(*) FROM user_password_reset_tokens'), 'Only the last link is kept.');
         $storedHash = $this->connection()->fetchOne('SELECT token_hash FROM user_password_reset_tokens');
         self::assertSame(hash('sha256', $this->tokenFrom($email)), $storedHash, 'Only the hash of the token is stored.');
+    }
+
+    public function testQueueNeverHoldsTheTokenOrTheLink(): void
+    {
+        $this->configureSite();
+        $this->register();
+
+        $this->request('POST', self::REQUEST, ['email' => self::EMAIL]);
+        $bodies = implode("\n", $this->queuedMessageBodies());
+
+        self::assertStringContainsString('SendPasswordResetLinkMessage', $bodies);
+        self::assertStringNotContainsString('token', $bodies);
+        self::assertStringNotContainsString('reset-password', $bodies);
+        self::assertStringNotContainsString(self::EMAIL, $bodies);
+
+        $this->processQueue();
+        $token = $this->tokenFrom($this->lastEmail());
+
+        self::assertSame(0, $this->queuedMessageCount(), 'The e-mail is sent by the worker itself, not queued again.');
+        self::assertSame(0, $this->connection()->fetchOne('SELECT COUNT(*) FROM messenger_messages WHERE body LIKE :token', ['token' => '%'.$token.'%']));
     }
 
     public function testResponseIsTheSameForAnyEmail(): void
@@ -67,11 +95,25 @@ final class PasswordResetTest extends CatalogAdminTestCase
         foreach ([self::EMAIL, 'nobody@example.com', 'blocked@example.com', 'editor@example.com'] as $email) {
             $this->request('POST', self::REQUEST, ['email' => $email]);
             $responses[$email] = $this->comparableResponse();
+            $this->processQueue();
             $emails[$email] = \count(self::getMailerMessages());
         }
 
         self::assertCount(1, array_unique($responses), (string) json_encode($responses));
         self::assertSame([self::EMAIL => 1, 'nobody@example.com' => 0, 'blocked@example.com' => 0, 'editor@example.com' => 0], $emails);
+    }
+
+    public function testUserBlockedAfterTheRequestGetsNoEmail(): void
+    {
+        $this->configureSite();
+        $this->register();
+
+        $this->request('POST', self::REQUEST, ['email' => self::EMAIL]);
+        $this->connection()->executeStatement('UPDATE users SET is_blocked = TRUE');
+        $this->processQueue();
+
+        self::assertEmailCount(0);
+        self::assertSame(0, $this->connection()->fetchOne('SELECT COUNT(*) FROM user_password_reset_tokens'));
     }
 
     public function testWithoutSiteUrlNoEmailIsSentAndTheAnswerIsTheSame(): void
@@ -82,7 +124,8 @@ final class PasswordResetTest extends CatalogAdminTestCase
 
         self::assertResponseStatusCodeSame(202);
         self::assertSame(['accepted' => true], $this->data());
-        self::assertQueuedEmailCount(0);
+        $this->processQueue();
+        self::assertEmailCount(0);
         self::assertSame(0, $this->connection()->fetchOne('SELECT COUNT(*) FROM user_password_reset_tokens'));
     }
 
@@ -200,6 +243,42 @@ final class PasswordResetTest extends CatalogAdminTestCase
         $this->assertInvalidToken();
     }
 
+    public function testConcurrentRequestWithTheSameTokenIsRejected(): void
+    {
+        $this->configureSite();
+        $this->register();
+        $token = $this->requestToken();
+
+        // A second connection plays the first of two concurrent confirms: it has consumed the token but not committed yet.
+        $params = $this->connection()->getParams();
+        $host = $params['host'] ?? null;
+        $port = $params['port'] ?? 5432;
+        $user = $params['user'] ?? null;
+        $password = $params['password'] ?? null;
+        $database = $params['dbname'] ?? null;
+        self::assertIsString($host);
+        self::assertIsInt($port);
+        self::assertIsString($user);
+        self::assertIsString($password);
+        self::assertIsString($database);
+        $concurrent = DriverManager::getConnection(['driver' => 'pdo_pgsql', 'host' => $host, 'port' => $port, 'user' => $user, 'password' => $password, 'dbname' => $database]);
+        $concurrent->beginTransaction();
+        self::assertSame(1, $concurrent->executeStatement(
+            'DELETE FROM user_password_reset_tokens WHERE id = (SELECT id FROM user_password_reset_tokens WHERE token_hash = :hash FOR UPDATE)',
+            ['hash' => hash('sha256', $token)],
+        ));
+
+        $this->request('POST', self::CONFIRM, ['token' => $token, 'password' => 'second-password']);
+        $this->assertInvalidToken();
+
+        $concurrent->rollBack();
+        $concurrent->close();
+
+        $this->request('POST', self::CONFIRM, ['token' => $token, 'password' => self::NEW_PASSWORD]);
+        self::assertResponseStatusCodeSame(200);
+        $this->login(self::NEW_PASSWORD);
+    }
+
     public function testBlockedUserCannotUseTheLink(): void
     {
         $this->configureSite();
@@ -261,10 +340,8 @@ final class PasswordResetTest extends CatalogAdminTestCase
             $this->postFrom('198.51.100.4', self::REQUEST, ['email' => $email]);
             self::assertResponseStatusCodeSame(429, $email);
             self::assertResponseHasHeader('Retry-After');
-            self::assertQueuedEmailCount(0, 'The rejected request sends nothing.');
+            self::assertSame(3, $this->queuedMessageCount(), 'Only the three accepted requests of the active user are queued.');
         }
-
-        self::assertSame(1, $this->connection()->fetchOne('SELECT COUNT(*) FROM user_password_reset_tokens'));
     }
 
     public function testConfirmIsLimitedPerIp(): void
@@ -286,6 +363,7 @@ final class PasswordResetTest extends CatalogAdminTestCase
         $this->register('other@example.com');
         $this->requestToken();
         $this->request('POST', self::REQUEST, ['email' => 'other@example.com']);
+        $this->processQueue();
         $this->connection()->executeStatement("UPDATE user_password_reset_tokens SET expires_at = NOW() - INTERVAL '1 second' WHERE id = 1");
 
         static::getContainer()->get(MessageBusInterface::class)->dispatch(new RemoveExpiredUserTokensMessage());
@@ -297,8 +375,49 @@ final class PasswordResetTest extends CatalogAdminTestCase
     {
         $this->request('POST', self::REQUEST, ['email' => self::EMAIL]);
         self::assertResponseStatusCodeSame(202);
+        $this->processQueue();
 
         return $this->tokenFrom($this->lastEmail());
+    }
+
+    /**
+     * Handles the queued messages here, as the worker would.
+     */
+    private function processQueue(): void
+    {
+        $transport = static::getContainer()->get('messenger.transport.async');
+        $bus = static::getContainer()->get(MessageBusInterface::class);
+        // The worker clears the entity manager between messages, so it sees changes made after the request.
+        static::getContainer()->get('doctrine.orm.entity_manager')->clear();
+
+        do {
+            $envelopes = [...$transport->get()];
+
+            foreach ($envelopes as $envelope) {
+                $bus->dispatch($envelope->with(new ReceivedStamp('async')));
+                $transport->ack($envelope);
+            }
+        } while ([] !== $envelopes);
+    }
+
+    private function queuedMessageCount(): int
+    {
+        return \count($this->queuedMessageBodies());
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function queuedMessageBodies(): array
+    {
+        $bodies = [];
+
+        foreach ($this->connection()->fetchFirstColumn("SELECT body FROM messenger_messages WHERE queue_name = 'default'") as $body) {
+            self::assertIsString($body);
+            $bodies[] = $body;
+        }
+
+        return $bodies;
     }
 
     private function tokenFrom(Email $email): string
