@@ -60,7 +60,7 @@ USER www-data
 EXPOSE 9000
 
 
-FROM nginx:1.27-alpine AS nginx
+FROM nginx:1.30-alpine AS nginx
 
 COPY docker/prod/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /var/www/app/public /var/www/app/public
