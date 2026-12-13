@@ -10,10 +10,15 @@ use App\Shared\Domain\Locale;
 /**
  * Frontend page addresses (agreed scheme: language in the path):
  * {site}/{locale}, {site}/{locale}/news, {site}/{locale}/news/{id}, {site}/{locale}/games/{slug},
- * {site}/{locale}/games/{slug}/{chronicle}, {site}/{locale}/pages/{slug}.
+ * {site}/{locale}/games/{slug}/{chronicle}, {site}/{locale}/pages/{slug},
+ * {site}/{locale}/forgot-password, {site}/{locale}/reset-password.
  */
 final class SiteUrls
 {
+    public const string FORGOT_PASSWORD_PATH = '/forgot-password';
+
+    public const string RESET_PASSWORD_PATH = '/reset-password';
+
     /**
      * @param string $path page path without the language, from pagePath(), chroniclePath() or newsItemPath()
      */

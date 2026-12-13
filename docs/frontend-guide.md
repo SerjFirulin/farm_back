@@ -190,6 +190,7 @@ npx openapi-typescript ../symfony-docker/docs/openapi.json -o src/api/schema.d.t
 | 409 | конфликт: `already_liked`, `email_already_registered`, `game_slug_taken`… | Показать сообщение |
 | 422 | `validation_failed` + `violations` | Подсветить поля |
 | 422 | бизнес-правило: `invalid_attributes`, `premium_position_required`… | Показать сообщение, у некоторых есть `violations` |
+| 422 | `invalid_reset_token` | Ссылка восстановления пароля недействительна: истекла, использована, заменена новой |
 | 429 | `too_many_requests` | Заголовок `Retry-After` — через сколько секунд повторить |
 
 `violations[].field` — путь в теле запроса: `email`, `name.ru`, `fields[0].type`, `attributes.chronicles`.
@@ -373,7 +374,7 @@ const { data, error } = await apiClient('ru').GET('/api/v1/games/{slug}/catalog'
 
 `POST /api/v1/servers/{id}/like` и `POST /api/v1/news/{id}/like` — только вошедшему пользователю (cookie с `X-CSRF-Protection: 1` или Bearer). Ответ: `{ "likes_count": 251, "liked": true }`. Повторный лайк — `409 already_liked`, гостю — `401` (покажите «войдите, чтобы поставить лайк»). Снять лайк нельзя.
 
-Каталог кешируется для всех одинаково, поэтому в карточках серверов признака «я уже лайкнул» нет. У новостей он есть (см. ниже).
+У каждого сервера в `GET /games/{slug}/catalog` (во всех группах) и `GET /games/{slug}/servers` есть обязательное поле `liked` (boolean): лайкнул ли сервер текущий пользователь. Пользователь определяется cookie `site_session` или Bearer-токеном, как у новостей; гость и недействительная (просроченная, отозванная) cookie дают `false`, а недействительный или чужой (например, админский) Bearer-токен — `401 invalid_token`, как у всего API. Каталог кешируется для всех одинаково, `liked` добавляется после чтения кеша, поэтому серверному рендеру нужно передавать cookie посетителя. Одного сервера по отдельности публичный API не отдаёт. У новостей признак устроен так же (см. ниже).
 
 ### Новости
 
@@ -434,11 +435,19 @@ HTML, который слишком дорого разбирать или ко�
 | Вход | `POST /api/v1/auth/session` `{email, password}` → `204` и cookie (без браузера — `POST /api/v1/auth/login`) |
 | Текущий пользователь | `GET /api/v1/auth/session` → `user` или `null` (`GET /api/v1/auth/me` отвечает гостю `401`) |
 | Выход | `DELETE /api/v1/auth/session` (без браузера — `POST /api/v1/auth/logout`) |
-| Смена пароля | `POST /api/v1/auth/password` `{current_password, new_password}` — остальные сессии завершаются, текущая действует |
+| Смена пароля | `POST /api/v1/auth/password` `{current_password, new_password}` — остальные сессии завершаются, текущая действует, ссылки восстановления пароля перестают работать |
+| Запрос ссылки восстановления | `POST /api/v1/auth/password-reset` `{email}` → всегда `202` `{"data":{"accepted":true}}` |
+| Новый пароль по ссылке | `POST /api/v1/auth/password-reset/confirm` `{token, password}` → `200` `{"data":{"password_changed":true}}` |
 
 Подробности о cookie и защите от подделки — в разделе 4, «Авторизация».
 
-Восстановления пароля пока нет.
+#### Восстановление пароля
+
+- Запрос ссылки отвечает одинаково (код, тело, заголовки) для любого email: письмо получает только активный посетитель. Письмо уходит на языке `Accept-Language` со ссылкой `{site_url}/{locale}/reset-password#token=<64 hex>`, ссылка действует 60 минут, один раз, и только из последнего письма. Если адрес сайта в настройках не задан, письма нет, ответ тот же.
+- Страница `/{locale}/reset-password` читает `token` из фрагмента адреса, сразу убирает фрагмент (`history.replaceState`) и передаёт токен в `confirm`. Без токена — сразу состояние «Ссылка недействительна», API не вызывается.
+- `confirm`: `422 validation_failed` с полем `password` — те же правила и тексты, что у `password` при регистрации, ссылка остаётся рабочей; `422 invalid_reset_token` или `validation_failed` с полем `token` — «Ссылка недействительна». После успеха все сессии посетителя (cookie и Bearer) завершены, cookie `site_session` удалена, входа нет.
+- Лимиты (`429` + `Retry-After`): запрос ссылки — 10 в час с IP и 3 в час на email; `confirm` — 10 в минуту с IP. Оба ответа с `Cache-Control: no-store`.
+- SEO страниц: `GET /api/v1/seo?page=forgot_password` и `?page=reset_password` — `robots` всегда `noindex,follow`, в sitemap и в админке SEO этих страниц нет.
 
 ### Обратная связь
 
@@ -492,7 +501,7 @@ HTML, который слишком дорого разбирать или ко�
 - `attributes: [{key, value}]` — значения полей шаблона. Тип значения по полю шаблона: `text` → `{"ru": "...", "en": "..."}`, `number` → число, `boolean`, `date` → `"Y-m-d"`, `select` → код варианта, `multi_select` → массив кодов;
 - `custom_attributes: [{key, type, label, value, position}]` — свои поля сервера вне шаблона (`text`, `number`, `boolean`, `date`);
 - `opening_date` (`Y-m-d`) и `opening_time` (`HH:MM`, `00:00`–`23:59`) — дата и время открытия по Москве. Задаются и очищаются вместе: дата без времени — `422 validation_failed` с `violations[].field` = `opening_time`, время без даты — с `opening_date`. Пустое значение передавайте как `null`, не `""` (пустая строка — тоже `422`).
-- `url` — адрес сервера, обязательный, до 2048 символов. Для ссылки допускаются только схемы `http` и `https` (регистр не важен), иначе `422 validation_failed` с `violations[].field` = `url` (`javascript:`, `data:`, `vbscript:`, `file:`, `ftp:`, `mailto:` и т. п., в том числе с пробелами или управляющими символами в начале). Адрес без схемы и вид `host.example.com:25565` принимаются как раньше. Уже сохранённые адреса не менялись: при выводе `href` всё равно не доверяйте значению вслепую.
+- `url` — адрес сервера, обязательный, до 2048 символов. Для ссылки допускаются только схемы `http` и `https` (регистр не важен), иначе `422 validation_failed` с `violations[].field` = `url` (`javascript:`, `data:`, `vbscript:`, `file:`, `ftp:`, `mailto:` и т. п., в том числе с пробелами или управляющими символами в начале). Протокол-относительный адрес (`//host`, а также `\\host`, `/\host`, `\/host`, в том числе с пробелами, табами и управляющими символами перед ним или внутри) тоже даёт `422`: браузер откроет его как внешний хост. Адрес без схемы и вид `host.example.com:25565` или `1.2.3.4:7777` принимаются как раньше. Ссылкой на сайте становится только абсолютный адрес `http://` или `https://`; адрес без схемы и `ip:port` показывайте текстом, не как `href` (иначе браузер сочтёт его относительной ссылкой). Уже сохранённые адреса не менялись: при выводе `href` всё равно не доверяйте значению вслепую.
 
 Ошибки значений — `422 invalid_attributes`, `violations[].field` = `attributes.{key}`.
 
@@ -511,6 +520,10 @@ HTML, который слишком дорого разбирать или ко�
 В `news` дополнительно: `game_id` (положительное число или `null` — игра новости; неизвестная игра — `404 not_found`, выключенную выбрать можно) и `source_url` (`http`/`https`, до 2048 символов; пустая строка = `null`; иначе `422 validation_failed`, поле `source_url`). Ответы админки содержат `game_id`, `game` (`{ "id", "slug", "name" }`, `name` на русском; игра показывается и выключенной) и `source_url`. `PUT` заменяет новость целиком: не переданные `game_id` и `source_url` сбросятся в `null`, поэтому отправляйте оба поля из загруженной записи.
 
 Поля `meta_title` (до 255 символов), `meta_description` и `meta_keywords` (до 500) в `news`: `{"ru": "...", "en": "..."}` или `null`. Можно заполнить любой один язык; `null`, пустая строка и пробелы — «сформировать автоматически». Ответ содержит только ручные значения. `PUT` заменяет новость целиком: не переданное поле очистится, поэтому отправляйте все три.
+
+Лимиты длины локализованных полей админки (на каждый язык, в символах; больше — 422 validation_failed, iolations[].field вида 
+ame.ru или meta_title.en): названия и заголовки (
+ame игры, 	itle группы, страницы и блока, label характеристик и вариантов, site_name, в SEO meta_title, h1, og_title, 	ext_title, в настройках default_meta_title) — до 255; meta_description, og_description, meta_keywords (SEO и default_meta_description) — до 500. Тексты (content, description, short_description, SEO 	ext) этими лимитами не ограничены. Уже сохранённые значения не менялись.
 
 ### Группы каталога
 

@@ -7,7 +7,7 @@ namespace App\Catalog\Presentation\Http\Request;
 use App\Catalog\Application\Admin\ServerGroupData;
 use App\Catalog\Domain\Model\ServerGroupDisplayMode;
 use App\Catalog\Domain\Model\ServerGroupSortMode;
-use App\Shared\Presentation\Http\Request\LocalizedTextRequest;
+use App\Shared\Presentation\Http\Request\ShortLocalizedTextRequest;
 use Symfony\Component\Validator\Constraints as Assert;
 
 final readonly class ServerGroupRequest
@@ -18,7 +18,7 @@ final readonly class ServerGroupRequest
         public string $code,
 
         #[Assert\Valid]
-        public LocalizedTextRequest $title,
+        public ShortLocalizedTextRequest $title,
 
         #[Assert\PositiveOrZero]
         public int $position = 0,

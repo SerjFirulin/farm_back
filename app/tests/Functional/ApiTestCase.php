@@ -20,7 +20,7 @@ abstract class ApiTestCase extends WebTestCase
         static::getContainer()->get('app.tagged_cache')->clear();
 
         $this->connection()->executeStatement(
-            'TRUNCATE users, user_access_tokens, admin_users, admin_access_tokens, admin_sign_in_failures,
+            'TRUNCATE users, user_access_tokens, user_password_reset_tokens, admin_users, admin_access_tokens, admin_sign_in_failures,
                 games, attribute_templates, servers, server_groups, placements, server_likes,
                 news, news_likes, media_files, site_settings, cms_pages, cms_content_blocks, seo_entries,
                 feedback_messages, feedback_comments, admin_action_log, messenger_messages RESTART IDENTITY CASCADE',

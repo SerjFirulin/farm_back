@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace App\Seo\Presentation\Http\Request;
 
+use App\Seo\Application\Public\AccountPage;
 use App\Seo\Domain\Model\SeoPageType;
 use Symfony\Component\Validator\Constraints as Assert;
 use Symfony\Component\Validator\Context\ExecutionContextInterface;
 
 /**
- * ?page=home | news | game&slug=lineage-2 | chronicle&slug=lineage-2&chronicle=interlude&list_page=2 | news_item&id=5 | page&slug=about.
+ * ?page=home | news | game&slug=lineage-2 | chronicle&slug=lineage-2&chronicle=interlude&list_page=2 | news_item&id=5 | page&slug=about
+ * | forgot_password | reset_password.
  * news&list_page=2 is the second page of the news list.
  * "page" is the page type, so the page number of the chronicle server list or the news list is "list_page".
  */
@@ -46,7 +48,12 @@ final readonly class SeoPageQuery
      */
     public static function pages(): array
     {
-        return [...SeoPageType::values(), self::NEWS_ITEM, self::STATIC_PAGE];
+        return [
+            ...SeoPageType::values(),
+            self::NEWS_ITEM,
+            self::STATIC_PAGE,
+            ...array_map(static fn (AccountPage $page): string => $page->value, AccountPage::cases()),
+        ];
     }
 
     #[Assert\Callback]
@@ -55,6 +62,14 @@ final readonly class SeoPageQuery
         if (self::STATIC_PAGE === $this->page && null === $this->slug) {
             $context->buildViolation('This value should not be blank.')->atPath('slug')->addViolation();
         }
+    }
+
+    /**
+     * Not a SeoPageType: account service pages have fixed SEO and stay out of the SEO admin and the sitemap.
+     */
+    public function accountPage(): ?AccountPage
+    {
+        return AccountPage::tryFrom($this->page);
     }
 
     public function pageType(): SeoPageType

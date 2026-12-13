@@ -2132,7 +2132,7 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "OK",
+                        "description": "Send a user token or the site_session cookie (optional) to get the liked flag of each server; guests get false.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -2322,7 +2322,7 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "Attribute filters from /filters are extra GET parameters: ?chronicles=high-five,interlude&pvp=true. 422 invalid_filters.",
+                        "description": "Attribute filters from /filters are extra GET parameters: ?chronicles=high-five,interlude&pvp=true. Send a user token or the site_session cookie (optional) to get the liked flag of each server; guests get false. 422 invalid_filters.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -4324,7 +4324,9 @@
                                 "game",
                                 "chronicle",
                                 "news_item",
-                                "page"
+                                "page",
+                                "forgot_password",
+                                "reset_password"
                             ]
                         }
                     },
@@ -5024,6 +5026,88 @@
                     }
                 ]
             }
+        },
+        "/api/v1/auth/password-reset": {
+            "post": {
+                "tags": [
+                    "Auth"
+                ],
+                "operationId": "post_app_user_presentation_http_passwordreset_request",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PasswordResetRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "202": {
+                        "description": "Accepted. The same code, body and headers whether the email belongs to an active site user, a blocked one, an administrator or nobody: only an active site user gets a reset email (queued, in the Accept-Language language) with the link {site_url}/{locale}/reset-password#token=<token>, valid for 60 minutes; earlier links of the user stop working. Cache-Control: no-store. 422 validation_failed (field email), 429 too_many_requests with Retry-After (10 per hour per IP, 3 per hour per normalized email).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "data": {
+                                            "properties": {
+                                                "accepted": {
+                                                    "type": "boolean",
+                                                    "example": true
+                                                }
+                                            },
+                                            "type": "object"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/auth/password-reset/confirm": {
+            "post": {
+                "tags": [
+                    "Auth"
+                ],
+                "operationId": "post_app_user_presentation_http_passwordreset_confirm",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PasswordResetConfirmRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Password changed. All reset links and all sessions of the user (cookie and Bearer) are revoked, the site_session cookie is removed; no sign-in. Cache-Control: no-store. 422 validation_failed (field password: the same rules and errors as password in POST /api/v1/auth/register; the token stays valid), 422 invalid_reset_token (unknown, expired, used or replaced token, blocked or deleted user; the reason is not disclosed), 429 too_many_requests with Retry-After (10 per minute per IP).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "data": {
+                                            "properties": {
+                                                "password_changed": {
+                                                    "type": "boolean",
+                                                    "example": true
+                                                }
+                                            },
+                                            "type": "object"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
     },
     "components": {
@@ -5149,20 +5233,20 @@
                 },
                 "type": "object"
             },
-            "LocalizedTextRequest": {
+            "ShortLocalizedTextRequest": {
                 "required": [
                     "ru"
                 ],
                 "properties": {
                     "ru": {
                         "type": "string",
-                        "maxLength": 10000
+                        "maxLength": 255
                     },
                     "en": {
                         "type": "string",
                         "nullable": true,
                         "default": null,
-                        "maxLength": 10000
+                        "maxLength": 255
                     }
                 },
                 "type": "object"
@@ -5178,7 +5262,7 @@
                         "maxLength": 100
                     },
                     "label": {
-                        "$ref": "#/components/schemas/LocalizedTextRequest"
+                        "$ref": "#/components/schemas/ShortLocalizedTextRequest"
                     }
                 },
                 "type": "object"
@@ -5205,7 +5289,7 @@
                         ]
                     },
                     "label": {
-                        "$ref": "#/components/schemas/LocalizedTextRequest"
+                        "$ref": "#/components/schemas/ShortLocalizedTextRequest"
                     },
                     "required": {
                         "type": "boolean",
@@ -5279,7 +5363,7 @@
                         "maxLength": 100
                     },
                     "name": {
-                        "$ref": "#/components/schemas/LocalizedTextRequest"
+                        "$ref": "#/components/schemas/ShortLocalizedTextRequest"
                     },
                     "position": {
                         "type": "integer",
@@ -5400,6 +5484,24 @@
                 },
                 "type": "object"
             },
+            "LocalizedTextRequest": {
+                "required": [
+                    "ru"
+                ],
+                "properties": {
+                    "ru": {
+                        "type": "string",
+                        "maxLength": 10000
+                    },
+                    "en": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null,
+                        "maxLength": 10000
+                    }
+                },
+                "type": "object"
+            },
             "AttributeValueRequest": {
                 "required": [
                     "key"
@@ -5434,7 +5536,7 @@
                         ]
                     },
                     "label": {
-                        "$ref": "#/components/schemas/LocalizedTextRequest"
+                        "$ref": "#/components/schemas/ShortLocalizedTextRequest"
                     },
                     "value": {
                         "default": null
@@ -5458,7 +5560,7 @@
                         "maxLength": 255
                     },
                     "url": {
-                        "title": "Server address; a link must use the http or https scheme, other schemes are rejected with 422.",
+                        "title": "Server address. Only an absolute http(s) address becomes a link on the site; other values show as text. ftp:, javascript: and //host are rejected with 422.",
                         "type": "string",
                         "maxLength": 2048
                     },
@@ -5551,7 +5653,7 @@
                         "maxLength": 64
                     },
                     "title": {
-                        "$ref": "#/components/schemas/LocalizedTextRequest"
+                        "$ref": "#/components/schemas/ShortLocalizedTextRequest"
                     },
                     "position": {
                         "type": "integer",
@@ -5669,7 +5771,7 @@
                         "maxLength": 100
                     },
                     "title": {
-                        "$ref": "#/components/schemas/LocalizedTextRequest"
+                        "$ref": "#/components/schemas/ShortLocalizedTextRequest"
                     },
                     "content": {
                         "$ref": "#/components/schemas/LongLocalizedTextRequest"
@@ -5696,7 +5798,7 @@
                     "title": {
                         "oneOf": [
                             {
-                                "$ref": "#/components/schemas/LocalizedTextRequest"
+                                "$ref": "#/components/schemas/ShortLocalizedTextRequest"
                             },
                             {
                                 "type": "object",
@@ -5999,6 +6101,24 @@
                 },
                 "type": "object"
             },
+            "SummaryLocalizedTextRequest": {
+                "required": [
+                    "ru"
+                ],
+                "properties": {
+                    "ru": {
+                        "type": "string",
+                        "maxLength": 500
+                    },
+                    "en": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null,
+                        "maxLength": 500
+                    }
+                },
+                "type": "object"
+            },
             "SeoEntryRequest": {
                 "required": [
                     "page"
@@ -6023,7 +6143,7 @@
                     "meta_title": {
                         "oneOf": [
                             {
-                                "$ref": "#/components/schemas/LocalizedTextRequest"
+                                "$ref": "#/components/schemas/ShortLocalizedTextRequest"
                             },
                             {
                                 "type": "object",
@@ -6038,7 +6158,7 @@
                     "meta_description": {
                         "oneOf": [
                             {
-                                "$ref": "#/components/schemas/LocalizedTextRequest"
+                                "$ref": "#/components/schemas/SummaryLocalizedTextRequest"
                             },
                             {
                                 "type": "object",
@@ -6053,7 +6173,7 @@
                     "meta_keywords": {
                         "oneOf": [
                             {
-                                "$ref": "#/components/schemas/LocalizedTextRequest"
+                                "$ref": "#/components/schemas/SummaryLocalizedTextRequest"
                             },
                             {
                                 "type": "object",
@@ -6068,7 +6188,7 @@
                     "h1": {
                         "oneOf": [
                             {
-                                "$ref": "#/components/schemas/LocalizedTextRequest"
+                                "$ref": "#/components/schemas/ShortLocalizedTextRequest"
                             },
                             {
                                 "type": "object",
@@ -6083,7 +6203,7 @@
                     "og_title": {
                         "oneOf": [
                             {
-                                "$ref": "#/components/schemas/LocalizedTextRequest"
+                                "$ref": "#/components/schemas/ShortLocalizedTextRequest"
                             },
                             {
                                 "type": "object",
@@ -6098,7 +6218,7 @@
                     "og_description": {
                         "oneOf": [
                             {
-                                "$ref": "#/components/schemas/LocalizedTextRequest"
+                                "$ref": "#/components/schemas/SummaryLocalizedTextRequest"
                             },
                             {
                                 "type": "object",
@@ -6136,7 +6256,6 @@
                     },
                     "chronicle": {
                         "type": "string",
-                        "pattern": "[a-z0-9]+(?:[-_][a-z0-9]+)*",
                         "nullable": true,
                         "default": null,
                         "maxLength": 43
@@ -6144,7 +6263,7 @@
                     "text_title": {
                         "oneOf": [
                             {
-                                "$ref": "#/components/schemas/LocalizedTextRequest"
+                                "$ref": "#/components/schemas/ShortLocalizedTextRequest"
                             },
                             {
                                 "type": "object",
@@ -6185,7 +6304,9 @@
                             "game",
                             "chronicle",
                             "news_item",
-                            "page"
+                            "page",
+                            "forgot_password",
+                            "reset_password"
                         ]
                     },
                     "slug": {
@@ -6220,7 +6341,7 @@
                     "site_name": {
                         "oneOf": [
                             {
-                                "$ref": "#/components/schemas/LocalizedTextRequest"
+                                "$ref": "#/components/schemas/ShortLocalizedTextRequest"
                             },
                             {
                                 "type": "object",
@@ -6249,7 +6370,7 @@
                     "default_meta_title": {
                         "oneOf": [
                             {
-                                "$ref": "#/components/schemas/LocalizedTextRequest"
+                                "$ref": "#/components/schemas/ShortLocalizedTextRequest"
                             },
                             {
                                 "type": "object",
@@ -6264,7 +6385,7 @@
                     "default_meta_description": {
                         "oneOf": [
                             {
-                                "$ref": "#/components/schemas/LocalizedTextRequest"
+                                "$ref": "#/components/schemas/SummaryLocalizedTextRequest"
                             },
                             {
                                 "type": "object",
@@ -6364,6 +6485,36 @@
                         "maxLength": 4096
                     },
                     "new_password": {
+                        "type": "string",
+                        "maxLength": 4096,
+                        "minLength": 8
+                    }
+                },
+                "type": "object"
+            },
+            "PasswordResetRequest": {
+                "required": [
+                    "email"
+                ],
+                "properties": {
+                    "email": {
+                        "type": "string",
+                        "maxLength": 180
+                    }
+                },
+                "type": "object"
+            },
+            "PasswordResetConfirmRequest": {
+                "required": [
+                    "token",
+                    "password"
+                ],
+                "properties": {
+                    "token": {
+                        "type": "string",
+                        "maxLength": 256
+                    },
+                    "password": {
                         "type": "string",
                         "maxLength": 4096,
                         "minLength": 8
@@ -6979,7 +7130,8 @@
                     "url",
                     "likes_count",
                     "online",
-                    "attributes"
+                    "attributes",
+                    "liked"
                 ],
                 "properties": {
                     "id": {
@@ -7022,6 +7174,10 @@
                         "items": {
                             "$ref": "#/components/schemas/PublicAttribute"
                         }
+                    },
+                    "liked": {
+                        "title": "Whether the current user has liked the server; false for guests. Not cached: set after reading the shared cache.",
+                        "type": "boolean"
                     }
                 },
                 "type": "object"

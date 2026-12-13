@@ -13,6 +13,7 @@ use App\User\Domain\Exception\UserBlocked;
 use App\User\Domain\Model\User;
 use App\User\Domain\Model\UserAccessToken;
 use App\User\Domain\UserAccessTokenRepository;
+use App\User\Domain\UserPasswordResetTokenRepository;
 use App\User\Domain\UserRepository;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -24,6 +25,7 @@ final readonly class UserAuthentication
     public function __construct(
         private UserRepository $users,
         private UserAccessTokenRepository $tokens,
+        private UserPasswordResetTokenRepository $resetTokens,
         private PasswordHasher $passwordHasher,
         private AccessTokenGenerator $tokenGenerator,
         private TransactionManager $transactions,
@@ -71,7 +73,7 @@ final readonly class UserAuthentication
     }
 
     /**
-     * Revokes every other session of the user, the current token stays valid.
+     * Revokes every other session and every password reset link of the user, the current token stays valid.
      *
      * @throws InvalidCredentials
      */
@@ -92,6 +94,7 @@ final readonly class UserAuthentication
         $this->transactions->transactional(function () use ($user, $newHash, $currentTokenId): void {
             $user->changePasswordHash($newHash, $this->clock->now());
             $this->tokens->removeAllOfUserExcept($user, $currentTokenId);
+            $this->resetTokens->removeAllOfUser($user);
         });
     }
 

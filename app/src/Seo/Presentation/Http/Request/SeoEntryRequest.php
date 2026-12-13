@@ -10,6 +10,8 @@ use App\Seo\Domain\Model\SeoEntry;
 use App\Seo\Domain\Model\SeoFields;
 use App\Seo\Domain\Model\SeoPageType;
 use App\Shared\Presentation\Http\Request\LocalizedTextRequest;
+use App\Shared\Presentation\Http\Request\ShortLocalizedTextRequest;
+use App\Shared\Presentation\Http\Request\SummaryLocalizedTextRequest;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
@@ -28,22 +30,22 @@ final readonly class SeoEntryRequest
         public ?int $gameId = null,
 
         #[Assert\Valid]
-        public ?LocalizedTextRequest $metaTitle = null,
+        public ?ShortLocalizedTextRequest $metaTitle = null,
 
         #[Assert\Valid]
-        public ?LocalizedTextRequest $metaDescription = null,
+        public ?SummaryLocalizedTextRequest $metaDescription = null,
 
         #[Assert\Valid]
-        public ?LocalizedTextRequest $metaKeywords = null,
+        public ?SummaryLocalizedTextRequest $metaKeywords = null,
 
         #[Assert\Valid]
-        public ?LocalizedTextRequest $h1 = null,
+        public ?ShortLocalizedTextRequest $h1 = null,
 
         #[Assert\Valid]
-        public ?LocalizedTextRequest $ogTitle = null,
+        public ?ShortLocalizedTextRequest $ogTitle = null,
 
         #[Assert\Valid]
-        public ?LocalizedTextRequest $ogDescription = null,
+        public ?SummaryLocalizedTextRequest $ogDescription = null,
 
         #[Assert\Positive]
         public ?int $ogImageId = null,
@@ -56,11 +58,12 @@ final readonly class SeoEntryRequest
         public ?string $robots = null,
 
         #[Assert\Length(max: SeoEntry::MAX_CHRONICLE_LENGTH)]
-        #[Assert\Regex(AttributeOption::VALUE_PATTERN)]
+        // The D modifier hides the pattern from the API description, so the HTML pattern is given explicitly.
+        #[Assert\Regex(AttributeOption::VALUE_PATTERN, htmlPattern: AttributeOption::VALUE_FORMAT)]
         public ?string $chronicle = null,
 
         #[Assert\Valid]
-        public ?LocalizedTextRequest $textTitle = null,
+        public ?ShortLocalizedTextRequest $textTitle = null,
 
         #[Assert\Valid]
         public ?LocalizedTextRequest $text = null,
