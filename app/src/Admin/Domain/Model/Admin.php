@@ -14,6 +14,11 @@ class Admin
 
     private \DateTimeImmutable $updatedAt;
 
+    /**
+     * Trusted device cookies carry the generation they were issued in; a cookie of an older one is revoked.
+     */
+    private int $trustedDeviceGeneration = 0;
+
     public function __construct(
         string $email,
         private string $passwordHash,
@@ -65,9 +70,18 @@ class Admin
         $this->updatedAt = $now;
     }
 
+    public function trustedDeviceGeneration(): int
+    {
+        return $this->trustedDeviceGeneration;
+    }
+
+    /**
+     * A new password also revokes all trusted devices: if the password leaked, their cookies may have leaked too.
+     */
     public function changePasswordHash(string $passwordHash, \DateTimeImmutable $now): void
     {
         $this->passwordHash = $passwordHash;
+        ++$this->trustedDeviceGeneration;
         $this->updatedAt = $now;
     }
 }
