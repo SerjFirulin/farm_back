@@ -35,4 +35,13 @@ final readonly class DoctrineAdminSignInFailureLog implements AdminSignInFailure
             ['admin_id' => Types::INTEGER, 'occurred_at' => Types::DATETIME_IMMUTABLE, 'trusted_device' => Types::BOOLEAN],
         );
     }
+
+    public function removeOccurredBefore(\DateTimeImmutable $threshold): int
+    {
+        return (int) $this->entityManager->getConnection()->executeStatement(
+            'DELETE FROM admin_sign_in_failures WHERE occurred_at < ?',
+            [$threshold],
+            [Types::DATETIME_IMMUTABLE],
+        );
+    }
 }

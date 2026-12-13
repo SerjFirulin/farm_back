@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App;
 
+use App\Admin\Presentation\Scheduler\RemoveExpiredAdminSignInFailuresMessage;
 use App\Admin\Presentation\Scheduler\RemoveExpiredAdminTokensMessage;
 use App\Catalog\Presentation\Scheduler\ExpireEndedPlacementsMessage;
 use App\User\Presentation\Scheduler\RemoveExpiredUserTokensMessage;
@@ -34,6 +35,7 @@ final readonly class Schedule implements ScheduleProviderInterface
                 RecurringMessage::every('1 minute', new ExpireEndedPlacementsMessage()),
                 RecurringMessage::every('1 hour', new RemoveExpiredUserTokensMessage()),
                 RecurringMessage::every('1 hour', new RemoveExpiredAdminTokensMessage()),
+                RecurringMessage::every('1 day', new RemoveExpiredAdminSignInFailuresMessage()),
             );
     }
 }

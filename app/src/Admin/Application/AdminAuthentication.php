@@ -40,6 +40,7 @@ final readonly class AdminAuthentication
         private SignInThrottle $deviceThrottle,
         private AdminTrustedDevices $trustedDevices,
         private AdminSignInFailureLog $failureLog,
+        private AccountLimitedRecordLimit $accountLimitedRecordLimit,
         #[Autowire(param: 'app.admin_access_token_ttl')]
         string $tokenTtl,
     ) {
@@ -50,6 +51,7 @@ final readonly class AdminAuthentication
      * The delay after failed attempts is counted per entered email, so an unknown email behaves like an existing one.
      * With a valid trusted device token of the account the attempt is counted per device instead
      * and the account delay does not apply. A success never changes the account counter, so outsiders cannot see it.
+     * Rejections by the account delay are logged at most once a minute per login.
      *
      * @param string|null $trustedDevice token from an earlier successful sign-in; an invalid one is ignored
      *
@@ -72,8 +74,11 @@ final readonly class AdminAuthentication
         try {
             $attempt = $throttle->begin($throttleKey);
         } catch (SignInThrottled $exception) {
-            $reason = $onDevice ? AdminSignInFailureReason::DeviceLimited : AdminSignInFailureReason::AccountLimited;
-            $this->recordFailure($reason, $login, $admin, $source, $onDevice);
+            if ($onDevice) {
+                $this->recordFailure(AdminSignInFailureReason::DeviceLimited, $login, $admin, $source, true);
+            } elseif ($this->accountLimitedRecordLimit->allowsRecord($login)) {
+                $this->recordFailure(AdminSignInFailureReason::AccountLimited, $login, $admin, $source, false);
+            }
 
             throw $exception;
         }
