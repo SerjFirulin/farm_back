@@ -521,9 +521,7 @@ HTML, который слишком дорого разбирать или ко�
 
 Поля `meta_title` (до 255 символов), `meta_description` и `meta_keywords` (до 500) в `news`: `{"ru": "...", "en": "..."}` или `null`. Можно заполнить любой один язык; `null`, пустая строка и пробелы — «сформировать автоматически». Ответ содержит только ручные значения. `PUT` заменяет новость целиком: не переданное поле очистится, поэтому отправляйте все три.
 
-Лимиты длины локализованных полей админки (на каждый язык, в символах; больше — 422 validation_failed, iolations[].field вида 
-ame.ru или meta_title.en): названия и заголовки (
-ame игры, 	itle группы, страницы и блока, label характеристик и вариантов, site_name, в SEO meta_title, h1, og_title, 	ext_title, в настройках default_meta_title) — до 255; meta_description, og_description, meta_keywords (SEO и default_meta_description) — до 500. Тексты (content, description, short_description, SEO 	ext) этими лимитами не ограничены. Уже сохранённые значения не менялись.
+Лимиты длины локализованных полей админки (на каждый язык, в символах; больше — `422 validation_failed`, `violations[].field` вида `name.ru` или `meta_title.en`): названия и заголовки (`name` игры, `title` группы, страницы и блока, `label` характеристик и вариантов, `site_name`, в SEO `meta_title`, `h1`, `og_title`, `text_title`, в настройках `default_meta_title`) — до 255; `meta_description`, `og_description`, `meta_keywords` (SEO и `default_meta_description`) — до 500. Тексты (`content`, `description`, `short_description`, SEO `text`) этими лимитами не ограничены. Уже сохранённые значения не менялись.
 
 ### Группы каталога
 
