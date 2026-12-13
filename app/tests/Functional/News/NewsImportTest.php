@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Tests\Functional\News;
 
+use App\News\Application\NewsSourceUrl;
 use App\Tests\Functional\Catalog\CatalogAdminTestCase;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Tester\CommandTester;
+use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 final class NewsImportTest extends CatalogAdminTestCase
 {
@@ -175,6 +177,18 @@ final class NewsImportTest extends CatalogAdminTestCase
         self::assertSame(0, $this->newsCount());
     }
 
+    public function testUnknownGameErrorNamesRecordNumberKeyAndSlug(): void
+    {
+        $this->createGame('poe2');
+        $file = $this->file([$this->record('good', ['game' => 'poe2']), $this->record('typo', ['game' => 'poe-2'])]);
+
+        $tester = $this->runImport($file);
+
+        self::assertSame(Command::FAILURE, $tester->getStatusCode());
+        self::assertStringContainsString('Record 2 (typo): Game "poe-2" is not in the catalog.', $tester->getDisplay());
+        self::assertStringNotContainsString('Record 1', $tester->getDisplay());
+    }
+
     /**
      * @param array<string, mixed> $override
      */
@@ -196,7 +210,9 @@ final class NewsImportTest extends CatalogAdminTestCase
     public static function invalidRecords(): iterable
     {
         yield 'bad key' => [['key' => 'Bad Key'], 'key is required'];
+        yield 'key with trailing newline' => [['key' => "bad-key\n"], 'key is required'];
         yield 'duplicate key' => [['key' => 'good'], 'already used by record 1'];
+        yield 'date with trailing newline' => [['published_at' => "2026-03-06\n"], 'published_at is required'];
         yield 'no date' => [['published_at' => null], 'published_at is required'];
         yield 'bad date' => [['published_at' => '06.03.2026'], 'published_at is required'];
         yield 'future date' => [['published_at' => '2999-01-01'], 'must not be in the future'];
@@ -204,8 +220,32 @@ final class NewsImportTest extends CatalogAdminTestCase
         yield 'no english content' => [['content' => ['ru' => 'Текст']], 'content.en is required'];
         yield 'empty russian title' => [['title' => ['ru' => ' ', 'en' => 'Title']], 'title.ru is required'];
         yield 'long meta title' => [['meta_title' => ['ru' => str_repeat('я', 256)]], 'meta_title.ru is longer than 255'];
-        yield 'bad source' => [['source_url' => 'javascript:alert(1)'], 'source_url must be an http or https URL'];
+        yield 'bad source' => [['source_url' => 'javascript:alert(1)'], 'Record 2 (bad): source_url: '];
+        yield 'source on localhost' => [['source_url' => 'http://localhost/news'], 'Record 2 (bad): source_url: '];
+        yield 'source with user and password' => [['source_url' => 'https://user:pass@example.com/news'], 'Record 2 (bad): source_url: '];
+        yield 'source with user only' => [['source_url' => 'https://user@example.com/news'], 'Record 2 (bad): source_url: '];
+        yield 'source too long' => [['source_url' => 'https://example.com/'.str_repeat('a', 2040)], 'Record 2 (bad): source_url: '];
+        yield 'source is not a string' => [['source_url' => 5], 'Record 2 (bad): source_url must be a string or null'];
+        yield 'too complex russian content' => [['content' => ['ru' => self::tooComplexHtml(), 'en' => 'Text']], 'Record 2 (bad): content.ru is HTML too complex'];
+        yield 'too complex english content' => [['content' => ['ru' => 'Текст', 'en' => self::tooComplexHtml()]], 'Record 2 (bad): content.en is HTML too complex'];
         yield 'null character' => [['content' => ['ru' => "a\0b", 'en' => 'Text']], 'content.ru is longer than'];
+    }
+
+    public function testSourceUrlErrorIsTheMessageOfTheAdminRule(): void
+    {
+        $violations = self::getContainer()->get(ValidatorInterface::class)->validate('http://localhost/news', new NewsSourceUrl());
+        self::assertCount(1, $violations);
+
+        $tester = $this->runImport($this->file([[...$this->record('bad'), 'source_url' => 'http://localhost/news']]));
+
+        self::assertSame(Command::FAILURE, $tester->getStatusCode());
+        self::assertStringContainsString('Record 1 (bad): source_url: '.$violations->get(0)->getMessage(), $tester->getDisplay());
+        self::assertStringNotContainsString('..', $tester->getDisplay());
+    }
+
+    private static function tooComplexHtml(): string
+    {
+        return implode('', array_map(static fn (int $number): string => '<p><b title='.$number.'>x', range(1, 1500)));
     }
 
     public function testBrokenFilesAreRejected(): void
@@ -226,8 +266,9 @@ final class NewsImportTest extends CatalogAdminTestCase
 
     public function testShippedDataFileLoadsAtLeastFifteenNewsInBothLanguages(): void
     {
-        $this->createGame('poe2');
-        $this->createGame('lineage-2');
+        foreach (['poe2', 'lineage-2', 'minecraft', 'gta-v-rp', 'rust', 'cs2', 'world-of-warcraft'] as $slug) {
+            $this->createGame($slug);
+        }
 
         $tester = $this->runImport(null);
 
@@ -235,7 +276,7 @@ final class NewsImportTest extends CatalogAdminTestCase
         self::assertMatchesRegularExpression('/Created: (\d+), updated: 0, skipped: 0/', $tester->getDisplay());
         self::assertGreaterThanOrEqual(15, $this->newsCount());
         self::assertSame(0, $this->rowCount("SELECT COUNT(*) FROM news WHERE status <> 'published' OR content::jsonb->>'en' IS NULL OR title::jsonb->>'en' IS NULL"));
-        self::assertSame(['lineage-2' => 4, 'poe2' => 3], $this->gamesOfNews());
+        self::assertSame(['cs2' => 1, 'gta-v-rp' => 1, 'lineage-2' => 4, 'minecraft' => 1, 'poe2' => 3, 'rust' => 1, 'world-of-warcraft' => 1], $this->gamesOfNews());
 
         $again = $this->runImport(null);
         self::assertStringContainsString('Created: 0, updated: 0, skipped:', $again->getDisplay());

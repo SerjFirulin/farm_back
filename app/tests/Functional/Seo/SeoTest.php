@@ -637,7 +637,7 @@ final class SeoTest extends CatalogAdminTestCase
         self::assertResponseStatusCodeSame(404, 'Site URL is not configured yet.');
 
         $this->request('GET', '/api/v1/seo/robots.txt');
-        self::assertSame("User-agent: *\nAllow: /\n", $this->client->getResponse()->getContent());
+        self::assertSame("User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\n", $this->client->getResponse()->getContent());
 
         $this->configureSite();
         $this->createGame();
@@ -655,11 +655,80 @@ final class SeoTest extends CatalogAdminTestCase
         self::assertStringNotContainsString('hidden', $xml);
 
         $this->request('GET', '/api/v1/seo/robots.txt');
-        self::assertSame("User-agent: *\nAllow: /\n\nSitemap: https://example.com/sitemap.xml\n", $this->client->getResponse()->getContent());
+        $robots = (string) $this->client->getResponse()->getContent();
+        self::assertSame("User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\n\nSitemap: https://example.com/sitemap.xml\n", $robots);
+        foreach (['/login', '/register', '/account'] as $path) {
+            self::assertStringNotContainsString('Disallow: '.$path, $robots);
+        }
 
         $this->request('PUT', '/api/v1/admin/settings', ['site_url' => 'https://example.com', 'robots_txt' => "User-agent: *\nDisallow: /"], $this->administrator);
         $this->request('GET', '/api/v1/seo/robots.txt');
         self::assertSame("User-agent: *\nDisallow: /", $this->client->getResponse()->getContent());
+    }
+
+    public function testAccountPagesHaveFixedNoindexSeo(): void
+    {
+        $this->request('GET', '/api/v1/seo?page=reset_password', headers: ['Accept-Language' => 'ru']);
+        self::assertResponseIsSuccessful();
+        self::assertSame('noindex,follow', $this->data()['robots']);
+        self::assertNull($this->data()['canonical_url'], 'No canonical without the site URL.');
+        self::assertSame([], $this->data()['alternates']);
+
+        $this->configureSite($this->createMediaFile());
+
+        $expected = [
+            ['forgot_password', 'ru', 'Восстановление пароля', '/forgot-password', 'Топ серверов', 'ru_RU', 'en_US'],
+            ['forgot_password', 'en', 'Password reset', '/forgot-password', 'Server Top', 'en_US', 'ru_RU'],
+            ['reset_password', 'ru', 'Новый пароль', '/reset-password', 'Топ серверов', 'ru_RU', 'en_US'],
+            ['reset_password', 'en', 'New password', '/reset-password', 'Server Top', 'en_US', 'ru_RU'],
+        ];
+
+        foreach ($expected as [$page, $language, $title, $path, $siteName, $ogLocale, $otherOgLocale]) {
+            $this->request('GET', '/api/v1/seo?page='.$page.'&slug=x&id=1&list_page=2', headers: ['Accept-Language' => $language]);
+            self::assertResponseIsSuccessful();
+            $seo = $this->data();
+
+            self::assertSame([
+                'meta_title' => $title,
+                'meta_description' => null,
+                'meta_keywords' => null,
+                'h1' => $title,
+                'canonical_url' => 'https://example.com/'.$language.$path,
+                'robots' => 'noindex,follow',
+                'og_title' => null,
+                'og_description' => null,
+                'og_image_url' => null,
+                'og_image_width' => null,
+                'og_image_height' => null,
+                'site_name' => $siteName,
+                'og_locale' => $ogLocale,
+                'og_locale_alternates' => [$otherOgLocale],
+                'alternates' => [
+                    ['hreflang' => 'ru', 'url' => 'https://example.com/ru'.$path],
+                    ['hreflang' => 'en', 'url' => 'https://example.com/en'.$path],
+                    ['hreflang' => 'x-default', 'url' => 'https://example.com/ru'.$path],
+                ],
+            ], $seo, $page.' '.$language);
+        }
+    }
+
+    public function testAccountPagesStayOutOfSitemapRobotsAndSeoAdmin(): void
+    {
+        $this->configureSite();
+
+        $xml = $this->sitemap();
+        self::assertStringNotContainsString('password', $xml);
+
+        $this->request('GET', '/api/v1/seo/robots.txt');
+        self::assertStringNotContainsString('password', (string) $this->client->getResponse()->getContent());
+
+        $this->request('PUT', '/api/v1/admin/seo', ['page' => 'reset_password', 'robots' => 'index,follow'], $this->administrator);
+        self::assertResponseStatusCodeSame(422);
+        self::assertSame(['page'], $this->violationFields());
+
+        $this->request('GET', '/api/v1/admin/seo?page_type=forgot_password', token: $this->administrator);
+        self::assertResponseStatusCodeSame(422);
+        self::assertSame(['page_type'], $this->violationFields());
     }
 
     /**

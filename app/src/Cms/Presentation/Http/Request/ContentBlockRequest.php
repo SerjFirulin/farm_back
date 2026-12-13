@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Cms\Presentation\Http\Request;
 
 use App\Cms\Application\Admin\ContentBlockData;
-use App\Shared\Presentation\Http\Request\LocalizedTextRequest;
 use App\Shared\Presentation\Http\Request\LongLocalizedTextRequest;
+use App\Shared\Presentation\Http\Request\ShortLocalizedTextRequest;
 use Symfony\Component\Validator\Constraints as Assert;
 
 final readonly class ContentBlockRequest
@@ -17,7 +17,7 @@ final readonly class ContentBlockRequest
         public string $code,
 
         #[Assert\Valid]
-        public ?LocalizedTextRequest $title = null,
+        public ?ShortLocalizedTextRequest $title = null,
 
         #[Assert\Valid]
         public ?LongLocalizedTextRequest $content = null,

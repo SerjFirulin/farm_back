@@ -85,6 +85,14 @@ final class GameAdminTest extends CatalogAdminTestCase
         self::assertSame(['name.ru'], $this->violationFields());
     }
 
+    public function testRejectsSlugWithTrailingNewline(): void
+    {
+        $this->admin('POST', '/api/v1/admin/games', ['slug' => "newline-game\n", 'name' => ['ru' => 'X']]);
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertSame('invalid_slug', $this->errorCode());
+    }
+
     public function testGameWithServersCannotBeDeleted(): void
     {
         $gameId = $this->createGame();

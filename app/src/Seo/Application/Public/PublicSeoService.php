@@ -269,6 +269,41 @@ final readonly class PublicSeoService
     }
 
     /**
+     * Fixed SEO of an account service page: always "noindex,follow", a static title, no description and no Open Graph
+     * texts or image; canonical and hreflang without any query or fragment. Manual SEO does not exist for these pages.
+     */
+    public function accountPageSeo(AccountPage $page, Locale $locale): PublicSeo
+    {
+        return $this->cache->get(\sprintf('seo.account.%s.%s', $page->value, $locale->value), function (CacheEntry $entry) use ($page, $locale): PublicSeo {
+            $entry->tag(SiteSettingsService::CACHE_TAG);
+            $entry->expiresAfter($this->cacheTtl);
+
+            $settings = $this->settings->current();
+            $siteUrl = $settings->siteUrl();
+            $title = $page->title($locale);
+            $alternates = null === $siteUrl ? [] : $this->alternates($siteUrl, $page->path());
+
+            return new PublicSeo(
+                $title,
+                null,
+                null,
+                $title,
+                null === $siteUrl ? null : SiteUrls::url($siteUrl, $locale, $page->path()),
+                self::EMPTY_PAGE_ROBOTS,
+                null,
+                null,
+                null,
+                null,
+                null,
+                $this->text($settings->siteName(), $locale),
+                OpenGraphLocale::of($locale),
+                OpenGraphLocale::alternates($alternates, $locale),
+                $alternates,
+            );
+        });
+    }
+
+    /**
      * sitemap.xml with every indexable page in every language and hreflang alternates.
      *
      * @throws NotFound when the site URL is not configured
@@ -341,7 +376,7 @@ final readonly class PublicSeoService
     }
 
     /**
-     * The robots.txt set in the settings, or a generated one allowing everything and pointing to the sitemap.
+     * The robots.txt set in the settings, or a generated one allowing everything except the admin and the API, and pointing to the sitemap.
      */
     public function robots(): string
     {
@@ -351,7 +386,8 @@ final readonly class PublicSeoService
             return $settings->robotsTxt();
         }
 
-        $robots = "User-agent: *\nAllow: /\n";
+        // /login, /register and /account are not disallowed: they carry noindex, which robots must be able to read.
+        $robots = "User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\n";
 
         return null === $settings->siteUrl() ? $robots : $robots."\nSitemap: ".$settings->siteUrl()."/sitemap.xml\n";
     }

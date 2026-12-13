@@ -4,26 +4,30 @@ declare(strict_types=1);
 
 namespace App\News\Application\Import;
 
+use App\News\Application\NewsSourceUrl;
 use App\News\Domain\Model\NewsContent;
 use App\News\Domain\Model\NewsSeo;
+use App\Shared\Application\Html\RichTextSanitizer;
 use App\Shared\Domain\Exception\DomainRuleViolation;
 use App\Shared\Domain\Locale;
 use App\Shared\Domain\LocalizedText;
 use Psr\Clock\ClockInterface;
+use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 /**
  * Checks the decoded news data file against the contract of "app:news:import". Collects every error with the number and key of the record.
  */
 final readonly class NewsImportParser
 {
-    private const string KEY_PATTERN = '/^[a-z0-9-]{1,100}$/';
-    private const int URL_MAX_LENGTH = 2048;
+    private const string KEY_PATTERN = '/^[a-z0-9-]{1,100}$/D';
     private const int CONTENT_MAX_LENGTH = 100000;
     private const int LONG_META_MAX_LENGTH = 500;
     private const int TITLE_META_MAX_LENGTH = 255;
 
     public function __construct(
         private ClockInterface $clock,
+        private ValidatorInterface $validator,
+        private RichTextSanitizer $richText,
     ) {
     }
 
@@ -119,7 +123,7 @@ final readonly class NewsImportParser
         $utc = new \DateTimeZone('UTC');
         $date = null;
 
-        if (\is_string($value) && 1 === preg_match('/^\d{4}-\d{2}-\d{2}$/', $value)) {
+        if (\is_string($value) && 1 === preg_match('/^\d{4}-\d{2}-\d{2}$/D', $value)) {
             $date = \DateTimeImmutable::createFromFormat('!Y-m-d H:i:s', $value.' 12:00:00', $utc);
         } elseif (\is_string($value)) {
             $date = \DateTimeImmutable::createFromFormat(\DATE_ATOM, $value);
@@ -174,10 +178,19 @@ final readonly class NewsImportParser
             return null;
         }
 
-        $scheme = \is_string($value) ? parse_url($value, \PHP_URL_SCHEME) : null;
+        if (!\is_string($value)) {
+            $errors[] = 'source_url must be a string or null';
 
-        if (!\is_string($value) || mb_strlen($value) > self::URL_MAX_LENGTH || !\in_array($scheme, ['http', 'https'], true) || false === filter_var($value, \FILTER_VALIDATE_URL)) {
-            $errors[] = 'source_url must be an http or https URL up to 2048 characters';
+            return null;
+        }
+
+        // The same rule and messages as the admin API.
+        $violations = $this->validator->validate($value, new NewsSourceUrl());
+
+        if (\count($violations) > 0) {
+            foreach ($violations as $violation) {
+                $errors[] = \sprintf('source_url: %s', rtrim((string) $violation->getMessage(), '.'));
+            }
 
             return null;
         }
@@ -228,6 +241,13 @@ final readonly class NewsImportParser
 
             if (mb_strlen(trim($text)) > $maxLength || str_contains($text, "\0")) {
                 $errors[] = \sprintf('%s.%s is longer than %d characters or has a null character', $field, $locale->value, $maxLength);
+                $valid = false;
+
+                continue;
+            }
+
+            if ('content' === $field && $this->richText->isTooComplex($text)) {
+                $errors[] = \sprintf('%s.%s is HTML too complex to be shown on the site: too many unclosed formatting tags or too long attributes', $field, $locale->value);
                 $valid = false;
 
                 continue;

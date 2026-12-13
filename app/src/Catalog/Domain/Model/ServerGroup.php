@@ -12,7 +12,7 @@ use App\Shared\Domain\LocalizedText;
  */
 class ServerGroup
 {
-    public const string CODE_PATTERN = '/^[a-z][a-z0-9_]{0,63}$/';
+    public const string CODE_PATTERN = '/^[a-z][a-z0-9_]{0,63}$/D';
 
     private ?int $id = null;
 
