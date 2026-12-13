@@ -6,6 +6,7 @@ namespace App\User\Presentation\Http;
 
 use App\Shared\Application\Security\InvalidCredentials;
 use App\Shared\Application\Security\IssuedAccessToken;
+use App\Shared\Application\Security\SignInThrottled;
 use App\Shared\Presentation\Http\ApiController;
 use App\Shared\Presentation\Http\ApiProblemException;
 use App\Shared\Presentation\Http\ClientRateLimitKey;
@@ -32,6 +33,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
 use Symfony\Component\HttpKernel\Attribute\RateLimit;
+use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
@@ -40,6 +42,21 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 #[OA\Tag(name: 'Auth')]
 final class AuthController extends ApiController
 {
+    private const string SIGN_IN_LIMITS = 'Sign-in limits, shared by POST /api/v1/auth/login and POST /api/v1/auth/session. '
+        .'Per client IP: 5 requests per minute. '
+        .'Per account: the key is the entered email, trimmed and lowercased, from any IP. Only 401 invalid_credentials counts as a failure '
+        .'(wrong password or unknown email); 422, 403 and 429 do not. Within a sliding 15 minutes, from the 10th failure the next attempt '
+        .'is allowed 30 s after the last failure, the delay doubles with each further failure up to 900 s (30, 60, 120, 240, 480, 900); '
+        .'there is no permanent lock. During the delay every attempt for that email gets 429 and the password is not checked, even a correct one; '
+        .'such a 429 does not extend the delay. A successful sign-in and a password reset by link reset the account counter. '
+        .'An unknown email is counted and delayed the same way. The password is not checked for simplicity on sign-in: existing passwords keep working. '
+        .'When both limits apply, one 429 is returned. Retry-After is 1–60 for the IP limit and 1–900 for the account delay.';
+
+    private const string NEW_PASSWORD_RULES = 'A new password has 8–4096 characters and must not be easily guessed '
+        .'(repeats, sequences such as 12345678 or abcdefgh, common passwords; case, spaces and full-width characters do not help): '
+        .'422 validation_failed with a violation of that field which has code password_too_simple. '
+        .'A blank or too short password gets only its own error, without a code.';
+
     public function __construct(
         private readonly RegisterUser $registerUser,
         private readonly UserAuthentication $authentication,
@@ -49,7 +66,7 @@ final class AuthController extends ApiController
     }
 
     #[Route('/register', methods: ['POST'])]
-    #[DataResponse(UserView::class, 201, 'Registered; sign in to get a token. 409 email_already_registered.')]
+    #[DataResponse(UserView::class, 201, 'Registered; sign in to get a token. 409 email_already_registered. '.self::NEW_PASSWORD_RULES)]
     #[RateLimit('user_registration')]
     public function register(#[MapRequestPayload] RegisterRequest $request): JsonResponse
     {
@@ -63,7 +80,10 @@ final class AuthController extends ApiController
     }
 
     #[Route('/login', methods: ['POST'])]
-    #[DataResponse(AccessTokenView::class, description: 'Token for the Authorization header. 401 invalid_credentials, 403 account_blocked. Shares the attempt counter with POST /api/v1/auth/session.')]
+    #[DataResponse(AccessTokenView::class, description: 'Token for the Authorization header. 401 invalid_credentials, 403 account_blocked, 422 validation_failed, '
+        .'429 too_many_requests. Shares all attempt counters (per IP and per account) with POST /api/v1/auth/session.')]
+    #[OA\Response(response: 429, ref: '#/components/responses/TooManySignInAttempts')]
+    #[OA\Post(description: self::SIGN_IN_LIMITS)]
     #[RateLimit('user_login', key: new Expression('this.signInRateLimitKey(request)'))]
     public function login(#[MapRequestPayload] LoginRequest $request): JsonResponse
     {
@@ -75,8 +95,10 @@ final class AuthController extends ApiController
         response: 204,
         description: 'Browser sign-in: the token is set in the HttpOnly cookie site_session and is not returned in the body. '
             .'Requires the X-CSRF-Protection: 1 header (403 csrf_check_failed); an existing cookie is not read. '
-            .'401 invalid_credentials, 403 account_blocked, 422 validation_failed, 429 too_many_requests (counter shared with POST /api/v1/auth/login).',
+            .'401 invalid_credentials, 403 account_blocked, 422 validation_failed, 429 too_many_requests (all attempt counters shared with POST /api/v1/auth/login).',
     )]
+    #[OA\Response(response: 429, ref: '#/components/responses/TooManySignInAttempts')]
+    #[OA\Post(description: self::SIGN_IN_LIMITS)]
     #[RequireCsrfProtection]
     #[RateLimit('user_login', key: new Expression('this.signInRateLimitKey(request)'))]
     public function signIn(#[MapRequestPayload] LoginRequest $request): Response
@@ -144,7 +166,11 @@ final class AuthController extends ApiController
     }
 
     #[Route('/password', methods: ['POST'])]
-    #[OA\Response(response: 204, description: 'Password changed; other sessions are revoked. 422 invalid_current_password.')]
+    #[OA\Response(
+        response: 204,
+        description: 'Password changed; other sessions are revoked. 422 invalid_current_password. '
+            .'new_password is validated before current_password is checked. '.self::NEW_PASSWORD_RULES,
+    )]
     #[Security(name: 'UserToken')]
     #[Security(name: 'UserSession')]
     #[IsGranted(AuthenticatedUser::ROLE)]
@@ -183,6 +209,9 @@ final class AuthController extends ApiController
             throw new ApiProblemException(Response::HTTP_UNAUTHORIZED, 'invalid_credentials', $exception->getMessage(), $exception);
         } catch (UserBlocked $exception) {
             throw new ApiProblemException(Response::HTTP_FORBIDDEN, 'account_blocked', $exception->getMessage(), $exception);
+        } catch (SignInThrottled $exception) {
+            // The same response as the per-IP limit: it must not tell whether the account exists.
+            throw new TooManyRequestsHttpException($exception->retryAfterSeconds, previous: $exception);
         }
     }
 }

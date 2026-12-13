@@ -100,6 +100,7 @@ final readonly class PublicViewFactory
             $server->openingDate()?->format('Y-m-d'),
             $server->openingTime()?->format('H:i'),
             $attributes,
+            false,
         );
     }
 

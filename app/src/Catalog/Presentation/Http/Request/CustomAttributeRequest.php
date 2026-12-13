@@ -6,7 +6,7 @@ namespace App\Catalog\Presentation\Http\Request;
 
 use App\Catalog\Domain\Attribute\CustomAttributeInput;
 use App\Catalog\Domain\Model\AttributeType;
-use App\Shared\Presentation\Http\Request\LocalizedTextRequest;
+use App\Shared\Presentation\Http\Request\ShortLocalizedTextRequest;
 use Symfony\Component\Validator\Constraints as Assert;
 
 final readonly class CustomAttributeRequest
@@ -20,7 +20,7 @@ final readonly class CustomAttributeRequest
         public string $type,
 
         #[Assert\Valid]
-        public LocalizedTextRequest $label,
+        public ShortLocalizedTextRequest $label,
 
         #[Assert\NotNull]
         public mixed $value = null,

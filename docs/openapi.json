@@ -2,7 +2,7 @@
     "openapi": "3.0.0",
     "info": {
         "title": "Gaming servers catalog API",
-        "description": "Backend of the gaming servers catalog.\n\n**Formats.** Success: `{\"data\": ...}`; lists add `{\"meta\": {\"page\", \"per_page\", \"total\"}}`.\nErrors: `{\"error\": {\"code\", \"message\", \"violations\"?: [{\"field\", \"message\"}]}}` \u2014 401 unauthorized / invalid_token,\n403 forbidden / account_blocked / csrf_check_failed, 404 not_found, 409 conflicts, 422 validation_failed or a business rule code, 429 too_many_requests.\nField names are snake_case.\n\n**Language.** Send `Accept-Language: ru` or `en`; texts fall back to Russian. Administration endpoints return all translations.\n\n**Authentication.** Clients without a browser send `Authorization: Bearer <token>`. Site users get a token from `POST /api/v1/auth/login`,\nadministrators from `POST /api/v1/admin/auth/login`; tokens of one kind are not accepted by the other API.\n\nBrowsers sign in with `POST /api/v1/auth/session` or `POST /api/v1/admin/auth/session`: the API sets the HttpOnly cookie\n`site_session` (path `/`) or `admin_session` (path `/api/v1/admin`) and never returns the token in the body.\nA valid Bearer token wins and the cookie is not read; an invalid Bearer token is 401 invalid_token.\nAn expired, revoked or malformed cookie counts as no cookie: public endpoints work as for a guest, protected ones answer 401 unauthorized.\n\n**CSRF.** With a session cookie, `POST`, `PUT`, `PATCH`, `DELETE` must send `X-CSRF-Protection: 1` and must not be marked\nby the browser as `Sec-Fetch-Site` other than `same-origin`; otherwise the cookie is not used and protected endpoints answer\n403 csrf_check_failed. Sign-in and sign-out through `.../auth/session` always require the header.\n",
+        "description": "Backend of the gaming servers catalog.\n\n**Formats.** Success: `{\"data\": ...}`; lists add `{\"meta\": {\"page\", \"per_page\", \"total\"}}`.\nErrors: `{\"error\": {\"code\", \"message\", \"violations\"?: [{\"field\", \"message\", \"code\"?}]}}` \u2014 401 unauthorized / invalid_token,\n403 forbidden / account_blocked / csrf_check_failed, 404 not_found, 409 conflicts, 422 validation_failed or a business rule code, 429 too_many_requests.\nField names are snake_case. `violations[].code` is a stable key of a field error, present only where documented\n(now `password_too_simple` for a new password of a site user); do not rely on `message` text.\n\n**Language.** Send `Accept-Language: ru` or `en`; texts fall back to Russian. Administration endpoints return all translations.\n\n**Authentication.** Clients without a browser send `Authorization: Bearer <token>`. Site users get a token from `POST /api/v1/auth/login`,\nadministrators from `POST /api/v1/admin/auth/login`; tokens of one kind are not accepted by the other API.\n\nBrowsers sign in with `POST /api/v1/auth/session` or `POST /api/v1/admin/auth/session`: the API sets the HttpOnly cookie\n`site_session` (path `/`) or `admin_session` (path `/api/v1/admin`) and never returns the token in the body.\nA valid Bearer token wins and the cookie is not read; an invalid Bearer token is 401 invalid_token.\nAn expired, revoked or malformed cookie counts as no cookie: public endpoints work as for a guest, protected ones answer 401 unauthorized.\n\n**Trusted device (administrators).** A successful administrator sign-in (`.../admin/auth/login` or `.../admin/auth/session`)\nalso sets the HttpOnly cookie `admin_trusted_device` (path `/api/v1/admin/auth`, 30 days). It is not a session and grants no access;\nsent back on sign-in, it only exempts that browser from the per-account sign-in delay of its own account. Details: the sign-in endpoints.\n\n**CSRF.** With a session cookie, `POST`, `PUT`, `PATCH`, `DELETE` must send `X-CSRF-Protection: 1` and must not be marked\nby the browser as `Sec-Fetch-Site` other than `same-origin`; otherwise the cookie is not used and protected endpoints answer\n403 csrf_check_failed. Sign-in and sign-out through `.../auth/session` always require the header.\n",
         "version": "1.0.0"
     },
     "paths": {
@@ -11,7 +11,13 @@
                 "tags": [
                     "Admin: Auth"
                 ],
+                "description": "Sign-in limits, shared by POST /api/v1/admin/auth/login and POST /api/v1/admin/auth/session. Per client IP: 5 requests per minute (sliding window, IPv6 per /64), with or without a trusted device cookie. Per account: the key is the entered email, trimmed and lowercased, from any IP. Only 401 invalid_credentials counts as a failure (wrong password or unknown email); 422, 403 and 429 do not. Within a sliding 15 minutes, from the 10th failure the next attempt is allowed 30 s after the last failure, the delay doubles with each further failure up to 900 s (30, 60, 120, 240, 480, 900); there is no permanent lock. During the delay every attempt for that email gets 429 and the password is not checked, even a correct one; such a 429 does not extend the delay. A successful sign-in does not reset the account counter: failures leave it only by age. An unknown email is counted and delayed the same way, so codes, bodies and Retry-After reveal neither whether the account exists nor whether someone signed in to it. Trusted device: an attempt with a valid admin_trusted_device cookie of the account being signed in to is not subject to the account delay. It is counted by its own per-device counter with the same numbers (429 during the device delay, password not checked); its failures do not count for the account, and a successful sign-in resets only the device counter. An invalid cookie (other account, unknown email, expired, altered, revoked, malformed) is ignored silently, as if absent. The password is always checked; the cookie gives no access by itself. When several limits apply, one 429 is returned. Retry-After is 1\u201360 for the IP limit and 1\u2013900 for the account or device delay.",
                 "operationId": "post_app_admin_presentation_http_adminauth_login",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/AdminTrustedDeviceCookie"
+                    }
+                ],
                 "requestBody": {
                     "required": true,
                     "content": {
@@ -24,7 +30,12 @@
                 },
                 "responses": {
                     "200": {
-                        "description": "401 invalid_credentials. Shares the attempt counter with POST /api/v1/admin/auth/session.",
+                        "description": "Signed in. Also sets the trusted device cookie admin_trusted_device (Set-Cookie); clients without a browser may keep it and send it back on later sign-ins. The body must be application/json: a form or any other content type is 415 unsupported_media_type, so another site cannot sign a browser in with an HTML form. 401 invalid_credentials, 422 validation_failed, 429 too_many_requests: no cookie is set and an existing one is not changed. Shares all attempt counters (per IP, per account, per device) with POST /api/v1/admin/auth/session.",
+                        "headers": {
+                            "Set-Cookie": {
+                                "$ref": "#/components/headers/AdminTrustedDeviceSetCookie"
+                            }
+                        },
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -40,6 +51,9 @@
                                 }
                             }
                         }
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/TooManySignInAttempts"
                     }
                 }
             }
@@ -49,7 +63,13 @@
                 "tags": [
                     "Admin: Auth"
                 ],
+                "description": "Sign-in limits, shared by POST /api/v1/admin/auth/login and POST /api/v1/admin/auth/session. Per client IP: 5 requests per minute (sliding window, IPv6 per /64), with or without a trusted device cookie. Per account: the key is the entered email, trimmed and lowercased, from any IP. Only 401 invalid_credentials counts as a failure (wrong password or unknown email); 422, 403 and 429 do not. Within a sliding 15 minutes, from the 10th failure the next attempt is allowed 30 s after the last failure, the delay doubles with each further failure up to 900 s (30, 60, 120, 240, 480, 900); there is no permanent lock. During the delay every attempt for that email gets 429 and the password is not checked, even a correct one; such a 429 does not extend the delay. A successful sign-in does not reset the account counter: failures leave it only by age. An unknown email is counted and delayed the same way, so codes, bodies and Retry-After reveal neither whether the account exists nor whether someone signed in to it. Trusted device: an attempt with a valid admin_trusted_device cookie of the account being signed in to is not subject to the account delay. It is counted by its own per-device counter with the same numbers (429 during the device delay, password not checked); its failures do not count for the account, and a successful sign-in resets only the device counter. An invalid cookie (other account, unknown email, expired, altered, revoked, malformed) is ignored silently, as if absent. The password is always checked; the cookie gives no access by itself. When several limits apply, one 429 is returned. Retry-After is 1\u201360 for the IP limit and 1\u2013900 for the account or device delay.",
                 "operationId": "post_app_admin_presentation_http_adminauth_signin",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/AdminTrustedDeviceCookie"
+                    }
+                ],
                 "requestBody": {
                     "required": true,
                     "content": {
@@ -62,7 +82,15 @@
                 },
                 "responses": {
                     "204": {
-                        "description": "Browser sign-in: the token is set in the HttpOnly cookie admin_session (path /api/v1/admin) and is not returned in the body. Requires the X-CSRF-Protection: 1 header (403 csrf_check_failed); an existing cookie is not read. 401 invalid_credentials, 422 validation_failed, 429 too_many_requests (counter shared with POST /api/v1/admin/auth/login)."
+                        "description": "Browser sign-in: the token is set in the HttpOnly cookie admin_session (path /api/v1/admin) and is not returned in the body; the trusted device cookie admin_trusted_device (path /api/v1/admin/auth) is set or replaced in the same response, so there are two Set-Cookie headers. Requires the X-CSRF-Protection: 1 header (403 csrf_check_failed) and an application/json body (any other content type is 415 unsupported_media_type); an existing admin_session cookie is not read, admin_trusted_device is. 401 invalid_credentials, 422 validation_failed, 429 too_many_requests: no cookie is set and an existing one is not changed (all attempt counters, per IP, per account and per device, shared with POST /api/v1/admin/auth/login).",
+                        "headers": {
+                            "Set-Cookie": {
+                                "$ref": "#/components/headers/AdminTrustedDeviceSetCookie"
+                            }
+                        }
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/TooManySignInAttempts"
                     }
                 }
             },
@@ -73,7 +101,7 @@
                 "operationId": "delete_app_admin_presentation_http_adminauth_signout",
                 "responses": {
                     "204": {
-                        "description": "Browser sign-out: the token of the current session is revoked and the cookie is removed. Also 204 without a usable cookie. Requires the X-CSRF-Protection: 1 header (403 csrf_check_failed, the session stays)."
+                        "description": "Browser sign-out: the token of the current session is revoked and the cookie admin_session is removed. The trusted device cookie admin_trusted_device is neither removed nor revoked. Also 204 without a usable cookie. Requires the X-CSRF-Protection: 1 header (403 csrf_check_failed, the session stays)."
                     }
                 },
                 "security": [
@@ -91,7 +119,7 @@
                 "operationId": "post_app_admin_presentation_http_adminauth_logout",
                 "responses": {
                     "204": {
-                        "description": "The current token is revoked."
+                        "description": "The current token is revoked. Trusted devices of the account are not revoked."
                     }
                 },
                 "security": [
@@ -240,7 +268,7 @@
                 },
                 "responses": {
                     "201": {
-                        "description": "Created. 409 admin_email_taken.",
+                        "description": "Created. 409 admin_email_taken. 422 validation_failed, e.g. password shorter than 12 characters (field password).",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -342,7 +370,7 @@
                 },
                 "responses": {
                     "200": {
-                        "description": "A new password signs the admin out. 409 last_administrator.",
+                        "description": "A new password signs the admin out everywhere and revokes all trusted devices (admin_trusted_device cookies) of the account; a role change alone does neither. 409 last_administrator. 422 validation_failed, e.g. password shorter than 12 characters (field password); nothing is changed then.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -405,6 +433,7 @@
                 "tags": [
                     "Admin: Dashboard"
                 ],
+                "summary": "Counters for the panel home page. `users` is null for editors: the Users section is administrator-only.",
                 "operationId": "get_app_admin_presentation_http_dashboard_dashboard",
                 "responses": {
                     "200": {
@@ -2104,7 +2133,7 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "OK",
+                        "description": "Send a user token or the site_session cookie (optional) to get the liked flag of each server; guests get false.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -2294,7 +2323,7 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "Attribute filters from /filters are extra GET parameters: ?chronicles=high-five,interlude&pvp=true. 422 invalid_filters.",
+                        "description": "Attribute filters from /filters are extra GET parameters: ?chronicles=high-five,interlude&pvp=true. Send a user token or the site_session cookie (optional) to get the liked flag of each server; guests get false. 422 invalid_filters.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -4296,7 +4325,9 @@
                                 "game",
                                 "chronicle",
                                 "news_item",
-                                "page"
+                                "page",
+                                "forgot_password",
+                                "reset_password"
                             ]
                         }
                     },
@@ -4781,7 +4812,7 @@
                 },
                 "responses": {
                     "201": {
-                        "description": "Registered; sign in to get a token. 409 email_already_registered.",
+                        "description": "Registered; sign in to get a token. 409 email_already_registered. A new password has 8\u20134096 characters and must not be easily guessed (repeats, sequences such as 12345678 or abcdefgh, common passwords; case, spaces and full-width characters do not help): 422 validation_failed with a violation of that field which has code password_too_simple. A blank or too short password gets only its own error, without a code.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -4806,6 +4837,7 @@
                 "tags": [
                     "Auth"
                 ],
+                "description": "Sign-in limits, shared by POST /api/v1/auth/login and POST /api/v1/auth/session. Per client IP: 5 requests per minute. Per account: the key is the entered email, trimmed and lowercased, from any IP. Only 401 invalid_credentials counts as a failure (wrong password or unknown email); 422, 403 and 429 do not. Within a sliding 15 minutes, from the 10th failure the next attempt is allowed 30 s after the last failure, the delay doubles with each further failure up to 900 s (30, 60, 120, 240, 480, 900); there is no permanent lock. During the delay every attempt for that email gets 429 and the password is not checked, even a correct one; such a 429 does not extend the delay. A successful sign-in and a password reset by link reset the account counter. An unknown email is counted and delayed the same way. The password is not checked for simplicity on sign-in: existing passwords keep working. When both limits apply, one 429 is returned. Retry-After is 1\u201360 for the IP limit and 1\u2013900 for the account delay.",
                 "operationId": "post_app_user_presentation_http_auth_login",
                 "requestBody": {
                     "required": true,
@@ -4819,7 +4851,7 @@
                 },
                 "responses": {
                     "200": {
-                        "description": "Token for the Authorization header. 401 invalid_credentials, 403 account_blocked. Shares the attempt counter with POST /api/v1/auth/session.",
+                        "description": "Token for the Authorization header. 401 invalid_credentials, 403 account_blocked, 422 validation_failed, 429 too_many_requests. Shares all attempt counters (per IP and per account) with POST /api/v1/auth/session.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -4835,6 +4867,9 @@
                                 }
                             }
                         }
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/TooManySignInAttempts"
                     }
                 }
             }
@@ -4878,6 +4913,7 @@
                 "tags": [
                     "Auth"
                 ],
+                "description": "Sign-in limits, shared by POST /api/v1/auth/login and POST /api/v1/auth/session. Per client IP: 5 requests per minute. Per account: the key is the entered email, trimmed and lowercased, from any IP. Only 401 invalid_credentials counts as a failure (wrong password or unknown email); 422, 403 and 429 do not. Within a sliding 15 minutes, from the 10th failure the next attempt is allowed 30 s after the last failure, the delay doubles with each further failure up to 900 s (30, 60, 120, 240, 480, 900); there is no permanent lock. During the delay every attempt for that email gets 429 and the password is not checked, even a correct one; such a 429 does not extend the delay. A successful sign-in and a password reset by link reset the account counter. An unknown email is counted and delayed the same way. The password is not checked for simplicity on sign-in: existing passwords keep working. When both limits apply, one 429 is returned. Retry-After is 1\u201360 for the IP limit and 1\u2013900 for the account delay.",
                 "operationId": "post_app_user_presentation_http_auth_signin",
                 "requestBody": {
                     "required": true,
@@ -4891,7 +4927,10 @@
                 },
                 "responses": {
                     "204": {
-                        "description": "Browser sign-in: the token is set in the HttpOnly cookie site_session and is not returned in the body. Requires the X-CSRF-Protection: 1 header (403 csrf_check_failed); an existing cookie is not read. 401 invalid_credentials, 403 account_blocked, 422 validation_failed, 429 too_many_requests (counter shared with POST /api/v1/auth/login)."
+                        "description": "Browser sign-in: the token is set in the HttpOnly cookie site_session and is not returned in the body. Requires the X-CSRF-Protection: 1 header (403 csrf_check_failed); an existing cookie is not read. 401 invalid_credentials, 403 account_blocked, 422 validation_failed, 429 too_many_requests (all attempt counters shared with POST /api/v1/auth/login)."
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/TooManySignInAttempts"
                     }
                 }
             },
@@ -4984,7 +5023,7 @@
                 },
                 "responses": {
                     "204": {
-                        "description": "Password changed; other sessions are revoked. 422 invalid_current_password."
+                        "description": "Password changed; other sessions are revoked. 422 invalid_current_password. new_password is validated before current_password is checked. A new password has 8\u20134096 characters and must not be easily guessed (repeats, sequences such as 12345678 or abcdefgh, common passwords; case, spaces and full-width characters do not help): 422 validation_failed with a violation of that field which has code password_too_simple. A blank or too short password gets only its own error, without a code."
                     }
                 },
                 "security": [
@@ -4995,6 +5034,88 @@
                         "UserSession": []
                     }
                 ]
+            }
+        },
+        "/api/v1/auth/password-reset": {
+            "post": {
+                "tags": [
+                    "Auth"
+                ],
+                "operationId": "post_app_user_presentation_http_passwordreset_request",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PasswordResetRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "202": {
+                        "description": "Accepted. The same code, body and headers whether the email belongs to an active site user, a blocked one, an administrator or nobody: only an active site user gets a reset email (queued, in the Accept-Language language) with the link {site_url}/{locale}/reset-password#token=<token>, valid for 60 minutes; earlier links of the user stop working. Cache-Control: no-store. 422 validation_failed (field email), 429 too_many_requests with Retry-After (10 per hour per IP, 3 per hour per normalized email).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "data": {
+                                            "properties": {
+                                                "accepted": {
+                                                    "type": "boolean",
+                                                    "example": true
+                                                }
+                                            },
+                                            "type": "object"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/auth/password-reset/confirm": {
+            "post": {
+                "tags": [
+                    "Auth"
+                ],
+                "operationId": "post_app_user_presentation_http_passwordreset_confirm",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PasswordResetConfirmRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Password changed. All reset links and all sessions of the user (cookie and Bearer) are revoked, the site_session cookie is removed; no sign-in. The failed sign-in counter of the account is reset. Cache-Control: no-store. 422 validation_failed (field password: the same rules and errors as password in POST /api/v1/auth/register, including code password_too_simple; the token stays valid), 422 invalid_reset_token (unknown, expired, used or replaced token, blocked or deleted user; the reason is not disclosed), 429 too_many_requests with Retry-After (10 per minute per IP).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "data": {
+                                            "properties": {
+                                                "password_changed": {
+                                                    "type": "boolean",
+                                                    "example": true
+                                                }
+                                            },
+                                            "type": "object"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     },
@@ -5046,9 +5167,10 @@
                         "maxLength": 180
                     },
                     "password": {
+                        "title": "12\u20134096 characters; existing shorter passwords still sign in.",
                         "type": "string",
                         "maxLength": 4096,
-                        "minLength": 8
+                        "minLength": 12
                     },
                     "role": {
                         "type": "string",
@@ -5073,12 +5195,12 @@
                         ]
                     },
                     "password": {
-                        "title": "Omit to keep the password; a new one signs the admin out everywhere.",
+                        "title": "Omit to keep the password; a new one (12\u20134096 characters) signs the admin out everywhere.",
                         "type": "string",
                         "nullable": true,
                         "default": null,
                         "maxLength": 4096,
-                        "minLength": 8
+                        "minLength": 12
                     }
                 },
                 "type": "object"
@@ -5120,20 +5242,20 @@
                 },
                 "type": "object"
             },
-            "LocalizedTextRequest": {
+            "ShortLocalizedTextRequest": {
                 "required": [
                     "ru"
                 ],
                 "properties": {
                     "ru": {
                         "type": "string",
-                        "maxLength": 10000
+                        "maxLength": 255
                     },
                     "en": {
                         "type": "string",
                         "nullable": true,
                         "default": null,
-                        "maxLength": 10000
+                        "maxLength": 255
                     }
                 },
                 "type": "object"
@@ -5149,7 +5271,7 @@
                         "maxLength": 100
                     },
                     "label": {
-                        "$ref": "#/components/schemas/LocalizedTextRequest"
+                        "$ref": "#/components/schemas/ShortLocalizedTextRequest"
                     }
                 },
                 "type": "object"
@@ -5176,7 +5298,7 @@
                         ]
                     },
                     "label": {
-                        "$ref": "#/components/schemas/LocalizedTextRequest"
+                        "$ref": "#/components/schemas/ShortLocalizedTextRequest"
                     },
                     "required": {
                         "type": "boolean",
@@ -5250,7 +5372,7 @@
                         "maxLength": 100
                     },
                     "name": {
-                        "$ref": "#/components/schemas/LocalizedTextRequest"
+                        "$ref": "#/components/schemas/ShortLocalizedTextRequest"
                     },
                     "position": {
                         "type": "integer",
@@ -5371,6 +5493,24 @@
                 },
                 "type": "object"
             },
+            "LocalizedTextRequest": {
+                "required": [
+                    "ru"
+                ],
+                "properties": {
+                    "ru": {
+                        "type": "string",
+                        "maxLength": 10000
+                    },
+                    "en": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null,
+                        "maxLength": 10000
+                    }
+                },
+                "type": "object"
+            },
             "AttributeValueRequest": {
                 "required": [
                     "key"
@@ -5405,7 +5545,7 @@
                         ]
                     },
                     "label": {
-                        "$ref": "#/components/schemas/LocalizedTextRequest"
+                        "$ref": "#/components/schemas/ShortLocalizedTextRequest"
                     },
                     "value": {
                         "default": null
@@ -5429,7 +5569,7 @@
                         "maxLength": 255
                     },
                     "url": {
-                        "title": "Server address; a link must use the http or https scheme, other schemes are rejected with 422.",
+                        "title": "Server address. Only an absolute http(s) address becomes a link on the site; other values show as text. ftp:, javascript: and //host are rejected with 422.",
                         "type": "string",
                         "maxLength": 2048
                     },
@@ -5522,7 +5662,7 @@
                         "maxLength": 64
                     },
                     "title": {
-                        "$ref": "#/components/schemas/LocalizedTextRequest"
+                        "$ref": "#/components/schemas/ShortLocalizedTextRequest"
                     },
                     "position": {
                         "type": "integer",
@@ -5640,7 +5780,7 @@
                         "maxLength": 100
                     },
                     "title": {
-                        "$ref": "#/components/schemas/LocalizedTextRequest"
+                        "$ref": "#/components/schemas/ShortLocalizedTextRequest"
                     },
                     "content": {
                         "$ref": "#/components/schemas/LongLocalizedTextRequest"
@@ -5667,7 +5807,7 @@
                     "title": {
                         "oneOf": [
                             {
-                                "$ref": "#/components/schemas/LocalizedTextRequest"
+                                "$ref": "#/components/schemas/ShortLocalizedTextRequest"
                             },
                             {
                                 "type": "object",
@@ -5970,6 +6110,24 @@
                 },
                 "type": "object"
             },
+            "SummaryLocalizedTextRequest": {
+                "required": [
+                    "ru"
+                ],
+                "properties": {
+                    "ru": {
+                        "type": "string",
+                        "maxLength": 500
+                    },
+                    "en": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null,
+                        "maxLength": 500
+                    }
+                },
+                "type": "object"
+            },
             "SeoEntryRequest": {
                 "required": [
                     "page"
@@ -5994,7 +6152,7 @@
                     "meta_title": {
                         "oneOf": [
                             {
-                                "$ref": "#/components/schemas/LocalizedTextRequest"
+                                "$ref": "#/components/schemas/ShortLocalizedTextRequest"
                             },
                             {
                                 "type": "object",
@@ -6009,7 +6167,7 @@
                     "meta_description": {
                         "oneOf": [
                             {
-                                "$ref": "#/components/schemas/LocalizedTextRequest"
+                                "$ref": "#/components/schemas/SummaryLocalizedTextRequest"
                             },
                             {
                                 "type": "object",
@@ -6024,7 +6182,7 @@
                     "meta_keywords": {
                         "oneOf": [
                             {
-                                "$ref": "#/components/schemas/LocalizedTextRequest"
+                                "$ref": "#/components/schemas/SummaryLocalizedTextRequest"
                             },
                             {
                                 "type": "object",
@@ -6039,7 +6197,7 @@
                     "h1": {
                         "oneOf": [
                             {
-                                "$ref": "#/components/schemas/LocalizedTextRequest"
+                                "$ref": "#/components/schemas/ShortLocalizedTextRequest"
                             },
                             {
                                 "type": "object",
@@ -6054,7 +6212,7 @@
                     "og_title": {
                         "oneOf": [
                             {
-                                "$ref": "#/components/schemas/LocalizedTextRequest"
+                                "$ref": "#/components/schemas/ShortLocalizedTextRequest"
                             },
                             {
                                 "type": "object",
@@ -6069,7 +6227,7 @@
                     "og_description": {
                         "oneOf": [
                             {
-                                "$ref": "#/components/schemas/LocalizedTextRequest"
+                                "$ref": "#/components/schemas/SummaryLocalizedTextRequest"
                             },
                             {
                                 "type": "object",
@@ -6115,7 +6273,7 @@
                     "text_title": {
                         "oneOf": [
                             {
-                                "$ref": "#/components/schemas/LocalizedTextRequest"
+                                "$ref": "#/components/schemas/ShortLocalizedTextRequest"
                             },
                             {
                                 "type": "object",
@@ -6156,7 +6314,9 @@
                             "game",
                             "chronicle",
                             "news_item",
-                            "page"
+                            "page",
+                            "forgot_password",
+                            "reset_password"
                         ]
                     },
                     "slug": {
@@ -6191,7 +6351,7 @@
                     "site_name": {
                         "oneOf": [
                             {
-                                "$ref": "#/components/schemas/LocalizedTextRequest"
+                                "$ref": "#/components/schemas/ShortLocalizedTextRequest"
                             },
                             {
                                 "type": "object",
@@ -6220,7 +6380,7 @@
                     "default_meta_title": {
                         "oneOf": [
                             {
-                                "$ref": "#/components/schemas/LocalizedTextRequest"
+                                "$ref": "#/components/schemas/ShortLocalizedTextRequest"
                             },
                             {
                                 "type": "object",
@@ -6235,7 +6395,7 @@
                     "default_meta_description": {
                         "oneOf": [
                             {
-                                "$ref": "#/components/schemas/LocalizedTextRequest"
+                                "$ref": "#/components/schemas/SummaryLocalizedTextRequest"
                             },
                             {
                                 "type": "object",
@@ -6342,6 +6502,36 @@
                 },
                 "type": "object"
             },
+            "PasswordResetRequest": {
+                "required": [
+                    "email"
+                ],
+                "properties": {
+                    "email": {
+                        "type": "string",
+                        "maxLength": 180
+                    }
+                },
+                "type": "object"
+            },
+            "PasswordResetConfirmRequest": {
+                "required": [
+                    "token",
+                    "password"
+                ],
+                "properties": {
+                    "token": {
+                        "type": "string",
+                        "maxLength": 256
+                    },
+                    "password": {
+                        "type": "string",
+                        "maxLength": 4096,
+                        "minLength": 8
+                    }
+                },
+                "type": "object"
+            },
             "AccessTokenView": {
                 "required": [
                     "token_type",
@@ -6400,7 +6590,6 @@
                     "active_placements",
                     "disabled_placements",
                     "news",
-                    "users",
                     "new_feedback"
                 ],
                 "properties": {
@@ -6422,7 +6611,9 @@
                         "type": "integer"
                     },
                     "users": {
-                        "type": "integer"
+                        "title": "Registered site users; null for editors: the Users section is administrator-only.",
+                        "type": "integer",
+                        "nullable": true
                     },
                     "new_feedback": {
                         "type": "integer"
@@ -6950,7 +7141,8 @@
                     "url",
                     "likes_count",
                     "online",
-                    "attributes"
+                    "attributes",
+                    "liked"
                 ],
                 "properties": {
                     "id": {
@@ -6993,6 +7185,10 @@
                         "items": {
                             "$ref": "#/components/schemas/PublicAttribute"
                         }
+                    },
+                    "liked": {
+                        "title": "Whether the current user has liked the server; false for guests. Not cached: set after reading the shared cache.",
+                        "type": "boolean"
                     }
                 },
                 "type": "object"
@@ -8031,6 +8227,75 @@
                     }
                 },
                 "type": "object"
+            }
+        },
+        "responses": {
+            "TooManySignInAttempts": {
+                "description": "too_many_requests: a sign-in limit is reached, the password was not checked. The limit may be per client IP, per account (failed attempts for the entered email from any IP) or per trusted device (failed attempts made with the trusted device cookie); the body is the same for all of them and does not tell whether the account exists or whether a cookie was accepted. Wait for Retry-After seconds, then retry. No cookie is set or changed.",
+                "headers": {
+                    "Retry-After": {
+                        "description": "Seconds until the next attempt is allowed, rounded up.",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    }
+                },
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "required": [
+                                "error"
+                            ],
+                            "properties": {
+                                "error": {
+                                    "required": [
+                                        "code",
+                                        "message"
+                                    ],
+                                    "properties": {
+                                        "code": {
+                                            "type": "string",
+                                            "enum": [
+                                                "too_many_requests"
+                                            ]
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            },
+                            "type": "object"
+                        },
+                        "example": {
+                            "error": {
+                                "code": "too_many_requests",
+                                "message": "Too Many Requests"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "parameters": {
+            "AdminTrustedDeviceCookie": {
+                "name": "admin_trusted_device",
+                "in": "cookie",
+                "description": "Trusted device cookie from an earlier successful administrator sign-in; the browser sends it by itself. Opaque: clients must not build or parse its value (a client without a browser may keep it as is and send it back). Valid only for the account written in it, until it expires (30 days after it was set) or is revoked (new password of the account, deleted account). A missing or invalid cookie (other account, expired, altered, revoked, malformed) is ignored silently, the answer is the same as without it, never 400 or 500.",
+                "required": false,
+                "schema": {
+                    "type": "string"
+                }
+            }
+        },
+        "headers": {
+            "AdminTrustedDeviceSetCookie": {
+                "description": "Only on success: `admin_trusted_device=<opaque>; Max-Age=2592000; Path=/api/v1/admin/auth; HttpOnly; SameSite=Strict`, plus `Secure` when AUTH_COOKIE_SECURE is on (always in production). Replaces the previous trusted device cookie of this browser, also one of another account. The 30 days start again at each successful sign-in.",
+                "schema": {
+                    "type": "string"
+                }
             }
         },
         "securitySchemes": {

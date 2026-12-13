@@ -10,6 +10,9 @@ parameters:
     # ISO 8601 durations.
     app.user_access_token_ttl: 'P30D'
     app.admin_access_token_ttl: 'PT12H'
+    app.user_password_reset_token_ttl: 'PT60M'
+    # Records of failed sign-ins to the administration panel are removed daily after this time (T-106).
+    app.admin_sign_in_failure_retention: 'P90D'
     # Upper bound in seconds; entries also expire when the nearest placement starts or ends.
     app.catalog_cache_ttl: 3600
     app.placement_expiration_batch_size: 500
@@ -23,6 +26,14 @@ when@test:
         app.media_directory: '%kernel.project_dir%/var/test/uploads'
         app.cleanup_backup_directory: '%kernel.project_dir%/var/test/backups'
         app.import_report_directory: '%kernel.project_dir%/var/test/import-reports'
+
+    services:
+        # Tests do not share Redis with the dev stack: counters are kept in the rate limiter cache, cleared before each test.
+        App\Tests\Support\CacheSignInAttemptStore:
+            arguments:
+                $cache: '@cache.rate_limiter'
+
+        App\Shared\Application\Security\SignInAttemptStore: '@App\Tests\Support\CacheSignInAttemptStore'
 
 services:
     # default configuration for services in *this* file
@@ -42,6 +53,8 @@ services:
             - '../src/*/Application/*/View/'
             # Security identities are value objects created by token handlers, not services.
             - '../src/*/Infrastructure/Security/Authenticated*.php'
+            # Configured per scope below (app.security.*_sign_in_throttle).
+            - '../src/Shared/Application/Security/SignInThrottle.php'
 
     App\Catalog\Presentation\Cli\ImportL2oopsCommand:
         arguments:
@@ -87,3 +100,59 @@ services:
             $cookie: '@app.security.admin_session_cookie'
             $tokenHandler: '@App\Admin\Infrastructure\Security\AdminAccessTokenHandler'
             $signInPath: '/api/v1/admin/auth/session'
+
+    # Delay after failed sign-ins per account (T-079). Counters live in Redis: they must be shared by all PHP processes.
+    app.sign_in_attempts.redis:
+        class: Redis
+        factory: ['Symfony\Component\Cache\Adapter\RedisAdapter', 'createConnection']
+        # Connects on the first command, not when an admin request only builds the service graph.
+        arguments: ['%env(REDIS_URL)%', { lazy: true }]
+
+    App\Shared\Infrastructure\Security\RedisSignInAttemptStore:
+        arguments:
+            $redis: '@app.sign_in_attempts.redis'
+
+    App\Shared\Application\Security\SignInAttemptStore: '@App\Shared\Infrastructure\Security\RedisSignInAttemptStore'
+
+    # Administration panel: from the 10th failure within 15 minutes, 30 s doubling up to 15 minutes (docs: analyst of T-079).
+    # Keys are kept as an HMAC with the application secret: an entered email may be a mistyped password.
+    app.security.admin_sign_in_throttle:
+        class: App\Shared\Application\Security\SignInThrottle
+        arguments:
+            $scope: 'admin'
+            $threshold: 10
+            $windowSeconds: 900
+            $firstDelaySeconds: 30
+            $maxDelaySeconds: 900
+            $secret: '%kernel.secret%'
+
+    # The same numbers per trusted device: its failures do not delay the account, and the account delay does not apply to it.
+    app.security.admin_device_sign_in_throttle:
+        class: App\Shared\Application\Security\SignInThrottle
+        arguments:
+            $scope: 'admin_device'
+            $threshold: 10
+            $windowSeconds: 900
+            $firstDelaySeconds: 30
+            $maxDelaySeconds: 900
+            $secret: '%kernel.secret%'
+
+    # Site users (T-092): the same numbers as the administration panel, own counters even for the same email.
+    app.security.user_sign_in_throttle:
+        class: App\Shared\Application\Security\SignInThrottle
+        arguments:
+            $scope: 'user'
+            $threshold: 10
+            $windowSeconds: 900
+            $firstDelaySeconds: 30
+            $maxDelaySeconds: 900
+            $secret: '%kernel.secret%'
+
+    # Trusted device of the administration panel (T-079): sent only to the sign-in endpoints, 30 days.
+    app.security.admin_trusted_device_cookie:
+        class: App\Shared\Presentation\Http\Security\TrustedDeviceCookie
+        arguments:
+            $name: 'admin_trusted_device'
+            $path: '/api/v1/admin/auth'
+            $sameSite: 'strict'
+            $secure: '%env(bool:AUTH_COOKIE_SECURE)%'

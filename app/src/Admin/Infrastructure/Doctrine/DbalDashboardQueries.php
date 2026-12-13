@@ -19,7 +19,7 @@ final readonly class DbalDashboardQueries implements DashboardQueries
     ) {
     }
 
-    public function counts(\DateTimeImmutable $now): DashboardCounts
+    public function counts(\DateTimeImmutable $now, bool $withUsers): DashboardCounts
     {
         $row = $this->connection->executeQuery(
             "SELECT
@@ -28,10 +28,10 @@ final readonly class DbalDashboardQueries implements DashboardQueries
                 (SELECT COUNT(*) FROM placements WHERE status = 'active' AND starts_at <= :now AND expires_at > :now) AS active_placements,
                 (SELECT COUNT(*) FROM placements WHERE status = 'disabled') AS disabled_placements,
                 (SELECT COUNT(*) FROM news) AS news,
-                (SELECT COUNT(*) FROM users) AS users,
+                CASE WHEN :with_users THEN (SELECT COUNT(*) FROM users) END AS users,
                 (SELECT COUNT(*) FROM feedback_messages WHERE status = 'new') AS new_feedback",
-            ['now' => $now],
-            ['now' => Types::DATETIME_IMMUTABLE],
+            ['now' => $now, 'with_users' => $withUsers],
+            ['now' => Types::DATETIME_IMMUTABLE, 'with_users' => Types::BOOLEAN],
         )->fetchAssociative();
 
         if (false === $row) {
@@ -52,7 +52,7 @@ final readonly class DbalDashboardQueries implements DashboardQueries
             $count($row['active_placements']),
             $count($row['disabled_placements']),
             $count($row['news']),
-            $count($row['users']),
+            $withUsers ? $count($row['users']) : null,
             $count($row['new_feedback']),
         );
     }

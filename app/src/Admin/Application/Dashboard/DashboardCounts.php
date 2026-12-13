@@ -14,7 +14,8 @@ final readonly class DashboardCounts
         /** Disabled placements: ended or switched off by an administrator. */
         public int $disabledPlacements,
         public int $news,
-        public int $users,
+        /** Registered site users; null for editors: the Users section is administrator-only. */
+        public ?int $users,
         public int $newFeedback,
     ) {
     }
