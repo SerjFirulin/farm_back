@@ -7,15 +7,19 @@ namespace App\Shared\Application\Security;
 use Psr\Clock\ClockInterface;
 
 /**
- * Growing delay after failed sign-ins for one account, whatever the client address.
+ * Growing delay after failed sign-ins for one key (an account or a trusted device), whatever the client address.
  *
  * Within the sliding window, from the threshold-th failure on the next attempt is allowed only
  * firstDelay * 2^(failures - threshold) seconds after the last failure, at most maxDelay; there is no permanent lock.
- * An attempt is recorded before the password is checked and the record is dropped on success, so parallel requests
- * cannot pass the gate together. One instance serves one scope (e.g. admin or site user sign-in) with its own numbers.
+ * An attempt is recorded before the password is checked, so parallel requests cannot pass the gate together;
+ * a successful attempt is then withdrawn (succeeded) or the whole key is reset (reset).
+ * One instance serves one scope (e.g. admin accounts or admin devices) with its own numbers.
  */
 final readonly class SignInThrottle
 {
+    /**
+     * @param string $secret keys are stored as an HMAC with it: an entered email may be a mistyped password
+     */
     public function __construct(
         private SignInAttemptStore $store,
         private ClockInterface $clock,
@@ -24,31 +28,41 @@ final readonly class SignInThrottle
         private int $windowSeconds,
         private int $firstDelaySeconds,
         private int $maxDelaySeconds,
+        #[\SensitiveParameter]
+        private string $secret,
     ) {
         if ($threshold < 1 || $windowSeconds < 1 || $firstDelaySeconds < 1 || $maxDelaySeconds < $firstDelaySeconds) {
             throw new \InvalidArgumentException('Invalid sign-in throttle settings.');
         }
+
+        // Failures leave the window before a longer delay would end, so the ceiling would silently not apply.
+        if ($maxDelaySeconds > $windowSeconds) {
+            throw new \InvalidArgumentException('The maximum sign-in delay must not exceed the window.');
+        }
+
+        if ('' === $secret) {
+            throw new \InvalidArgumentException('The sign-in throttle needs a secret.');
+        }
     }
 
     /**
-     * Counts the attempt as failed until succeeded() is called for the same account.
+     * Counts the attempt as failed until succeeded() or reset() is called.
      *
-     * @param string $account normalized account identifier, e.g. a lowercased email
+     * @param string $key normalized identifier, e.g. a lowercased email
+     *
+     * @return int the attempt, to be passed to succeeded()
      *
      * @throws SignInThrottled while the delay lasts; such an attempt is not counted
      */
-    public function begin(string $account): void
+    public function begin(string $key): int
     {
         $now = $this->nowMilliseconds();
         $retryAfter = null;
 
         $this->store->change(
-            $this->key($account),
+            $this->storeKey($key),
             function (array $attempts) use ($now, &$retryAfter): ?array {
-                $recent = array_values(array_filter(
-                    $attempts,
-                    fn (int $at): bool => $at > $now - $this->windowSeconds * 1000,
-                ));
+                $recent = $this->recent($attempts, $now);
                 $retryAfter = $this->retryAfterSeconds($recent, $now);
 
                 if (null !== $retryAfter) {
@@ -65,11 +79,54 @@ final readonly class SignInThrottle
         if (null !== $retryAfter) {
             throw new SignInThrottled($retryAfter);
         }
+
+        return $now;
     }
 
-    public function succeeded(string $account): void
+    /**
+     * Withdraws only this attempt: other failures of the key stay until they leave the window,
+     * so a successful sign-in does not change what other clients see.
+     */
+    public function succeeded(string $key, int $attempt): void
     {
-        $this->store->forget($this->key($account));
+        $now = $this->nowMilliseconds();
+
+        $this->store->change(
+            $this->storeKey($key),
+            function (array $attempts) use ($attempt, $now): ?array {
+                $index = array_search($attempt, $attempts, true);
+
+                if (false === $index) {
+                    return null;
+                }
+
+                unset($attempts[$index]);
+
+                return $this->recent($attempts, $now);
+            },
+            $this->windowSeconds,
+        );
+    }
+
+    /**
+     * Forgets all failures of the key.
+     */
+    public function reset(string $key): void
+    {
+        $this->store->forget($this->storeKey($key));
+    }
+
+    /**
+     * @param array<int> $attempts
+     *
+     * @return list<int>
+     */
+    private function recent(array $attempts, int $now): array
+    {
+        return array_values(array_filter(
+            $attempts,
+            fn (int $at): bool => $at > $now - $this->windowSeconds * 1000,
+        ));
     }
 
     /**
@@ -94,12 +151,9 @@ final readonly class SignInThrottle
         return max(1, (int) ceil(($allowedAt - $now) / 1000));
     }
 
-    /**
-     * The account identifier is hashed: it may be a mistyped password and must not be kept as is.
-     */
-    private function key(string $account): string
+    private function storeKey(string $key): string
     {
-        return $this->scope.':'.hash('sha256', $account);
+        return $this->scope.':'.hash_hmac('sha256', $this->scope.':'.$key, $this->secret);
     }
 
     private function nowMilliseconds(): int

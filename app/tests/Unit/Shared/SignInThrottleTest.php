@@ -94,12 +94,43 @@ final class SignInThrottleTest extends TestCase
         self::assertCount(1, $this->onlyStoredAttempts());
     }
 
-    public function testSuccessForgetsTheAccount(): void
+    /**
+     * T-079, decision of the business on question 10.3: a success does not reset the counter of the account,
+     * only its own attempt is withdrawn, so outsiders cannot tell whether someone signed in.
+     */
+    public function testSuccessWithdrawsOnlyItsOwnAttempt(): void
+    {
+        $throttle = $this->throttle();
+        $this->seed($throttle, 9);
+        $this->clock->sleep(1);
+
+        $attempt = $throttle->begin(self::ACCOUNT);
+        $throttle->succeeded(self::ACCOUNT, $attempt);
+
+        self::assertCount(9, $this->onlyStoredAttempts());
+        $this->clock->sleep(1);
+        $throttle->begin(self::ACCOUNT);
+        self::assertSame(30, $this->retryAfter($throttle), 'The tenth failure after the success starts the delay.');
+    }
+
+    public function testSuccessOfAnAttemptThatLeftTheWindowChangesNothing(): void
+    {
+        $throttle = $this->throttle();
+        $attempt = $throttle->begin(self::ACCOUNT);
+        $this->clock->sleep(901);
+        $later = $throttle->begin(self::ACCOUNT);
+
+        $throttle->succeeded(self::ACCOUNT, $attempt);
+
+        self::assertSame([$later], $this->onlyStoredAttempts());
+    }
+
+    public function testResetForgetsTheKey(): void
     {
         $throttle = $this->throttle();
         $this->seed($throttle, 12);
 
-        $throttle->succeeded(self::ACCOUNT);
+        $throttle->reset(self::ACCOUNT);
 
         self::assertSame([], $this->store->attempts);
         $throttle->begin(self::ACCOUNT);
@@ -122,9 +153,40 @@ final class SignInThrottleTest extends TestCase
         }
     }
 
-    private function throttle(string $scope = 'admin'): SignInThrottle
+    /**
+     * Recommendation R1 of the security review: without the secret the key cannot be found by hashing a dictionary.
+     */
+    public function testKeyIsAnHmacWithTheSecret(): void
     {
-        return new SignInThrottle($this->store, $this->clock, $scope, 10, 900, 30, 900);
+        $this->throttle(secret: 'first-secret')->begin(self::ACCOUNT);
+        $this->throttle(secret: 'second-secret')->begin(self::ACCOUNT);
+
+        $keys = array_keys($this->store->attempts);
+
+        self::assertCount(2, $keys, 'Another secret gives another key.');
+        self::assertNotContains('admin:'.hash('sha256', self::ACCOUNT), $keys);
+    }
+
+    /**
+     * Recommendation R2: a delay longer than the window would silently not reach its ceiling.
+     */
+    public function testDelayLongerThanTheWindowIsRejected(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        new SignInThrottle($this->store, $this->clock, 'admin', 10, 600, 30, 900, 'secret');
+    }
+
+    public function testEmptySecretIsRejected(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        $this->throttle(secret: '');
+    }
+
+    private function throttle(string $scope = 'admin', string $secret = 'test-secret'): SignInThrottle
+    {
+        return new SignInThrottle($this->store, $this->clock, $scope, 10, 900, 30, 900, $secret);
     }
 
     /**

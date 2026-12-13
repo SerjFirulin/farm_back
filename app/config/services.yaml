@@ -113,6 +113,7 @@ services:
     App\Shared\Application\Security\SignInAttemptStore: '@App\Shared\Infrastructure\Security\RedisSignInAttemptStore'
 
     # Administration panel: from the 10th failure within 15 minutes, 30 s doubling up to 15 minutes (docs: analyst of T-079).
+    # Keys are kept as an HMAC with the application secret: an entered email may be a mistyped password.
     app.security.admin_sign_in_throttle:
         class: App\Shared\Application\Security\SignInThrottle
         arguments:
@@ -121,3 +122,24 @@ services:
             $windowSeconds: 900
             $firstDelaySeconds: 30
             $maxDelaySeconds: 900
+            $secret: '%kernel.secret%'
+
+    # The same numbers per trusted device: its failures do not delay the account, and the account delay does not apply to it.
+    app.security.admin_device_sign_in_throttle:
+        class: App\Shared\Application\Security\SignInThrottle
+        arguments:
+            $scope: 'admin_device'
+            $threshold: 10
+            $windowSeconds: 900
+            $firstDelaySeconds: 30
+            $maxDelaySeconds: 900
+            $secret: '%kernel.secret%'
+
+    # Trusted device of the administration panel (T-079): sent only to the sign-in endpoints, 30 days.
+    app.security.admin_trusted_device_cookie:
+        class: App\Shared\Presentation\Http\Security\TrustedDeviceCookie
+        arguments:
+            $name: 'admin_trusted_device'
+            $path: '/api/v1/admin/auth'
+            $sameSite: 'strict'
+            $secure: '%env(bool:AUTH_COOKIE_SECURE)%'

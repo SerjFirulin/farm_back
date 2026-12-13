@@ -12,8 +12,9 @@ class AdminSignInFailure
     private ?int $id = null;
 
     /**
-     * @param int|null    $adminId id of the account at the time of the attempt, null for an unknown email; kept after the account is deleted
-     * @param string|null $email   normalized entered email, null when the input does not look like an email (it may be a password)
+     * @param int|null    $adminId       id of the account at the time of the attempt, null for an unknown email; kept after the account is deleted
+     * @param string|null $email         normalized entered email, null when the input does not look like an email (it may be a password)
+     * @param bool        $trustedDevice the attempt came with a valid trusted device cookie of this account
      */
     public function __construct(
         private AdminSignInFailureReason $reason,
@@ -22,7 +23,13 @@ class AdminSignInFailure
         private string $clientIp,
         private AdminSignInEndpoint $endpoint,
         private \DateTimeImmutable $occurredAt,
+        private bool $trustedDevice = false,
     ) {
+    }
+
+    public function trustedDevice(): bool
+    {
+        return $this->trustedDevice;
     }
 
     public function id(): int

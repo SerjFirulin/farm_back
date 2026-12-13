@@ -73,7 +73,11 @@ final class AdminSignInThrottleTest extends ApiTestCase
         }
     }
 
-    public function testSuccessfulSignInResetsTheCounter(): void
+    /**
+     * Scenario C3 of analyst version 2 and the decision of the business on question 10.3:
+     * a success does not reset the account counter (only a trusted device counter is reset, see AdminTrustedDeviceTest).
+     */
+    public function testSuccessfulSignInDoesNotResetTheAccountCounter(): void
     {
         $this->createAdmin();
         $this->failSignIns(10);
@@ -82,9 +86,12 @@ final class AdminSignInThrottleTest extends ApiTestCase
         $this->signIn(self::EMAIL, self::PASSWORD);
         self::assertResponseIsSuccessful();
 
-        $this->failSignIns(9);
+        // Another browser, not trusted yet.
+        $this->client->getCookieJar()->clear();
+        $this->signIn(self::EMAIL, self::WRONG);
+        self::assertResponseStatusCodeSame(401, 'The eleventh failure.');
         $this->signIn(self::EMAIL, self::PASSWORD);
-        self::assertResponseIsSuccessful('Nine failures after the reset cause no delay.');
+        $this->assertDelayed(60);
     }
 
     public function testDelayEndsWhenFailuresLeaveTheFifteenMinuteWindow(): void

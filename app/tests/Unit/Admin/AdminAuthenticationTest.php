@@ -6,6 +6,7 @@ namespace App\Tests\Unit\Admin;
 
 use App\Admin\Application\AdminAuthentication;
 use App\Admin\Application\AdminSignInSource;
+use App\Admin\Application\AdminTrustedDevices;
 use App\Admin\Domain\AdminAccessTokenRepository;
 use App\Admin\Domain\AdminRepository;
 use App\Admin\Domain\AdminSignInFailureLog;
@@ -59,7 +60,9 @@ final class AdminAuthenticationTest extends TestCase
             $passwordHasher,
             new AccessTokenGenerator(),
             $clock,
-            new SignInThrottle(new InMemorySignInAttemptStore(), $clock, 'admin', 10, 900, 30, 900),
+            new SignInThrottle(new InMemorySignInAttemptStore(), $clock, 'admin', 10, 900, 30, 900, 'secret'),
+            new SignInThrottle(new InMemorySignInAttemptStore(), $clock, 'admin_device', 10, 900, 30, 900, 'secret'),
+            new AdminTrustedDevices($clock, 'secret'),
             $this->createStub(AdminSignInFailureLog::class),
             'PT12H',
         );

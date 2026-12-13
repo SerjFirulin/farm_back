@@ -18,5 +18,11 @@
         <field name="clientIp" column="client_ip" type="string" length="45"/>
         <field name="endpoint" type="string" length="16" enum-type="App\Admin\Domain\Model\AdminSignInEndpoint"/>
         <field name="occurredAt" column="occurred_at" type="datetime_immutable"/>
+        <!-- Records made before trusted devices existed are false. -->
+        <field name="trustedDevice" column="trusted_device" type="boolean">
+            <options>
+                <option name="default">0</option>
+            </options>
+        </field>
     </entity>
 </doctrine-mapping>

@@ -210,9 +210,15 @@ final class AdminSessionCookieTest extends CatalogAdminTestCase
         $this->request('POST', '/api/v1/admin/auth/session', ['email' => $email, 'password' => $password], headers: $headers);
     }
 
+    /**
+     * Sign-in also sets the trusted device cookie (T-079), sign-out does not touch it.
+     */
     private function issuedCookie(): Cookie
     {
-        $cookies = $this->client->getResponse()->headers->getCookies();
+        $cookies = array_values(array_filter(
+            $this->client->getResponse()->headers->getCookies(),
+            static fn (Cookie $cookie): bool => 'admin_trusted_device' !== $cookie->getName(),
+        ));
         self::assertCount(1, $cookies);
         self::assertSame('admin_session', $cookies[0]->getName());
 

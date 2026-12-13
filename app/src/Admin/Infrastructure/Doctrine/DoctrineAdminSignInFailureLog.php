@@ -30,8 +30,9 @@ final readonly class DoctrineAdminSignInFailureLog implements AdminSignInFailure
                 'client_ip' => $failure->clientIp(),
                 'endpoint' => $failure->endpoint()->value,
                 'occurred_at' => $failure->occurredAt(),
+                'trusted_device' => $failure->trustedDevice(),
             ],
-            ['admin_id' => Types::INTEGER, 'occurred_at' => Types::DATETIME_IMMUTABLE],
+            ['admin_id' => Types::INTEGER, 'occurred_at' => Types::DATETIME_IMMUTABLE, 'trusted_device' => Types::BOOLEAN],
         );
     }
 }

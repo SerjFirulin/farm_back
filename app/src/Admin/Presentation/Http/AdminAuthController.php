@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace App\Admin\Presentation\Http;
 
 use App\Admin\Application\AdminAuthentication;
+use App\Admin\Application\AdminSignIn;
 use App\Admin\Application\AdminSignInSource;
 use App\Admin\Domain\Model\AdminSignInEndpoint;
 use App\Admin\Infrastructure\Security\AuthenticatedAdmin;
 use App\Admin\Presentation\Http\Request\AdminLoginRequest;
 use App\Admin\Presentation\Http\Response\AdminView;
 use App\Shared\Application\Security\InvalidCredentials;
-use App\Shared\Application\Security\IssuedAccessToken;
 use App\Shared\Application\Security\SignInThrottled;
 use App\Shared\Presentation\Http\ApiController;
 use App\Shared\Presentation\Http\ApiProblemException;
@@ -20,6 +20,7 @@ use App\Shared\Presentation\Http\OpenApi\DataResponse;
 use App\Shared\Presentation\Http\Response\AccessTokenView;
 use App\Shared\Presentation\Http\Security\RequireCsrfProtection;
 use App\Shared\Presentation\Http\Security\SessionCookie;
+use App\Shared\Presentation\Http\Security\TrustedDeviceCookie;
 use Nelmio\ApiDocBundle\Attribute\Security;
 use OpenApi\Attributes as OA;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -58,6 +59,8 @@ final class AdminAuthController extends ApiController
         private readonly AdminAuthentication $authentication,
         #[Autowire(service: 'app.security.admin_session_cookie')]
         private readonly SessionCookie $sessionCookie,
+        #[Autowire(service: 'app.security.admin_trusted_device_cookie')]
+        private readonly TrustedDeviceCookie $trustedDeviceCookie,
     ) {
     }
 
@@ -75,7 +78,12 @@ final class AdminAuthController extends ApiController
     #[RateLimit('admin_login', key: new Expression('this.signInRateLimitKey(request)'))]
     public function login(#[MapRequestPayload] AdminLoginRequest $request, Request $httpRequest): JsonResponse
     {
-        return $this->data(AccessTokenView::fromIssued($this->issueToken($request, $httpRequest, AdminSignInEndpoint::Login)));
+        $signIn = $this->authenticate($request, $httpRequest, AdminSignInEndpoint::Login);
+
+        $response = $this->data(AccessTokenView::fromIssued($signIn->accessToken));
+        $this->trustedDeviceCookie->issueOn($response, $signIn->trustedDevice->token, $signIn->trustedDevice->expiresAt);
+
+        return $response;
     }
 
     #[OA\Response(
@@ -95,10 +103,11 @@ final class AdminAuthController extends ApiController
     #[RateLimit('admin_login', key: new Expression('this.signInRateLimitKey(request)'))]
     public function signIn(#[MapRequestPayload] AdminLoginRequest $request, Request $httpRequest): Response
     {
-        $token = $this->issueToken($request, $httpRequest, AdminSignInEndpoint::Session);
+        $signIn = $this->authenticate($request, $httpRequest, AdminSignInEndpoint::Session);
 
         $response = $this->noContent();
-        $this->sessionCookie->issueOn($response, $token);
+        $this->sessionCookie->issueOn($response, $signIn->accessToken);
+        $this->trustedDeviceCookie->issueOn($response, $signIn->trustedDevice->token, $signIn->trustedDevice->expiresAt);
 
         return $response;
     }
@@ -153,12 +162,17 @@ final class AdminAuthController extends ApiController
         return ClientRateLimitKey::of($request, 'admin-sign-in');
     }
 
-    private function issueToken(AdminLoginRequest $request, Request $httpRequest, AdminSignInEndpoint $endpoint): IssuedAccessToken
+    private function authenticate(AdminLoginRequest $request, Request $httpRequest, AdminSignInEndpoint $endpoint): AdminSignIn
     {
         $source = new AdminSignInSource($httpRequest->getClientIp() ?? 'unknown', $endpoint);
 
         try {
-            return $this->authentication->login($request->email, $request->password, $source);
+            return $this->authentication->login(
+                $request->email,
+                $request->password,
+                $source,
+                $this->trustedDeviceCookie->valueFrom($httpRequest),
+            );
         } catch (InvalidCredentials $exception) {
             throw new ApiProblemException(Response::HTTP_UNAUTHORIZED, 'invalid_credentials', $exception->getMessage(), $exception);
         } catch (SignInThrottled $exception) {

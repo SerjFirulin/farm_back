@@ -11,4 +11,7 @@ enum AdminSignInFailureReason: string
 
     /** Rejected without checking the password: the account delay after failed attempts lasts. */
     case AccountLimited = 'account_limited';
+
+    /** Rejected without checking the password: the delay of the trusted device after its failed attempts lasts. */
+    case DeviceLimited = 'device_limited';
 }
