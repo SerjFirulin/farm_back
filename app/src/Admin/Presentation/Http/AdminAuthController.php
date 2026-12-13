@@ -67,7 +67,9 @@ final class AdminAuthController extends ApiController
     #[DataResponse(
         AccessTokenView::class,
         description: 'Signed in. Also sets the trusted device cookie admin_trusted_device (Set-Cookie); clients without a browser may keep it '
-            .'and send it back on later sign-ins. 401 invalid_credentials, 422 validation_failed, 429 too_many_requests: no cookie is set '
+            .'and send it back on later sign-ins. The body must be application/json: a form or any other content type is 415 unsupported_media_type, '
+            .'so another site cannot sign a browser in with an HTML form. '
+            .'401 invalid_credentials, 422 validation_failed, 429 too_many_requests: no cookie is set '
             .'and an existing one is not changed. Shares all attempt counters (per IP, per account, per device) with POST /api/v1/admin/auth/session.',
         headers: [new OA\Header(header: 'Set-Cookie', ref: '#/components/headers/AdminTrustedDeviceSetCookie')],
     )]
@@ -76,7 +78,7 @@ final class AdminAuthController extends ApiController
     #[OA\Post(description: self::SIGN_IN_LIMITS)]
     #[Route('/login', methods: ['POST'])]
     #[RateLimit('admin_login', key: new Expression('this.signInRateLimitKey(request)'))]
-    public function login(#[MapRequestPayload] AdminLoginRequest $request, Request $httpRequest): JsonResponse
+    public function login(#[MapRequestPayload(acceptFormat: 'json')] AdminLoginRequest $request, Request $httpRequest): JsonResponse
     {
         $signIn = $this->authenticate($request, $httpRequest, AdminSignInEndpoint::Login);
 
@@ -90,7 +92,8 @@ final class AdminAuthController extends ApiController
         response: 204,
         description: 'Browser sign-in: the token is set in the HttpOnly cookie admin_session (path /api/v1/admin) and is not returned in the body; '
             .'the trusted device cookie admin_trusted_device (path /api/v1/admin/auth) is set or replaced in the same response, so there are two Set-Cookie headers. '
-            .'Requires the X-CSRF-Protection: 1 header (403 csrf_check_failed); an existing admin_session cookie is not read, admin_trusted_device is. '
+            .'Requires the X-CSRF-Protection: 1 header (403 csrf_check_failed) and an application/json body (any other content type is 415 unsupported_media_type); '
+            .'an existing admin_session cookie is not read, admin_trusted_device is. '
             .'401 invalid_credentials, 422 validation_failed, 429 too_many_requests: no cookie is set and an existing one is not changed '
             .'(all attempt counters, per IP, per account and per device, shared with POST /api/v1/admin/auth/login).',
         headers: [new OA\Header(header: 'Set-Cookie', ref: '#/components/headers/AdminTrustedDeviceSetCookie')],
@@ -101,7 +104,7 @@ final class AdminAuthController extends ApiController
     #[Route('/session', methods: ['POST'])]
     #[RequireCsrfProtection]
     #[RateLimit('admin_login', key: new Expression('this.signInRateLimitKey(request)'))]
-    public function signIn(#[MapRequestPayload] AdminLoginRequest $request, Request $httpRequest): Response
+    public function signIn(#[MapRequestPayload(acceptFormat: 'json')] AdminLoginRequest $request, Request $httpRequest): Response
     {
         $signIn = $this->authenticate($request, $httpRequest, AdminSignInEndpoint::Session);
 

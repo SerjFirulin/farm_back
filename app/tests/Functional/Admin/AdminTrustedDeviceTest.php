@@ -91,6 +91,45 @@ final class AdminTrustedDeviceTest extends ApiTestCase
     }
 
     /**
+     * Finding B3 of the security review: another site must not sign a browser in with an HTML form and replace its cookie.
+     * Both sign-in endpoints accept only a JSON body.
+     */
+    public function testFormBodyIsRejectedSoAnotherSiteCannotReplaceTheCookie(): void
+    {
+        $this->start();
+        $form = http_build_query(['email' => self::EMAIL, 'password' => self::PASSWORD]);
+
+        foreach (['login', 'session'] as $endpoint) {
+            foreach (['application/x-www-form-urlencoded', 'multipart/form-data; boundary=x', 'text/plain'] as $contentType) {
+                $this->useCookies(null);
+                $this->client->request(
+                    'POST',
+                    '/api/v1/admin/auth/'.$endpoint,
+                    server: ['CONTENT_TYPE' => $contentType] + $this->server($this->nextAddress()),
+                    content: $form,
+                );
+
+                $case = $endpoint.', '.$contentType;
+                self::assertResponseStatusCodeSame(415, $case);
+                self::assertSame('unsupported_media_type', $this->errorCode(), $case);
+                $this->assertNoCookieSet();
+                self::assertStringNotContainsString('access_token', (string) $this->client->getResponse()->getContent(), $case);
+            }
+        }
+
+        self::assertSame(0, $this->connection()->fetchOne('SELECT COUNT(*) FROM admin_sign_in_failures'), 'Rejected bodies are not sign-in failures.');
+        self::assertSame(0, $this->connection()->fetchOne('SELECT COUNT(*) FROM admin_access_tokens'));
+
+        $this->client->request(
+            'POST',
+            '/api/v1/admin/auth/session',
+            server: ['CONTENT_TYPE' => 'application/json; charset=utf-8'] + $this->server($this->nextAddress()),
+            content: $this->body(self::EMAIL, self::PASSWORD),
+        );
+        self::assertResponseStatusCodeSame(204, 'JSON with a charset, as browsers may send it, still signs in.');
+    }
+
+    /**
      * D-S2 and D-S14 (closes finding B1): sign-out keeps the cookie, the browser signs in while others are delayed.
      */
     public function testTrustedBrowserSignsInAfterSignOutWhileTheAccountIsDelayed(): void

@@ -30,7 +30,7 @@
                 },
                 "responses": {
                     "200": {
-                        "description": "Signed in. Also sets the trusted device cookie admin_trusted_device (Set-Cookie); clients without a browser may keep it and send it back on later sign-ins. 401 invalid_credentials, 422 validation_failed, 429 too_many_requests: no cookie is set and an existing one is not changed. Shares all attempt counters (per IP, per account, per device) with POST /api/v1/admin/auth/session.",
+                        "description": "Signed in. Also sets the trusted device cookie admin_trusted_device (Set-Cookie); clients without a browser may keep it and send it back on later sign-ins. The body must be application/json: a form or any other content type is 415 unsupported_media_type, so another site cannot sign a browser in with an HTML form. 401 invalid_credentials, 422 validation_failed, 429 too_many_requests: no cookie is set and an existing one is not changed. Shares all attempt counters (per IP, per account, per device) with POST /api/v1/admin/auth/session.",
                         "headers": {
                             "Set-Cookie": {
                                 "$ref": "#/components/headers/AdminTrustedDeviceSetCookie"
@@ -82,7 +82,7 @@
                 },
                 "responses": {
                     "204": {
-                        "description": "Browser sign-in: the token is set in the HttpOnly cookie admin_session (path /api/v1/admin) and is not returned in the body; the trusted device cookie admin_trusted_device (path /api/v1/admin/auth) is set or replaced in the same response, so there are two Set-Cookie headers. Requires the X-CSRF-Protection: 1 header (403 csrf_check_failed); an existing admin_session cookie is not read, admin_trusted_device is. 401 invalid_credentials, 422 validation_failed, 429 too_many_requests: no cookie is set and an existing one is not changed (all attempt counters, per IP, per account and per device, shared with POST /api/v1/admin/auth/login).",
+                        "description": "Browser sign-in: the token is set in the HttpOnly cookie admin_session (path /api/v1/admin) and is not returned in the body; the trusted device cookie admin_trusted_device (path /api/v1/admin/auth) is set or replaced in the same response, so there are two Set-Cookie headers. Requires the X-CSRF-Protection: 1 header (403 csrf_check_failed) and an application/json body (any other content type is 415 unsupported_media_type); an existing admin_session cookie is not read, admin_trusted_device is. 401 invalid_credentials, 422 validation_failed, 429 too_many_requests: no cookie is set and an existing one is not changed (all attempt counters, per IP, per account and per device, shared with POST /api/v1/admin/auth/login).",
                         "headers": {
                             "Set-Cookie": {
                                 "$ref": "#/components/headers/AdminTrustedDeviceSetCookie"
