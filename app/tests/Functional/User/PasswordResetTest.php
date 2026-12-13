@@ -230,6 +230,58 @@ final class PasswordResetTest extends CatalogAdminTestCase
         self::assertResponseStatusCodeSame(200);
     }
 
+    /**
+     * T-092: the same simple password rule as on registration; the link is not spent.
+     */
+    public function testSimplePasswordIsRejectedLikeOnRegistration(): void
+    {
+        $this->configureSite();
+        $this->register();
+        $token = $this->requestToken();
+
+        $this->request('POST', self::CONFIRM, ['token' => $token, 'password' => '12345678'], headers: ['Accept-Language' => 'en']);
+        self::assertResponseStatusCodeSame(422);
+        $resetError = $this->client->getResponse()->getContent();
+        self::assertSame(
+            ['error' => ['code' => 'validation_failed', 'message' => 'Request validation failed.', 'violations' => [[
+                'field' => 'password',
+                'message' => 'This password is too easy to guess. Avoid repeats, sequences (12345678, abcdefgh) and common passwords.',
+                'code' => 'password_too_simple',
+            ]]]],
+            $this->json(),
+        );
+
+        $this->request('POST', '/api/v1/auth/register', ['email' => 'other@example.com', 'password' => '12345678'], headers: ['Accept-Language' => 'en']);
+        self::assertSame($resetError, $this->client->getResponse()->getContent(), 'The same password error as on registration.');
+
+        $this->request('POST', self::CONFIRM, ['token' => $token, 'password' => self::NEW_PASSWORD]);
+        self::assertResponseStatusCodeSame(200);
+    }
+
+    /**
+     * T-092 and the decision of the lead in T-084: a reset proves access to the e-mail and clears the sign-in delay.
+     */
+    public function testResetClearsTheSignInDelayOfTheAccount(): void
+    {
+        $this->configureSite();
+        $this->register();
+        $token = $this->requestToken();
+
+        for ($i = 1; $i <= 10; ++$i) {
+            $this->signInFrom('198.51.100.'.$i, 'wrong-password');
+            self::assertResponseStatusCodeSame(401);
+        }
+
+        $this->signInFrom('198.51.100.11', self::PASSWORD);
+        self::assertResponseStatusCodeSame(429);
+
+        $this->request('POST', self::CONFIRM, ['token' => $token, 'password' => self::NEW_PASSWORD]);
+        self::assertResponseStatusCodeSame(200);
+
+        $this->signInFrom('198.51.100.12', self::NEW_PASSWORD);
+        self::assertResponseIsSuccessful();
+    }
+
     public function testMalformedAndUnknownTokens(): void
     {
         $this->request('POST', self::CONFIRM, ['token' => '', 'password' => self::NEW_PASSWORD]);
@@ -418,6 +470,24 @@ final class PasswordResetTest extends CatalogAdminTestCase
         }
 
         return $bodies;
+    }
+
+    /**
+     * Each address behind the trusted proxy has its own per-IP limit.
+     */
+    private function signInFrom(string $clientIp, string $password): void
+    {
+        $this->client->request(
+            'POST',
+            '/api/v1/auth/login',
+            server: [
+                'REMOTE_ADDR' => '10.0.0.10',
+                'HTTP_X_FORWARDED_FOR' => $clientIp,
+                'CONTENT_TYPE' => 'application/json',
+                'HTTP_ACCEPT' => 'application/json',
+            ],
+            content: json_encode(['email' => self::EMAIL, 'password' => $password], \JSON_THROW_ON_ERROR),
+        );
     }
 
     private function tokenFrom(Email $email): string

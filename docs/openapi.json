@@ -2,7 +2,7 @@
     "openapi": "3.0.0",
     "info": {
         "title": "Gaming servers catalog API",
-        "description": "Backend of the gaming servers catalog.\n\n**Formats.** Success: `{\"data\": ...}`; lists add `{\"meta\": {\"page\", \"per_page\", \"total\"}}`.\nErrors: `{\"error\": {\"code\", \"message\", \"violations\"?: [{\"field\", \"message\"}]}}` \u2014 401 unauthorized / invalid_token,\n403 forbidden / account_blocked / csrf_check_failed, 404 not_found, 409 conflicts, 422 validation_failed or a business rule code, 429 too_many_requests.\nField names are snake_case.\n\n**Language.** Send `Accept-Language: ru` or `en`; texts fall back to Russian. Administration endpoints return all translations.\n\n**Authentication.** Clients without a browser send `Authorization: Bearer <token>`. Site users get a token from `POST /api/v1/auth/login`,\nadministrators from `POST /api/v1/admin/auth/login`; tokens of one kind are not accepted by the other API.\n\nBrowsers sign in with `POST /api/v1/auth/session` or `POST /api/v1/admin/auth/session`: the API sets the HttpOnly cookie\n`site_session` (path `/`) or `admin_session` (path `/api/v1/admin`) and never returns the token in the body.\nA valid Bearer token wins and the cookie is not read; an invalid Bearer token is 401 invalid_token.\nAn expired, revoked or malformed cookie counts as no cookie: public endpoints work as for a guest, protected ones answer 401 unauthorized.\n\n**Trusted device (administrators).** A successful administrator sign-in (`.../admin/auth/login` or `.../admin/auth/session`)\nalso sets the HttpOnly cookie `admin_trusted_device` (path `/api/v1/admin/auth`, 30 days). It is not a session and grants no access;\nsent back on sign-in, it only exempts that browser from the per-account sign-in delay of its own account. Details: the sign-in endpoints.\n\n**CSRF.** With a session cookie, `POST`, `PUT`, `PATCH`, `DELETE` must send `X-CSRF-Protection: 1` and must not be marked\nby the browser as `Sec-Fetch-Site` other than `same-origin`; otherwise the cookie is not used and protected endpoints answer\n403 csrf_check_failed. Sign-in and sign-out through `.../auth/session` always require the header.\n",
+        "description": "Backend of the gaming servers catalog.\n\n**Formats.** Success: `{\"data\": ...}`; lists add `{\"meta\": {\"page\", \"per_page\", \"total\"}}`.\nErrors: `{\"error\": {\"code\", \"message\", \"violations\"?: [{\"field\", \"message\", \"code\"?}]}}` \u2014 401 unauthorized / invalid_token,\n403 forbidden / account_blocked / csrf_check_failed, 404 not_found, 409 conflicts, 422 validation_failed or a business rule code, 429 too_many_requests.\nField names are snake_case. `violations[].code` is a stable key of a field error, present only where documented\n(now `password_too_simple` for a new password of a site user); do not rely on `message` text.\n\n**Language.** Send `Accept-Language: ru` or `en`; texts fall back to Russian. Administration endpoints return all translations.\n\n**Authentication.** Clients without a browser send `Authorization: Bearer <token>`. Site users get a token from `POST /api/v1/auth/login`,\nadministrators from `POST /api/v1/admin/auth/login`; tokens of one kind are not accepted by the other API.\n\nBrowsers sign in with `POST /api/v1/auth/session` or `POST /api/v1/admin/auth/session`: the API sets the HttpOnly cookie\n`site_session` (path `/`) or `admin_session` (path `/api/v1/admin`) and never returns the token in the body.\nA valid Bearer token wins and the cookie is not read; an invalid Bearer token is 401 invalid_token.\nAn expired, revoked or malformed cookie counts as no cookie: public endpoints work as for a guest, protected ones answer 401 unauthorized.\n\n**Trusted device (administrators).** A successful administrator sign-in (`.../admin/auth/login` or `.../admin/auth/session`)\nalso sets the HttpOnly cookie `admin_trusted_device` (path `/api/v1/admin/auth`, 30 days). It is not a session and grants no access;\nsent back on sign-in, it only exempts that browser from the per-account sign-in delay of its own account. Details: the sign-in endpoints.\n\n**CSRF.** With a session cookie, `POST`, `PUT`, `PATCH`, `DELETE` must send `X-CSRF-Protection: 1` and must not be marked\nby the browser as `Sec-Fetch-Site` other than `same-origin`; otherwise the cookie is not used and protected endpoints answer\n403 csrf_check_failed. Sign-in and sign-out through `.../auth/session` always require the header.\n",
         "version": "1.0.0"
     },
     "paths": {
@@ -4811,7 +4811,7 @@
                 },
                 "responses": {
                     "201": {
-                        "description": "Registered; sign in to get a token. 409 email_already_registered.",
+                        "description": "Registered; sign in to get a token. 409 email_already_registered. A new password has 8\u20134096 characters and must not be easily guessed (repeats, sequences such as 12345678 or abcdefgh, common passwords; case, spaces and full-width characters do not help): 422 validation_failed with a violation of that field which has code password_too_simple. A blank or too short password gets only its own error, without a code.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -4836,6 +4836,7 @@
                 "tags": [
                     "Auth"
                 ],
+                "description": "Sign-in limits, shared by POST /api/v1/auth/login and POST /api/v1/auth/session. Per client IP: 5 requests per minute. Per account: the key is the entered email, trimmed and lowercased, from any IP. Only 401 invalid_credentials counts as a failure (wrong password or unknown email); 422, 403 and 429 do not. Within a sliding 15 minutes, from the 10th failure the next attempt is allowed 30 s after the last failure, the delay doubles with each further failure up to 900 s (30, 60, 120, 240, 480, 900); there is no permanent lock. During the delay every attempt for that email gets 429 and the password is not checked, even a correct one; such a 429 does not extend the delay. A successful sign-in and a password reset by link reset the account counter. An unknown email is counted and delayed the same way. The password is not checked for simplicity on sign-in: existing passwords keep working. When both limits apply, one 429 is returned. Retry-After is 1\u201360 for the IP limit and 1\u2013900 for the account delay.",
                 "operationId": "post_app_user_presentation_http_auth_login",
                 "requestBody": {
                     "required": true,
@@ -4849,7 +4850,7 @@
                 },
                 "responses": {
                     "200": {
-                        "description": "Token for the Authorization header. 401 invalid_credentials, 403 account_blocked. Shares the attempt counter with POST /api/v1/auth/session.",
+                        "description": "Token for the Authorization header. 401 invalid_credentials, 403 account_blocked, 422 validation_failed, 429 too_many_requests. Shares all attempt counters (per IP and per account) with POST /api/v1/auth/session.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -4865,6 +4866,9 @@
                                 }
                             }
                         }
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/TooManySignInAttempts"
                     }
                 }
             }
@@ -4908,6 +4912,7 @@
                 "tags": [
                     "Auth"
                 ],
+                "description": "Sign-in limits, shared by POST /api/v1/auth/login and POST /api/v1/auth/session. Per client IP: 5 requests per minute. Per account: the key is the entered email, trimmed and lowercased, from any IP. Only 401 invalid_credentials counts as a failure (wrong password or unknown email); 422, 403 and 429 do not. Within a sliding 15 minutes, from the 10th failure the next attempt is allowed 30 s after the last failure, the delay doubles with each further failure up to 900 s (30, 60, 120, 240, 480, 900); there is no permanent lock. During the delay every attempt for that email gets 429 and the password is not checked, even a correct one; such a 429 does not extend the delay. A successful sign-in and a password reset by link reset the account counter. An unknown email is counted and delayed the same way. The password is not checked for simplicity on sign-in: existing passwords keep working. When both limits apply, one 429 is returned. Retry-After is 1\u201360 for the IP limit and 1\u2013900 for the account delay.",
                 "operationId": "post_app_user_presentation_http_auth_signin",
                 "requestBody": {
                     "required": true,
@@ -4921,7 +4926,10 @@
                 },
                 "responses": {
                     "204": {
-                        "description": "Browser sign-in: the token is set in the HttpOnly cookie site_session and is not returned in the body. Requires the X-CSRF-Protection: 1 header (403 csrf_check_failed); an existing cookie is not read. 401 invalid_credentials, 403 account_blocked, 422 validation_failed, 429 too_many_requests (counter shared with POST /api/v1/auth/login)."
+                        "description": "Browser sign-in: the token is set in the HttpOnly cookie site_session and is not returned in the body. Requires the X-CSRF-Protection: 1 header (403 csrf_check_failed); an existing cookie is not read. 401 invalid_credentials, 403 account_blocked, 422 validation_failed, 429 too_many_requests (all attempt counters shared with POST /api/v1/auth/login)."
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/TooManySignInAttempts"
                     }
                 }
             },
@@ -5014,7 +5022,7 @@
                 },
                 "responses": {
                     "204": {
-                        "description": "Password changed; other sessions are revoked. 422 invalid_current_password."
+                        "description": "Password changed; other sessions are revoked. 422 invalid_current_password. new_password is validated before current_password is checked. A new password has 8\u20134096 characters and must not be easily guessed (repeats, sequences such as 12345678 or abcdefgh, common passwords; case, spaces and full-width characters do not help): 422 validation_failed with a violation of that field which has code password_too_simple. A blank or too short password gets only its own error, without a code."
                     }
                 },
                 "security": [
@@ -5086,7 +5094,7 @@
                 },
                 "responses": {
                     "200": {
-                        "description": "Password changed. All reset links and all sessions of the user (cookie and Bearer) are revoked, the site_session cookie is removed; no sign-in. Cache-Control: no-store. 422 validation_failed (field password: the same rules and errors as password in POST /api/v1/auth/register; the token stays valid), 422 invalid_reset_token (unknown, expired, used or replaced token, blocked or deleted user; the reason is not disclosed), 429 too_many_requests with Retry-After (10 per minute per IP).",
+                        "description": "Password changed. All reset links and all sessions of the user (cookie and Bearer) are revoked, the site_session cookie is removed; no sign-in. The failed sign-in counter of the account is reset. Cache-Control: no-store. 422 validation_failed (field password: the same rules and errors as password in POST /api/v1/auth/register, including code password_too_simple; the token stays valid), 422 invalid_reset_token (unknown, expired, used or replaced token, blocked or deleted user; the reason is not disclosed), 429 too_many_requests with Retry-After (10 per minute per IP).",
                         "content": {
                             "application/json": {
                                 "schema": {

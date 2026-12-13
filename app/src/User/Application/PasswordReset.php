@@ -8,6 +8,7 @@ use App\Seo\Application\Public\SiteUrls;
 use App\Settings\Application\SiteSettingsService;
 use App\Shared\Application\Security\AccessTokenGenerator;
 use App\Shared\Application\Security\PasswordHasher;
+use App\Shared\Application\Security\SignInThrottle;
 use App\Shared\Application\Transaction\TransactionManager;
 use App\Shared\Domain\Locale;
 use App\User\Domain\Exception\InvalidPasswordResetToken;
@@ -44,6 +45,8 @@ final readonly class PasswordReset
         private TransactionManager $transactions,
         private ClockInterface $clock,
         private LoggerInterface $logger,
+        #[Autowire(service: 'app.security.user_sign_in_throttle')]
+        private SignInThrottle $signInThrottle,
         #[Autowire(param: 'app.user_password_reset_token_ttl')]
         string $tokenTtl,
         #[Autowire(param: 'kernel.default_locale')]
@@ -130,7 +133,8 @@ final readonly class PasswordReset
             throw new InvalidPasswordResetToken();
         }
 
-        // T-079/T-092: reset the failed sign-in counter of $user->email() here once the per-account limiter is in dev.
+        // The owner proved access to the e-mail: earlier failed sign-ins no longer delay them (T-092).
+        $this->signInThrottle->reset($user->email());
     }
 
     /**

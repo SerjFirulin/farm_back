@@ -10,9 +10,10 @@ nelmio_api_doc:
                 Backend of the gaming servers catalog.
 
                 **Formats.** Success: `{"data": ...}`; lists add `{"meta": {"page", "per_page", "total"}}`.
-                Errors: `{"error": {"code", "message", "violations"?: [{"field", "message"}]}}` — 401 unauthorized / invalid_token,
+                Errors: `{"error": {"code", "message", "violations"?: [{"field", "message", "code"?}]}}` — 401 unauthorized / invalid_token,
                 403 forbidden / account_blocked / csrf_check_failed, 404 not_found, 409 conflicts, 422 validation_failed or a business rule code, 429 too_many_requests.
-                Field names are snake_case.
+                Field names are snake_case. `violations[].code` is a stable key of a field error, present only where documented
+                (now `password_too_simple` for a new password of a site user); do not rely on `message` text.
 
                 **Language.** Send `Accept-Language: ru` or `en`; texts fall back to Russian. Administration endpoints return all translations.
 

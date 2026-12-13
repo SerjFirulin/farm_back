@@ -7,14 +7,16 @@ namespace App\Tests\Unit\User;
 use App\Shared\Application\Security\AccessTokenGenerator;
 use App\Shared\Application\Security\InvalidCredentials;
 use App\Shared\Application\Security\PasswordHasher;
+use App\Shared\Application\Security\SignInThrottle;
 use App\Shared\Application\Transaction\TransactionManager;
+use App\Tests\Support\InMemorySignInAttemptStore;
 use App\User\Application\UserAuthentication;
 use App\User\Domain\Model\User;
 use App\User\Domain\UserAccessTokenRepository;
 use App\User\Domain\UserPasswordResetTokenRepository;
 use App\User\Domain\UserRepository;
 use PHPUnit\Framework\TestCase;
-use Psr\Clock\ClockInterface;
+use Symfony\Component\Clock\MockClock;
 
 final class UserAuthenticationTest extends TestCase
 {
@@ -46,6 +48,8 @@ final class UserAuthenticationTest extends TestCase
         $users = $this->createStub(UserRepository::class);
         $users->method('findByEmail')->willReturn($user);
 
+        $clock = new MockClock('2026-12-13 10:00:00');
+
         return new UserAuthentication(
             $users,
             $this->createStub(UserAccessTokenRepository::class),
@@ -53,7 +57,8 @@ final class UserAuthenticationTest extends TestCase
             $passwordHasher,
             new AccessTokenGenerator(),
             $this->createStub(TransactionManager::class),
-            $this->createStub(ClockInterface::class),
+            $clock,
+            new SignInThrottle(new InMemorySignInAttemptStore(), $clock, 'user', 10, 900, 30, 900, 'secret'),
             'P30D',
         );
     }

@@ -69,7 +69,9 @@ final class PasswordResetController extends ApiController
     #[OA\Response(
         response: 200,
         description: 'Password changed. All reset links and all sessions of the user (cookie and Bearer) are revoked, the site_session cookie is removed; no sign-in. '
-            .'Cache-Control: no-store. 422 validation_failed (field password: the same rules and errors as password in POST /api/v1/auth/register; the token stays valid), '
+            .'The failed sign-in counter of the account is reset. '
+            .'Cache-Control: no-store. 422 validation_failed (field password: the same rules and errors as password in POST /api/v1/auth/register, '
+            .'including code password_too_simple; the token stays valid), '
             .'422 invalid_reset_token (unknown, expired, used or replaced token, blocked or deleted user; the reason is not disclosed), '
             .'429 too_many_requests with Retry-After (10 per minute per IP).',
         content: new OA\JsonContent(properties: [new OA\Property(property: 'data', properties: [new OA\Property(property: 'password_changed', type: 'boolean', example: true)], type: 'object')]),

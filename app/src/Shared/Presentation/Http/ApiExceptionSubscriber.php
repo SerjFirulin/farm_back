@@ -38,6 +38,14 @@ final readonly class ApiExceptionSubscriber
         Response::HTTP_TOO_MANY_REQUESTS => 'too_many_requests',
     ];
 
+    /**
+     * Violation codes that are part of the API contract (violations[].code). Other codes, such as the UUIDs
+     * of Symfony constraints, stay internal and are not returned.
+     */
+    private const array PUBLIC_VIOLATION_CODES = [
+        'password_too_simple',
+    ];
+
     public function __construct(
         private LoggerInterface $logger,
         #[Autowire(service: 'serializer.name_converter.camel_case_to_snake_case')]
@@ -109,17 +117,24 @@ final readonly class ApiExceptionSubscriber
     }
 
     /**
-     * @return list<array{field: string, message: string}>
+     * @return list<array{field: string, message: string, code?: string}>
      */
     private function violations(ConstraintViolationListInterface $violations): array
     {
         $result = [];
 
         foreach ($violations as $violation) {
-            $result[] = [
+            $item = [
                 'field' => $this->apiFieldPath($violation->getPropertyPath()),
                 'message' => (string) $violation->getMessage(),
             ];
+            $code = $violation->getCode();
+
+            if (null !== $code && \in_array($code, self::PUBLIC_VIOLATION_CODES, true)) {
+                $item['code'] = $code;
+            }
+
+            $result[] = $item;
         }
 
         return $result;
