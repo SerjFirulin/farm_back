@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Admin;
 
+use App\Admin\Application\AccountLimitedRecordLimit;
 use App\Admin\Application\AdminAuthentication;
 use App\Admin\Application\AdminSignInSource;
 use App\Admin\Application\AdminTrustedDevices;
@@ -64,6 +65,7 @@ final class AdminAuthenticationTest extends TestCase
             new SignInThrottle(new InMemorySignInAttemptStore(), $clock, 'admin_device', 10, 900, 30, 900, 'secret'),
             new AdminTrustedDevices($clock, 'secret'),
             $this->createStub(AdminSignInFailureLog::class),
+            new AccountLimitedRecordLimit(new InMemorySignInAttemptStore(), $clock, 'secret'),
             'PT12H',
         );
     }

@@ -51,8 +51,9 @@ final class AdminSignInThrottleTest extends ApiTestCase
         $this->signIn(self::EMAIL, self::PASSWORD);
         self::assertResponseIsSuccessful('Rejected attempts do not extend the delay.');
 
+        // T-106: the three rejections within one minute are logged once.
         self::assertSame(
-            ['invalid_credentials' => 10, 'account_limited' => 3],
+            ['invalid_credentials' => 10, 'account_limited' => 1],
             $this->failureCountsByReason(),
         );
         self::assertSame([$adminId], $this->distinctLoggedAdminIds());
@@ -160,6 +161,50 @@ final class AdminSignInThrottleTest extends ApiTestCase
         $this->signIn(self::EMAIL, self::PASSWORD);
         self::assertResponseIsSuccessful();
         self::assertSame(['invalid_credentials' => 9], $this->failureCountsByReason());
+    }
+
+    /**
+     * T-106: at most one "account_limited" record per login per minute; other logins are logged separately.
+     */
+    public function testRejectionsByTheDelayAreLoggedAtMostOnceAMinutePerLogin(): void
+    {
+        $this->createAdmin();
+        $this->failSignIns(10);
+
+        for ($i = 1; $i <= 3; ++$i) {
+            $this->signIn(self::EMAIL, self::PASSWORD, 0 === $i % 2 ? 'session' : 'login');
+            $this->assertDelayed(30);
+        }
+
+        $this->signIn(' Editor@EXAMPLE.com ', self::PASSWORD);
+        $this->assertDelayed(30);
+        self::assertSame(1, $this->accountLimitedRecords(self::EMAIL), 'The same normalized login within the minute.');
+
+        // The eleventh failure keeps the account delayed until 90 s.
+        $this->clock->sleep(30);
+        $this->signIn(self::EMAIL, self::WRONG);
+        self::assertResponseStatusCodeSame(401);
+
+        $this->clock->sleep(29);
+        $this->signIn(self::EMAIL, self::PASSWORD);
+        $this->assertDelayed(31);
+        self::assertSame(1, $this->accountLimitedRecords(self::EMAIL), '59 s after the record.');
+
+        $this->clock->sleep(1);
+        $this->signIn(self::EMAIL, self::PASSWORD);
+        $this->assertDelayed(30);
+        $this->signIn(self::EMAIL, self::PASSWORD);
+        $this->assertDelayed(30);
+        self::assertSame(2, $this->accountLimitedRecords(self::EMAIL), 'A minute after the record.');
+
+        for ($i = 1; $i <= 10; ++$i) {
+            $this->signIn('nobody@example.com', self::WRONG);
+            self::assertResponseStatusCodeSame(401);
+        }
+
+        $this->signIn('nobody@example.com', self::PASSWORD);
+        self::assertResponseStatusCodeSame(429);
+        self::assertSame(1, $this->accountLimitedRecords('nobody@example.com'), 'Another login has its own minute.');
     }
 
     public function testLogKeepsNoPasswordAndNoInputThatIsNotAnEmail(): void
@@ -278,6 +323,14 @@ final class AdminSignInThrottleTest extends ApiTestCase
     private function distinctLoggedAdminIds(): array
     {
         return $this->connection()->fetchFirstColumn('SELECT DISTINCT admin_id FROM admin_sign_in_failures');
+    }
+
+    private function accountLimitedRecords(string $email): int
+    {
+        $count = $this->connection()->fetchOne("SELECT COUNT(*) FROM admin_sign_in_failures WHERE reason = 'account_limited' AND email = ?", [$email]);
+        self::assertIsInt($count);
+
+        return $count;
     }
 
     private function failuresWithoutAdmin(string $email): int
