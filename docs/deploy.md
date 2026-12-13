@@ -209,7 +209,7 @@ chmod 600 .env.prod
 | Любой SMTP (TLS сразу) | `smtps://<логин>:<пароль>@<smtp-сервер>:465` |
 | Postmark | `smtp://<server-token>:<server-token>@smtp.postmarkapp.com:587` |
 | Brevo (выбран) | `smtp://<значение «Login»>:<SMTP-ключ>@smtp-relay.brevo.com:587`, подробно — «Подключение Brevo» |
-| Mailgun | `smtp://<postmaster@домен>:<пароль>@smtp.mailgun.org:587` |
+| Mailgun | `smtp://postmaster%40<домен>:<пароль>@smtp.mailgun.org:587` |
 | Amazon SES | `smtp://<smtp-логин>:<smtp-пароль>@email-smtp.<регион>.amazonaws.com:587` |
 
 Адреса серверов других сервисов проверьте в их документации: они могут отличаться по региону и тарифу.

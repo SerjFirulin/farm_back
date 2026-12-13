@@ -45,7 +45,7 @@ env_value() {
 # that is not installed: the project has only symfony/mailer, so smtp:// and smtps://), "malformed"; nothing if it is fine.
 # Parsed like Symfony (parse_url): scheme://[user[:password]@]host[:port][/path][?query], the host after the last "@"
 # of the authority, an IPv6 host in brackets; scheme and host are compared in lower case. failover(...) and
-# roundrobin(...) are checked part by part. The value itself is never printed.
+# roundrobin(...) are checked part by part, without the closing parenthesis they are "malformed". The value itself is never printed.
 mail_dsn_problem() {
     local dsn scheme rest host part parts problem
     dsn=$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')
@@ -60,6 +60,7 @@ mail_dsn_problem() {
                 [ -z "$problem" ] || { echo "$problem"; return; }
             done
             return ;;
+        failover\(*|roundrobin\(*) echo malformed; return ;; # no closing parenthesis (T-117)
         *[[:space:]]*) echo malformed; return ;;
         *://*) ;;
         *) echo malformed; return ;;
