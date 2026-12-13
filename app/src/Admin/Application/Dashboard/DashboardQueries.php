@@ -6,5 +6,8 @@ namespace App\Admin\Application\Dashboard;
 
 interface DashboardQueries
 {
-    public function counts(\DateTimeImmutable $now): DashboardCounts;
+    /**
+     * @param bool $withUsers false leaves DashboardCounts::$users null without counting users
+     */
+    public function counts(\DateTimeImmutable $now, bool $withUsers): DashboardCounts;
 }

@@ -35,12 +35,17 @@ final class DashboardController extends ApiController
     ) {
     }
 
+    /**
+     * Counters for the panel home page. `users` is null for editors: the Users section is administrator-only.
+     */
     #[DataResponse(DashboardCounts::class)]
     #[Route('/dashboard', methods: ['GET'])]
     #[IsGranted(AuthenticatedAdmin::ROLE_EDITOR)]
     public function dashboard(): JsonResponse
     {
-        return $this->data($this->dashboard->counts($this->clock->now()));
+        $withUsers = $this->isGranted(AuthenticatedAdmin::ROLE_ADMINISTRATOR);
+
+        return $this->data($this->dashboard->counts($this->clock->now(), $withUsers));
     }
 
     /**

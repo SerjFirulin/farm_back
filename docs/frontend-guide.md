@@ -476,7 +476,7 @@ HTML, который слишком дорого разбирать или ко�
 | Раздел | Эндпоинты | Роль |
 |---|---|---|
 | Вход | `POST auth/login`, `POST auth/logout`, `GET auth/me` (там `role`) | — |
-| Dashboard | `GET dashboard` | Editor |
+| Dashboard | `GET dashboard` (для Editor `users` = `null`) | Editor |
 | Игры | `games` | Editor |
 | Шаблоны характеристик | `attribute-templates` | Editor |
 | Серверы | `servers` (удаления нет — `is_active: false`) | Editor |
