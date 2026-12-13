@@ -433,6 +433,7 @@
                 "tags": [
                     "Admin: Dashboard"
                 ],
+                "summary": "Counters for the panel home page. `users` is null for editors: the Users section is administrator-only.",
                 "operationId": "get_app_admin_presentation_http_dashboard_dashboard",
                 "responses": {
                     "200": {
@@ -6264,6 +6265,7 @@
                     },
                     "chronicle": {
                         "type": "string",
+                        "pattern": "[a-z0-9]+(?:[-_][a-z0-9]+)*",
                         "nullable": true,
                         "default": null,
                         "maxLength": 43
@@ -6588,7 +6590,6 @@
                     "active_placements",
                     "disabled_placements",
                     "news",
-                    "users",
                     "new_feedback"
                 ],
                 "properties": {
@@ -6610,7 +6611,9 @@
                         "type": "integer"
                     },
                     "users": {
-                        "type": "integer"
+                        "title": "Registered site users; null for editors: the Users section is administrator-only.",
+                        "type": "integer",
+                        "nullable": true
                     },
                     "new_feedback": {
                         "type": "integer"

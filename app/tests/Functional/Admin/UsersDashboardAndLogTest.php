@@ -53,7 +53,7 @@ final class UsersDashboardAndLogTest extends CatalogAdminTestCase
         $this->userToken('player@example.com');
         $this->request('POST', '/api/v1/feedback', ['email' => 'player@example.com', 'subject' => 'S', 'message' => 'M']);
 
-        $this->admin('GET', '/api/v1/admin/dashboard');
+        $this->request('GET', '/api/v1/admin/dashboard', token: $this->administratorToken());
 
         self::assertResponseIsSuccessful();
         self::assertSame([
@@ -65,6 +65,25 @@ final class UsersDashboardAndLogTest extends CatalogAdminTestCase
             'users' => 1,
             'new_feedback' => 1,
         ], $this->data());
+    }
+
+    public function testDashboardHidesUserCountFromEditors(): void
+    {
+        $this->createGame();
+        $this->userToken('player@example.com');
+
+        $this->admin('GET', '/api/v1/admin/dashboard');
+
+        self::assertResponseIsSuccessful();
+        self::assertSame([
+            'games' => 1,
+            'servers' => 0,
+            'active_placements' => 0,
+            'disabled_placements' => 0,
+            'news' => 0,
+            'users' => null,
+            'new_feedback' => 0,
+        ], $this->data(), 'The Users section is administrator-only, so editors do not get the user count.');
     }
 
     public function testChangesAreLogged(): void
