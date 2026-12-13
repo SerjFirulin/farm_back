@@ -7,7 +7,8 @@ namespace App\Tests\Functional\User;
 use App\Tests\Functional\ApiTestCase;
 
 /**
- * T-079 changes only the administration panel: site users keep 8-character passwords and have no per-account delay.
+ * T-079 changes only the administration panel: site users keep 8-character passwords.
+ * T-092 adds the per-account delay for site users (details in UserSignInThrottleTest).
  */
 final class UserSignInUnchangedByAdminHardeningTest extends ApiTestCase
 {
@@ -28,18 +29,22 @@ final class UserSignInUnchangedByAdminHardeningTest extends ApiTestCase
         self::assertResponseIsSuccessful();
     }
 
-    public function testManyFailuresFromDifferentAddressesDoNotDelayAUser(): void
+    /**
+     * Before T-092 a user was never delayed; now the tenth failure from any address delays the next attempt.
+     */
+    public function testManyFailuresFromDifferentAddressesDelayAUser(): void
     {
         $this->request('POST', '/api/v1/auth/register', ['email' => self::EMAIL, 'password' => 'player-password']);
         self::assertResponseStatusCodeSame(201);
 
-        for ($i = 1; $i <= 12; ++$i) {
+        for ($i = 1; $i <= 10; ++$i) {
             $this->signIn('198.51.100.'.$i, 'wrong-password');
             self::assertResponseStatusCodeSame(401);
         }
 
-        $this->signIn('198.51.100.13', 'player-password');
-        self::assertResponseIsSuccessful();
+        $this->signIn('198.51.100.11', 'player-password');
+        self::assertResponseStatusCodeSame(429);
+        self::assertSame('too_many_requests', $this->errorCode());
     }
 
     private function signIn(string $clientIp, string $password): void

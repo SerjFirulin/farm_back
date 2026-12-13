@@ -19,6 +19,7 @@ final class NewUserPassword extends Assert\Compound
         return [
             new Assert\NotBlank(),
             new Assert\Length(min: PasswordPolicy::MIN_LENGTH, max: PasswordPolicy::MAX_LENGTH),
+            new NotSimplePassword(),
         ];
     }
 }

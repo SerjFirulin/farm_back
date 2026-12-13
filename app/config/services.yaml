@@ -135,6 +135,17 @@ services:
             $maxDelaySeconds: 900
             $secret: '%kernel.secret%'
 
+    # Site users (T-092): the same numbers as the administration panel, own counters even for the same email.
+    app.security.user_sign_in_throttle:
+        class: App\Shared\Application\Security\SignInThrottle
+        arguments:
+            $scope: 'user'
+            $threshold: 10
+            $windowSeconds: 900
+            $firstDelaySeconds: 30
+            $maxDelaySeconds: 900
+            $secret: '%kernel.secret%'
+
     # Trusted device of the administration panel (T-079): sent only to the sign-in endpoints, 30 days.
     app.security.admin_trusted_device_cookie:
         class: App\Shared\Presentation\Http\Security\TrustedDeviceCookie
