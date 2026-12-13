@@ -9,4 +9,9 @@ use App\Admin\Domain\Model\AdminSignInFailure;
 interface AdminSignInFailureLog
 {
     public function record(AdminSignInFailure $failure): void;
+
+    /**
+     * @return int number of removed records
+     */
+    public function removeOccurredBefore(\DateTimeImmutable $threshold): int;
 }
