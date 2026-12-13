@@ -14,9 +14,10 @@ use OpenApi\Attributes as OA;
 final class DataResponse extends OA\Response
 {
     /**
-     * @param class-string $model
+     * @param class-string    $model
+     * @param list<OA\Header> $headers
      */
-    public function __construct(string $model, int $status = 200, string $description = 'OK', bool $isList = false)
+    public function __construct(string $model, int $status = 200, string $description = 'OK', bool $isList = false, array $headers = [])
     {
         $data = $isList
             ? new OA\Property(property: 'data', type: 'array', items: new OA\Items(ref: new Model(type: $model)))
@@ -25,6 +26,7 @@ final class DataResponse extends OA\Response
         parent::__construct(
             response: $status,
             description: $description,
+            headers: [] === $headers ? null : $headers,
             content: new OA\JsonContent(required: ['data'], properties: [$data]),
         );
     }

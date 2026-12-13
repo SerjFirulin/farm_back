@@ -39,14 +39,20 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 final class AdminAuthController extends ApiController
 {
     private const string SIGN_IN_LIMITS = 'Sign-in limits, shared by POST /api/v1/admin/auth/login and POST /api/v1/admin/auth/session. '
-        .'Per client IP: 5 requests per minute (sliding window, IPv6 per /64). '
+        .'Per client IP: 5 requests per minute (sliding window, IPv6 per /64), with or without a trusted device cookie. '
         .'Per account: the key is the entered email, trimmed and lowercased, from any IP. Only 401 invalid_credentials counts as a failure '
         .'(wrong password or unknown email); 422, 403 and 429 do not. Within a sliding 15 minutes, from the 10th failure the next attempt '
         .'is allowed 30 s after the last failure, the delay doubles with each further failure up to 900 s (30, 60, 120, 240, 480, 900); '
         .'there is no permanent lock. During the delay every attempt for that email gets 429 and the password is not checked, even a correct one; '
-        .'such a 429 does not extend the delay. A successful sign-in resets the account counter. An unknown email is counted and delayed '
-        .'the same way, so codes, bodies and Retry-After do not reveal whether the account exists. '
-        .'When both limits apply, one 429 is returned. Retry-After is 1–60 for the IP limit and 1–900 for the account delay.';
+        .'such a 429 does not extend the delay. A successful sign-in does not reset the account counter: failures leave it only by age. '
+        .'An unknown email is counted and delayed the same way, so codes, bodies and Retry-After reveal neither whether the account exists '
+        .'nor whether someone signed in to it. '
+        .'Trusted device: an attempt with a valid admin_trusted_device cookie of the account being signed in to is not subject to the account delay. '
+        .'It is counted by its own per-device counter with the same numbers (429 during the device delay, password not checked); '
+        .'its failures do not count for the account, and a successful sign-in resets only the device counter. '
+        .'An invalid cookie (other account, unknown email, expired, altered, revoked, malformed) is ignored silently, as if absent. '
+        .'The password is always checked; the cookie gives no access by itself. '
+        .'When several limits apply, one 429 is returned. Retry-After is 1–60 for the IP limit and 1–900 for the account or device delay.';
 
     public function __construct(
         private readonly AdminAuthentication $authentication,
@@ -55,9 +61,15 @@ final class AdminAuthController extends ApiController
     ) {
     }
 
-    #[DataResponse(AccessTokenView::class, description: '401 invalid_credentials, 422 validation_failed, 429 too_many_requests. '
-        .'Shares both attempt counters (per IP and per account) with POST /api/v1/admin/auth/session.')]
+    #[DataResponse(
+        AccessTokenView::class,
+        description: 'Signed in. Also sets the trusted device cookie admin_trusted_device (Set-Cookie); clients without a browser may keep it '
+            .'and send it back on later sign-ins. 401 invalid_credentials, 422 validation_failed, 429 too_many_requests: no cookie is set '
+            .'and an existing one is not changed. Shares all attempt counters (per IP, per account, per device) with POST /api/v1/admin/auth/session.',
+        headers: [new OA\Header(header: 'Set-Cookie', ref: '#/components/headers/AdminTrustedDeviceSetCookie')],
+    )]
     #[OA\Response(response: 429, ref: '#/components/responses/TooManySignInAttempts')]
+    #[OA\Parameter(ref: '#/components/parameters/AdminTrustedDeviceCookie')]
     #[OA\Post(description: self::SIGN_IN_LIMITS)]
     #[Route('/login', methods: ['POST'])]
     #[RateLimit('admin_login', key: new Expression('this.signInRateLimitKey(request)'))]
@@ -68,12 +80,15 @@ final class AdminAuthController extends ApiController
 
     #[OA\Response(
         response: 204,
-        description: 'Browser sign-in: the token is set in the HttpOnly cookie admin_session (path /api/v1/admin) and is not returned in the body. '
-            .'Requires the X-CSRF-Protection: 1 header (403 csrf_check_failed); an existing cookie is not read. '
-            .'401 invalid_credentials, 422 validation_failed, 429 too_many_requests, no cookie is set '
-            .'(both attempt counters, per IP and per account, shared with POST /api/v1/admin/auth/login).',
+        description: 'Browser sign-in: the token is set in the HttpOnly cookie admin_session (path /api/v1/admin) and is not returned in the body; '
+            .'the trusted device cookie admin_trusted_device (path /api/v1/admin/auth) is set or replaced in the same response, so there are two Set-Cookie headers. '
+            .'Requires the X-CSRF-Protection: 1 header (403 csrf_check_failed); an existing admin_session cookie is not read, admin_trusted_device is. '
+            .'401 invalid_credentials, 422 validation_failed, 429 too_many_requests: no cookie is set and an existing one is not changed '
+            .'(all attempt counters, per IP, per account and per device, shared with POST /api/v1/admin/auth/login).',
+        headers: [new OA\Header(header: 'Set-Cookie', ref: '#/components/headers/AdminTrustedDeviceSetCookie')],
     )]
     #[OA\Response(response: 429, ref: '#/components/responses/TooManySignInAttempts')]
+    #[OA\Parameter(ref: '#/components/parameters/AdminTrustedDeviceCookie')]
     #[OA\Post(description: self::SIGN_IN_LIMITS)]
     #[Route('/session', methods: ['POST'])]
     #[RequireCsrfProtection]
@@ -90,7 +105,8 @@ final class AdminAuthController extends ApiController
 
     #[OA\Response(
         response: 204,
-        description: 'Browser sign-out: the token of the current session is revoked and the cookie is removed. '
+        description: 'Browser sign-out: the token of the current session is revoked and the cookie admin_session is removed. '
+            .'The trusted device cookie admin_trusted_device is neither removed nor revoked. '
             .'Also 204 without a usable cookie. Requires the X-CSRF-Protection: 1 header (403 csrf_check_failed, the session stays).',
     )]
     #[Security(name: 'AdminSession')]
@@ -108,7 +124,7 @@ final class AdminAuthController extends ApiController
         return $response;
     }
 
-    #[OA\Response(response: 204, description: 'The current token is revoked.')]
+    #[OA\Response(response: 204, description: 'The current token is revoked. Trusted devices of the account are not revoked.')]
     #[Security(name: 'AdminToken')]
     #[Route('/logout', methods: ['POST'])]
     #[IsGranted(AuthenticatedAdmin::ROLE_EDITOR)]
