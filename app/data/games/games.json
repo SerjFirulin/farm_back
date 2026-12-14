@@ -721,8 +721,8 @@
                     "CS2 Servers: Catalog and Ranking"
                 ],
                 "description": [
-                    "Серверы CS2 сообщества: паблик, DM, AWP, Retake, Surf и другие режимы, страна и адрес подключения. Выбирайте сервер и голосуйте.",
-                    "Community CS2 servers: public, DM, AWP, Retake, Surf and more, with mode, country and connection address. Pick a server and vote for it."
+                    "Серверы CS2 сообщества: паблик, DM, AWP, Retake, Surf и другие режимы. У каждого сервера — режим и адрес подключения. Выбирайте сервер и голосуйте.",
+                    "Community CS2 servers: public, DM, AWP, Retake, Surf and more, with mode and connection address. Pick a server and vote for it."
                 ],
                 "h1": [
                     "Серверы Counter-Strike 2",
@@ -739,8 +739,8 @@
                     "About Counter-Strike 2"
                 ],
                 "content": [
-                    "Counter-Strike 2 — бесплатный командный шутер Valve, преемник CS:GO, вышедший в 2023 году. Две команды, террористы и спецназ, играют раунды на картах вроде Mirage, Dust II и Inferno: закладывают бомбу или обезвреживают её.\n\nКроме официального матчмейкинга, у игры большая сцена серверов сообщества с собственными режимами: паблик, DM, AWP, Retake, Surf, Bhop, KZ, зомби и Jail. Valve регулярно выпускает обновления с картами и исправлениями, а дважды в год проходят турниры-мейджоры.\n\nНа этой странице собраны серверы сообщества с режимом, страной и адресом подключения. Новости игры пересказываем со ссылкой на официальный источник.",
-                    "Counter-Strike 2 is a free-to-play team shooter by Valve, the successor to CS:GO, released in 2023. Two teams, terrorists and counter-terrorists, play rounds on maps such as Mirage, Dust II and Inferno, planting or defusing the bomb.\n\nBeyond official matchmaking, the game has a large community server scene with its own modes: public, DM, AWP, Retake, Surf, Bhop, KZ, zombie and Jail. Valve ships regular updates with maps and fixes, and two Major tournaments are held each year.\n\nThis page lists community servers with their mode, country and connection address. Game news is retold with a link to the official source."
+                    "Counter-Strike 2 — бесплатный командный шутер Valve, преемник CS:GO, вышедший в 2023 году. Две команды, террористы и спецназ, играют раунды на картах вроде Mirage, Dust II и Inferno: закладывают бомбу или обезвреживают её.\n\nКроме официального матчмейкинга, у игры большая сцена серверов сообщества с собственными режимами: паблик, DM, AWP, Retake, Surf, Bhop, KZ, зомби и Jail. Valve регулярно выпускает обновления с картами и исправлениями, а дважды в год проходят турниры-мейджоры.\n\nНа этой странице собраны серверы сообщества с режимом и адресом подключения. Новости игры пересказываем со ссылкой на официальный источник.",
+                    "Counter-Strike 2 is a free-to-play team shooter by Valve, the successor to CS:GO, released in 2023. Two teams, terrorists and counter-terrorists, play rounds on maps such as Mirage, Dust II and Inferno, planting or defusing the bomb.\n\nBeyond official matchmaking, the game has a large community server scene with its own modes: public, DM, AWP, Retake, Surf, Bhop, KZ, zombie and Jail. Valve ships regular updates with maps and fixes, and two Major tournaments are held each year.\n\nThis page lists community servers with their mode and connection address. Game news is retold with a link to the official source."
                 ]
             },
             "template": {
