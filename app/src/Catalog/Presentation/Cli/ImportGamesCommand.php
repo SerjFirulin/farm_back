@@ -15,9 +15,10 @@ use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
 /**
- * Creates the games of app/data/games/games.json. Without --execute nothing is written: the command shows what would be created.
+ * Creates the games of app/data/games/games.json. Without --execute nothing is written: the command shows what would be done.
+ * With --update the logo, SEO texts and description of existing games are overwritten where they differ from the file.
  */
-#[AsCommand(name: 'app:import:games', description: 'Creates the games with logos, characteristic templates, groups and SEO from the data file (preview without --execute).')]
+#[AsCommand(name: 'app:import:games', description: 'Creates the games with logos, characteristic templates, groups, SEO and descriptions from the data file (preview without --execute).')]
 final class ImportGamesCommand extends Command
 {
     public function __construct(
@@ -32,6 +33,7 @@ final class ImportGamesCommand extends Command
     {
         $this
             ->addOption('execute', null, InputOption::VALUE_NONE, 'Write the games to the catalog. Without it the command only shows the result.')
+            ->addOption('update', null, InputOption::VALUE_NONE, 'Also overwrite the logo, SEO texts and description of existing games where they differ. Templates, groups and servers are never changed.')
             ->addOption('file', null, InputOption::VALUE_REQUIRED, 'Data file of the games.', $this->defaultDataFile);
     }
 
@@ -47,32 +49,45 @@ final class ImportGamesCommand extends Command
         }
 
         try {
-            $report = $this->import->run($file, (bool) $input->getOption('execute'));
+            $report = $this->import->run($file, (bool) $input->getOption('execute'), (bool) $input->getOption('update'));
         } catch (GamesDataException $e) {
             $io->error($e->getMessage());
 
             return Command::FAILURE;
         }
 
-        $verb = $report->executed ? 'Created' : 'Would be created';
-        $io->section($verb.': '.\count($report->changes).' game(s)');
-        $io->table(['Game', 'Parts'], array_map(
-            static fn (string $slug, array $parts): array => [$slug, implode(', ', $parts)],
-            array_keys($report->changes),
-            $report->changes,
-        ));
+        $io->section(($report->executed ? 'Created' : 'Would be created').': '.\count($report->created).' game(s)');
+        $this->parts($io, $report->created);
+
+        if ([] !== $report->updated || (bool) $input->getOption('update')) {
+            $io->section(($report->executed ? 'Updated' : 'Would be updated').': '.\count($report->updated).' game(s)');
+            $this->parts($io, $report->updated);
+        }
+
         $io->writeln(\sprintf('Complete already: %d%s', \count($report->unchanged), [] === $report->unchanged ? '' : ' ('.implode(', ', $report->unchanged).')'));
 
         if ($report->executed && $report->hasChanges()) {
             $io->writeln('Report file: '.$this->save($report));
             $io->writeln('The catalog and SEO cache tags are reset by the run.');
         } elseif ($report->executed) {
-            $io->writeln('Nothing was created, the report file is not written.');
+            $io->writeln('Nothing was created or updated, the report file is not written.');
         } else {
             $io->note('Preview: nothing was written. Run with --execute to create the games.');
         }
 
         return Command::SUCCESS;
+    }
+
+    /**
+     * @param array<string, list<string>> $parts
+     */
+    private function parts(SymfonyStyle $io, array $parts): void
+    {
+        $io->table(['Game', 'Parts'], array_map(
+            static fn (string $slug, array $list): array => [$slug, implode(', ', $list)],
+            array_keys($parts),
+            $parts,
+        ));
     }
 
     private function save(GamesImportReport $report): string

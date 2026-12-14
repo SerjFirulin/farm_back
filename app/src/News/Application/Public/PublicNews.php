@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace App\News\Application\Public;
 
+use App\Catalog\Application\Public\CatalogCacheTags;
+use App\Catalog\Application\Public\PublicCatalogQueries;
 use App\Catalog\Application\Public\PublicViewFactory;
 use App\Catalog\Application\Public\View\PublicGame;
+use App\Catalog\Domain\Model\Game;
 use App\Media\Application\MediaUrls;
 use App\News\Application\NewsCacheTags;
 use App\News\Application\Public\View\PublicNewsItem;
@@ -27,6 +30,9 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  */
 final readonly class PublicNews
 {
+    /** Upper bound of the ?game= parameter (contract T-118 §2.4). */
+    public const int GAME_SLUG_MAX_LENGTH = 100;
+
     private Locale $mainLocale;
 
     public function __construct(
@@ -34,6 +40,7 @@ final readonly class PublicNews
         private NewsLikesLookup $likes,
         private MediaUrls $media,
         private PublicViewFactory $views,
+        private PublicCatalogQueries $catalog,
         private RichTextSanitizer $richText,
         private Cache $cache,
         private ClockInterface $clock,
@@ -46,15 +53,34 @@ final readonly class PublicNews
     }
 
     /**
+     * @param string|null $gameSlug only the news of this game
+     *
      * @return Page<PublicNewsListItem>
+     *
+     * @throws NotFound when the game does not exist, is switched off or the slug is malformed
      */
-    public function list(Locale $locale, PageRequest $request, ?int $userId): Page
+    public function list(Locale $locale, PageRequest $request, ?int $userId, ?string $gameSlug = null): Page
     {
+        // The slug goes into the cache key, which forbids characters such as ":" and "/" and limits its length; such a game cannot exist.
+        if (null !== $gameSlug && (\strlen($gameSlug) > self::GAME_SLUG_MAX_LENGTH || 1 !== preg_match(Game::SLUG_PATTERN, $gameSlug))) {
+            throw new NotFound('Game', $gameSlug);
+        }
+
         $key = \sprintf('news.list.v5.%s.%d.%d', $locale->value, $request->page, $request->perPage);
 
-        $page = $this->cache->get($key, function (CacheEntry $entry) use ($locale, $request): Page {
+        if (null !== $gameSlug) {
+            $key = \sprintf('news.game_list.%s.%s.%d.%d', $gameSlug, $locale->value, $request->page, $request->perPage);
+        }
+
+        $page = $this->cache->get($key, function (CacheEntry $entry) use ($locale, $request, $gameSlug): Page {
             $now = $this->clock->now();
             $entry->tag(NewsCacheTags::NEWS);
+            $game = null;
+
+            if (null !== $gameSlug) {
+                $entry->tag(CatalogCacheTags::GAMES);
+                $game = $this->catalog->findActiveGame($gameSlug) ?? throw new NotFound('Game', $gameSlug);
+            }
 
             $ttl = $this->cacheTtl;
             $nextPublication = $this->queries->nextPublication($now);
@@ -64,7 +90,7 @@ final readonly class PublicNews
             }
 
             $entry->expiresAfter($ttl);
-            $published = $this->queries->published($now, $request);
+            $published = $this->queries->published($now, $request, $game);
 
             return new Page(array_map(fn (News $news): PublicNewsListItem => $this->listItem($news, $locale), $published->items), $published->total, $published->request);
         });

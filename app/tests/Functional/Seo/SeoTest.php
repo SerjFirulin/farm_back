@@ -20,7 +20,7 @@ final class SeoTest extends CatalogAdminTestCase
     public function testGeneratedSeoUsesSettingsAndPageData(): void
     {
         $this->configureSite();
-        $this->createGame();
+        $this->withVisibleServer($this->createGame());
 
         $this->request('GET', '/api/v1/seo?page=game&slug=lineage-2', headers: ['Accept-Language' => 'en']);
         self::assertResponseIsSuccessful();
@@ -640,7 +640,8 @@ final class SeoTest extends CatalogAdminTestCase
         self::assertSame("User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\n", $this->client->getResponse()->getContent());
 
         $this->configureSite();
-        $this->createGame();
+        $this->withVisibleServer($this->createGame());
+        $this->createGame('empty');
         $this->admin('POST', '/api/v1/admin/games', ['slug' => 'hidden', 'name' => ['ru' => 'Hidden'], 'is_active' => false]);
 
         $this->request('GET', '/api/v1/seo/sitemap.xml');
@@ -653,6 +654,7 @@ final class SeoTest extends CatalogAdminTestCase
         self::assertStringContainsString('<loc>https://example.com/en/games/lineage-2</loc>', $xml);
         self::assertStringContainsString('hreflang="x-default" href="https://example.com/ru/games/lineage-2"', $xml);
         self::assertStringNotContainsString('hidden', $xml);
+        self::assertStringNotContainsString('/games/empty', $xml, 'T-118: a game without servers, description and news is not indexed.');
 
         $this->request('GET', '/api/v1/seo/robots.txt');
         $robots = (string) $this->client->getResponse()->getContent();
@@ -769,6 +771,15 @@ final class SeoTest extends CatalogAdminTestCase
         self::assertResponseStatusCodeSame(201);
 
         return $this->intAt($this->data(), 'id');
+    }
+
+    /**
+     * T-118: a game page is indexed when the game has a visible server.
+     */
+    private function withVisibleServer(int $gameId): void
+    {
+        $this->admin('POST', '/api/v1/admin/placements', $this->placementBody($this->createServer($gameId), $this->createGroup($gameId)));
+        self::assertResponseStatusCodeSame(201);
     }
 
     private function description(): string

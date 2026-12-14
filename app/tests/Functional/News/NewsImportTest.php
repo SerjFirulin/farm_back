@@ -266,7 +266,7 @@ final class NewsImportTest extends CatalogAdminTestCase
 
     public function testShippedDataFileLoadsAtLeastFifteenNewsInBothLanguages(): void
     {
-        foreach (['poe2', 'lineage-2', 'minecraft', 'gta-v-rp', 'rust', 'cs2', 'world-of-warcraft'] as $slug) {
+        foreach (['poe2', 'lineage-2', 'minecraft', 'gta-v-rp', 'rust', 'cs2', 'world-of-warcraft', 'diablo-4', 'aion-2', 'black-desert', 'albion-online', 'last-epoch'] as $slug) {
             $this->createGame($slug);
         }
 
@@ -276,7 +276,11 @@ final class NewsImportTest extends CatalogAdminTestCase
         self::assertMatchesRegularExpression('/Created: (\d+), updated: 0, skipped: 0/', $tester->getDisplay());
         self::assertGreaterThanOrEqual(15, $this->newsCount());
         self::assertSame(0, $this->rowCount("SELECT COUNT(*) FROM news WHERE status <> 'published' OR content::jsonb->>'en' IS NULL OR title::jsonb->>'en' IS NULL"));
-        self::assertSame(['cs2' => 1, 'gta-v-rp' => 1, 'lineage-2' => 4, 'minecraft' => 1, 'poe2' => 3, 'rust' => 1, 'world-of-warcraft' => 1], $this->gamesOfNews());
+        self::assertSame([
+            'aion-2' => 3, 'albion-online' => 3, 'black-desert' => 3, 'cs2' => 2, 'diablo-4' => 3, 'gta-v-rp' => 1, 'last-epoch' => 3,
+            'lineage-2' => 4, 'minecraft' => 1, 'poe2' => 4, 'rust' => 2, 'world-of-warcraft' => 1,
+        ], $this->gamesOfNews(), 'T-118: at least 3 news for each new game and 1 for the others.');
+        self::assertSame(0, $this->rowCount('SELECT COUNT(*) FROM news WHERE game_id IS NOT NULL AND source_url IS NULL'), 'News of games link to their sources.');
 
         $again = $this->runImport(null);
         self::assertStringContainsString('Created: 0, updated: 0, skipped:', $again->getDisplay());

@@ -1,196 +1,1347 @@
 {
     "groups": [
-        {"code": "new", "title": ["Новые", "New"], "sort": "created_at", "limit": 30},
-        {"code": "popular", "title": ["Популярные", "Popular"], "sort": "likes_count_desc", "limit": null}
+        {
+            "code": "new",
+            "title": [
+                "Новые",
+                "New"
+            ],
+            "sort": "created_at",
+            "limit": 30
+        },
+        {
+            "code": "popular",
+            "title": [
+                "Популярные",
+                "Popular"
+            ],
+            "sort": "likes_count_desc",
+            "limit": null
+        }
     ],
     "games": [
         {
+            "slug": "lineage-2",
+            "name": [
+                "Lineage 2",
+                "Lineage 2"
+            ],
+            "position": 1,
+            "logo": "lineage-2.png"
+        },
+        {
+            "slug": "poe2",
+            "name": [
+                "Path of Exile 2",
+                "Path of Exile 2"
+            ],
+            "position": 2,
+            "logo": "poe2.png",
+            "seo": {
+                "title": [
+                    "Path of Exile 2: новости и обновления игры",
+                    "Path of Exile 2: Game News and Updates"
+                ],
+                "description": [
+                    "Новости Path of Exile 2: лиги, патчи и анонсы Grinding Gear Games. Коротко пересказываем каждое обновление со ссылкой на источник.",
+                    "Path of Exile 2 news: leagues, patches and Grinding Gear Games announcements. Short summaries of every update with a source link."
+                ],
+                "h1": [
+                    "Path of Exile 2: новости игры",
+                    "Path of Exile 2 News"
+                ],
+                "keywords": [
+                    "path of exile 2 новости, poe 2, обновления path of exile 2, лига poe 2",
+                    "path of exile 2 news, poe 2 updates, poe 2 league, path of exile 2 patch notes"
+                ]
+            },
+            "description": {
+                "title": [
+                    "Об игре Path of Exile 2",
+                    "About Path of Exile 2"
+                ],
+                "content": [
+                    "Path of Exile 2 — бесплатный ролевой экшен новозеландской студии Grinding Gear Games. Действие происходит в Рэйкласте спустя годы после событий первой Path of Exile: изгнанник пытается остановить распространяющуюся порчу. Кампанию можно проходить в кооперативе до шести человек, а основное время занимает эндгейм и сборка билдов.\n\nИгра провела два года в раннем доступе и 11 декабря 2026 года вышла в полной версии 1.0 с завершённой кампанией и новыми классами. Контент обновляется лигами — сезонами с новой механикой, которые начинаются на свежих персонажах.\n\nЗдесь мы коротко пересказываем официальные новости Grinding Gear Games и даём ссылку на источник.",
+                    "Path of Exile 2 is a free-to-play action RPG by the New Zealand studio Grinding Gear Games. It is set in Wraeclast years after the original Path of Exile, where an exile tries to stop a spreading corruption. The campaign supports co-op for up to six players, and most of the playtime goes into the endgame and build crafting.\n\nAfter two years in Early Access, the game launched as full version 1.0 on December 11, 2026, with the finished campaign and new classes. Content is refreshed through leagues, seasons with a new mechanic that start on fresh characters.\n\nHere we briefly retell official Grinding Gear Games news and link to the source."
+                ]
+            }
+        },
+        {
             "slug": "minecraft",
-            "name": ["Minecraft", "Minecraft"],
+            "name": [
+                "Minecraft",
+                "Minecraft"
+            ],
             "position": 3,
             "logo": "minecraft.png",
             "seo": {
-                "title": ["Серверы Minecraft: каталог и рейтинг", "Minecraft Servers: Catalog and Ranking"],
+                "title": [
+                    "Minecraft: новости и обновления игры",
+                    "Minecraft: Game News and Updates"
+                ],
                 "description": [
-                    "Каталог серверов Minecraft: режимы, версии, онлайн и адреса подключения. Выбирайте сервер и голосуйте за лучшие.",
-                    "Minecraft server catalog: game modes, versions, online and connection addresses. Find a server and vote for the best ones."
+                    "Новости Minecraft: обновления Mojang, новые мобы, блоки и биомы. Коротко пересказываем каждое обновление и даём ссылку на источник.",
+                    "Minecraft news: Mojang updates with new mobs, blocks and biomes. Short summaries of every update with a link to the official source."
+                ],
+                "h1": [
+                    "Minecraft: новости игры",
+                    "Minecraft News"
                 ],
                 "keywords": [
-                    "серверы майнкрафт, сервера minecraft, список серверов, рейтинг серверов",
-                    "minecraft servers, minecraft server list, server ranking"
+                    "minecraft новости, майнкрафт обновления, новая версия minecraft, обновление майнкрафт",
+                    "minecraft news, minecraft updates, new minecraft version, minecraft drop"
+                ]
+            },
+            "description": {
+                "title": [
+                    "Об игре Minecraft",
+                    "About Minecraft"
+                ],
+                "content": [
+                    "Minecraft — песочница Mojang Studios, где весь мир собран из блоков. В нём добывают ресурсы, строят, выживают по ночам и исследуют пещеры, океаны и другие измерения.\n\nУ игры два издания: Java для ПК и Bedrock для консолей, телефонов и Windows. Мультиплеер держится на огромном числе серверов сообщества с режимами от выживания до мини-игр. Mojang выпускает несколько обновлений контента в год с новыми мобами, блоками и биомами, а заранее их можно попробовать в тестовых версиях.\n\nЗдесь мы коротко пересказываем официальные новости Mojang об обновлениях Minecraft и даём ссылку на источник.",
+                    "Minecraft is a sandbox game by Mojang Studios where the whole world is made of blocks. Players gather resources, build, survive the nights and explore caves, oceans and other dimensions.\n\nThere are two editions: Java for PC and Bedrock for consoles, phones and Windows. Multiplayer thrives on a huge number of community servers with modes ranging from survival to minigames. Mojang ships several content updates a year with new mobs, blocks and biomes, and players can try them early in test versions.\n\nHere we briefly retell Mojang's official news about Minecraft updates and link to the source."
                 ]
             },
             "template": {
                 "name": "Minecraft: сервер",
                 "fields": [
-                    {"key": "ip", "type": "text", "label": ["Адрес сервера", "Server address"], "required": true},
-                    {"key": "edition", "type": "select", "label": ["Издание", "Edition"], "filterable": true, "options": [
-                        ["java", "Java", "Java"], ["bedrock", "Bedrock", "Bedrock"], ["both", "Java и Bedrock", "Java and Bedrock"]
-                    ]},
-                    {"key": "version", "type": "multi_select", "label": ["Версии", "Versions"], "filterable": true, "options": [
-                        ["1-8", "1.8", "1.8"], ["1-12-2", "1.12.2", "1.12.2"], ["1-16-5", "1.16.5", "1.16.5"], ["1-20-x", "1.20.x", "1.20.x"], ["1-21-x", "1.21.x", "1.21.x"]
-                    ]},
-                    {"key": "modes", "type": "multi_select", "label": ["Режимы", "Modes"], "filterable": true, "options": [
-                        ["survival", "Выживание", "Survival"], ["anarchy", "Анархия", "Anarchy"], ["minigames", "Мини-игры", "Minigames"], ["skyblock", "SkyBlock", "SkyBlock"],
-                        ["bedwars", "BedWars", "BedWars"], ["roleplay", "Ролевой", "Roleplay"], ["creative", "Творческий", "Creative"], ["pvp", "PvP", "PvP"]
-                    ]},
-                    {"key": "mods", "type": "select", "label": ["Моды и плагины", "Mods and plugins"], "filterable": true, "options": [
-                        ["vanilla", "Ванильный", "Vanilla"], ["plugins", "Плагины", "Plugins"], ["modpack", "Моды или сборка", "Mods or modpack"]
-                    ]},
-                    {"key": "modpack", "type": "text", "label": ["Сборка", "Modpack"]},
-                    {"key": "license", "type": "boolean", "label": ["Нужна лицензия", "Licence required"], "filterable": true},
-                    {"key": "whitelist", "type": "boolean", "label": ["Белый список", "Whitelist"]}
+                    {
+                        "key": "ip",
+                        "type": "text",
+                        "label": [
+                            "Адрес сервера",
+                            "Server address"
+                        ],
+                        "required": true
+                    },
+                    {
+                        "key": "edition",
+                        "type": "select",
+                        "label": [
+                            "Издание",
+                            "Edition"
+                        ],
+                        "filterable": true,
+                        "options": [
+                            [
+                                "java",
+                                "Java",
+                                "Java"
+                            ],
+                            [
+                                "bedrock",
+                                "Bedrock",
+                                "Bedrock"
+                            ],
+                            [
+                                "both",
+                                "Java и Bedrock",
+                                "Java and Bedrock"
+                            ]
+                        ]
+                    },
+                    {
+                        "key": "version",
+                        "type": "multi_select",
+                        "label": [
+                            "Версии",
+                            "Versions"
+                        ],
+                        "filterable": true,
+                        "options": [
+                            [
+                                "1-8",
+                                "1.8",
+                                "1.8"
+                            ],
+                            [
+                                "1-12-2",
+                                "1.12.2",
+                                "1.12.2"
+                            ],
+                            [
+                                "1-16-5",
+                                "1.16.5",
+                                "1.16.5"
+                            ],
+                            [
+                                "1-20-x",
+                                "1.20.x",
+                                "1.20.x"
+                            ],
+                            [
+                                "1-21-x",
+                                "1.21.x",
+                                "1.21.x"
+                            ]
+                        ]
+                    },
+                    {
+                        "key": "modes",
+                        "type": "multi_select",
+                        "label": [
+                            "Режимы",
+                            "Modes"
+                        ],
+                        "filterable": true,
+                        "options": [
+                            [
+                                "survival",
+                                "Выживание",
+                                "Survival"
+                            ],
+                            [
+                                "anarchy",
+                                "Анархия",
+                                "Anarchy"
+                            ],
+                            [
+                                "minigames",
+                                "Мини-игры",
+                                "Minigames"
+                            ],
+                            [
+                                "skyblock",
+                                "SkyBlock",
+                                "SkyBlock"
+                            ],
+                            [
+                                "bedwars",
+                                "BedWars",
+                                "BedWars"
+                            ],
+                            [
+                                "roleplay",
+                                "Ролевой",
+                                "Roleplay"
+                            ],
+                            [
+                                "creative",
+                                "Творческий",
+                                "Creative"
+                            ],
+                            [
+                                "pvp",
+                                "PvP",
+                                "PvP"
+                            ]
+                        ]
+                    },
+                    {
+                        "key": "mods",
+                        "type": "select",
+                        "label": [
+                            "Моды и плагины",
+                            "Mods and plugins"
+                        ],
+                        "filterable": true,
+                        "options": [
+                            [
+                                "vanilla",
+                                "Ванильный",
+                                "Vanilla"
+                            ],
+                            [
+                                "plugins",
+                                "Плагины",
+                                "Plugins"
+                            ],
+                            [
+                                "modpack",
+                                "Моды или сборка",
+                                "Mods or modpack"
+                            ]
+                        ]
+                    },
+                    {
+                        "key": "modpack",
+                        "type": "text",
+                        "label": [
+                            "Сборка",
+                            "Modpack"
+                        ]
+                    },
+                    {
+                        "key": "license",
+                        "type": "boolean",
+                        "label": [
+                            "Нужна лицензия",
+                            "Licence required"
+                        ],
+                        "filterable": true
+                    },
+                    {
+                        "key": "whitelist",
+                        "type": "boolean",
+                        "label": [
+                            "Белый список",
+                            "Whitelist"
+                        ]
+                    }
                 ]
             }
         },
         {
             "slug": "gta-v-rp",
-            "name": ["GTA V RP", "GTA V RP"],
+            "name": [
+                "GTA V RP",
+                "GTA V RP"
+            ],
             "position": 4,
             "logo": "gta-v-rp.png",
             "seo": {
-                "title": ["Серверы GTA V RP: каталог и рейтинг", "GTA V RP Servers: Catalog and Ranking"],
+                "title": [
+                    "GTA V RP: новости и обновления игры",
+                    "GTA V RP: Game News and Updates"
+                ],
                 "description": [
-                    "Каталог проектов GTA V RP: платформа, язык, правила и адрес подключения. Сравнивайте серверы и выбирайте свой.",
-                    "GTA V RP server catalog: platform, language, rules and connection address. Compare servers and pick yours."
+                    "Новости GTA V RP: FiveM, ролевые проекты и анонсы Rockstar Games. Коротко пересказываем главное и даём ссылку на официальный источник.",
+                    "GTA V RP news: FiveM, roleplay projects and Rockstar Games announcements. Short summaries with a link to the official source."
+                ],
+                "h1": [
+                    "GTA V RP: новости игры",
+                    "GTA V RP News"
                 ],
                 "keywords": [
-                    "gta v rp серверы, гта 5 рп, рп сервера, рейтинг серверов",
-                    "gta v rp servers, gta 5 roleplay servers, rp server list"
+                    "gta v rp новости, гта 5 рп, fivem новости, ролевая игра gta 5",
+                    "gta v rp news, gta 5 roleplay, fivem news, gta rp updates"
+                ]
+            },
+            "description": {
+                "title": [
+                    "Об игре GTA V RP",
+                    "About GTA V RP"
+                ],
+                "content": [
+                    "GTA V RP — ролевая игра на основе Grand Theft Auto V от Rockstar Games. На отдельных серверах игроки живут жизнью жителей Лос-Сантоса: работают, открывают бизнес, служат в полиции или скорой помощи, вступают во фракции и соблюдают правила отыгрыша.\n\nВ 2026 году платформы alt:V и RAGE:MP закрылись по требованию Take-Two, и главной площадкой ролевых серверов остался FiveM, который принадлежит Rockstar. Часть крупных проектов перешла на собственные лаунчеры. Рядом с RP-сценой идут новости самой серии: в ноябре 2026 года вышла GTA VI.\n\nЗдесь мы пересказываем официальные новости Rockstar и FiveM, которые касаются ролевой игры, со ссылкой на источник.",
+                    "GTA V RP is roleplay built on Grand Theft Auto V by Rockstar Games. On dedicated servers players live the lives of Los Santos residents: they take jobs, run businesses, serve in the police or the ambulance service, join factions and follow roleplay rules.\n\nIn 2026 the alt:V and RAGE:MP platforms shut down at Take-Two's request, leaving FiveM, owned by Rockstar, as the main home of roleplay servers. Some large projects moved to their own launchers. The series itself keeps making news as well: GTA VI came out in November 2026.\n\nHere we retell official Rockstar and FiveM news relevant to roleplay, with a link to the source."
                 ]
             },
             "template": {
                 "name": "GTA V RP: сервер",
                 "fields": [
-                    {"key": "platform", "type": "select", "label": ["Платформа", "Platform"], "filterable": true, "options": [
-                        ["fivem", "FiveM", "FiveM"], ["ragemp", "RAGE:MP", "RAGE:MP"], ["altv", "alt:V", "alt:V"], ["own-launcher", "Свой лаунчер", "Own launcher"]
-                    ]},
-                    {"key": "project", "type": "text", "label": ["Проект", "Project"]},
-                    {"key": "server_number", "type": "text", "label": ["Сервер проекта", "Project server"]},
-                    {"key": "rp_level", "type": "select", "label": ["Уровень RP", "RP level"], "filterable": true, "options": [
-                        ["serious", "Serious RP", "Serious RP"], ["semi", "Semi-RP", "Semi-RP"], ["light", "Light RP", "Light RP"]
-                    ]},
-                    {"key": "whitelist", "type": "boolean", "label": ["Белый список", "Whitelist"], "filterable": true},
-                    {"key": "voice", "type": "boolean", "label": ["Голосовой чат", "Voice chat"], "filterable": true},
-                    {"key": "min_age", "type": "number", "label": ["Минимальный возраст", "Minimum age"]},
-                    {"key": "economy", "type": "multi_select", "label": ["Особенности", "Features"], "options": [
-                        ["business", "Бизнесы", "Businesses"], ["factions", "Фракции", "Factions"], ["newbie-bonus", "Бонусы для новичков", "Newcomer bonuses"]
-                    ]}
+                    {
+                        "key": "platform",
+                        "type": "select",
+                        "label": [
+                            "Платформа",
+                            "Platform"
+                        ],
+                        "filterable": true,
+                        "options": [
+                            [
+                                "fivem",
+                                "FiveM",
+                                "FiveM"
+                            ],
+                            [
+                                "ragemp",
+                                "RAGE:MP",
+                                "RAGE:MP"
+                            ],
+                            [
+                                "altv",
+                                "alt:V",
+                                "alt:V"
+                            ],
+                            [
+                                "own-launcher",
+                                "Свой лаунчер",
+                                "Own launcher"
+                            ]
+                        ]
+                    },
+                    {
+                        "key": "project",
+                        "type": "text",
+                        "label": [
+                            "Проект",
+                            "Project"
+                        ]
+                    },
+                    {
+                        "key": "server_number",
+                        "type": "text",
+                        "label": [
+                            "Сервер проекта",
+                            "Project server"
+                        ]
+                    },
+                    {
+                        "key": "rp_level",
+                        "type": "select",
+                        "label": [
+                            "Уровень RP",
+                            "RP level"
+                        ],
+                        "filterable": true,
+                        "options": [
+                            [
+                                "serious",
+                                "Serious RP",
+                                "Serious RP"
+                            ],
+                            [
+                                "semi",
+                                "Semi-RP",
+                                "Semi-RP"
+                            ],
+                            [
+                                "light",
+                                "Light RP",
+                                "Light RP"
+                            ]
+                        ]
+                    },
+                    {
+                        "key": "whitelist",
+                        "type": "boolean",
+                        "label": [
+                            "Белый список",
+                            "Whitelist"
+                        ],
+                        "filterable": true
+                    },
+                    {
+                        "key": "voice",
+                        "type": "boolean",
+                        "label": [
+                            "Голосовой чат",
+                            "Voice chat"
+                        ],
+                        "filterable": true
+                    },
+                    {
+                        "key": "min_age",
+                        "type": "number",
+                        "label": [
+                            "Минимальный возраст",
+                            "Minimum age"
+                        ]
+                    },
+                    {
+                        "key": "economy",
+                        "type": "multi_select",
+                        "label": [
+                            "Особенности",
+                            "Features"
+                        ],
+                        "options": [
+                            [
+                                "business",
+                                "Бизнесы",
+                                "Businesses"
+                            ],
+                            [
+                                "factions",
+                                "Фракции",
+                                "Factions"
+                            ],
+                            [
+                                "newbie-bonus",
+                                "Бонусы для новичков",
+                                "Newcomer bonuses"
+                            ]
+                        ]
+                    }
                 ]
             }
         },
         {
             "slug": "rust",
-            "name": ["Rust", "Rust"],
+            "name": [
+                "Rust",
+                "Rust"
+            ],
             "position": 5,
             "logo": "rust.png",
             "seo": {
-                "title": ["Серверы Rust: каталог и рейтинг", "Rust Servers: Catalog and Ranking"],
+                "title": [
+                    "Rust: новости и обновления игры",
+                    "Rust: Game News and Updates"
+                ],
                 "description": [
-                    "Каталог серверов Rust: режим, вайпы, размер карты и адрес подключения. Выбирайте сервер и следите за новыми.",
-                    "Rust server catalog: game mode, wipes, map size and connection address. Choose a server and follow new ones."
+                    "Новости Rust: ежемесячные обновления Facepunch, вайпы, новое оружие и механики. Коротко пересказываем каждый патч со ссылкой на источник.",
+                    "Rust news: monthly Facepunch updates, wipes, new weapons and mechanics. Short summaries of every patch with a link to the official source."
+                ],
+                "h1": [
+                    "Rust: новости игры",
+                    "Rust News"
                 ],
                 "keywords": [
-                    "серверы раст, rust сервера, вайп серверов, рейтинг серверов",
-                    "rust servers, rust server list, wipe schedule"
+                    "rust новости, раст обновление, вайп rust, патч rust",
+                    "rust news, rust update, rust force wipe, rust patch notes"
+                ]
+            },
+            "description": {
+                "title": [
+                    "Об игре Rust",
+                    "About Rust"
+                ],
+                "content": [
+                    "Rust — многопользовательская игра на выживание от британской студии Facepunch Studios. Игрок появляется на острове почти без вещей, добывает ресурсы, строит и укрепляет базу, объединяется с другими или совершает рейды на чужие дома.\n\nМир периодически полностью обнуляется — это называется вайпом, и после него все начинают заново. Обновления выходят раз в месяц, в первый четверг, вместе с обязательным вайпом. На ПК игра существует с 2013 года, а в 2026 году получила морское обновление с собственными кораблями, систему кланов, животноводство и татуировки.\n\nЗдесь мы пересказываем официальные новости Facepunch со ссылкой на источник.",
+                    "Rust is a multiplayer survival game by the British studio Facepunch Studios. Players wash up on an island with almost nothing, gather resources, build and fortify a base, team up with others or raid other people's homes.\n\nThe world is regularly reset in what is called a wipe, after which everyone starts over. Updates arrive monthly on the first Thursday together with the forced wipe. Rust has been on PC since 2013, and in 2026 it gained a naval update with player-built boats, a clan system, animal husbandry and tattoos.\n\nHere we retell official Facepunch news with a link to the source."
                 ]
             },
             "template": {
                 "name": "Rust: сервер",
                 "fields": [
-                    {"key": "ip", "type": "text", "label": ["Адрес сервера", "Server address"], "required": true},
-                    {"key": "type", "type": "select", "label": ["Тип сервера", "Server type"], "filterable": true, "options": [
-                        ["official", "Официальный", "Official"], ["community", "Community", "Community"], ["modded", "Модовый", "Modded"]
-                    ]},
-                    {"key": "rates", "type": "text", "label": ["Рейты", "Rates"]},
-                    {"key": "team_limit", "type": "select", "label": ["Размер команды", "Team limit"], "filterable": true, "options": [
-                        ["solo", "Соло", "Solo"], ["duo", "Дуо", "Duo"], ["trio", "Трио", "Trio"], ["quad", "Квад", "Quad"], ["unlimited", "Без лимита", "No limit"]
-                    ]},
-                    {"key": "wipe_schedule", "type": "select", "label": ["Периодичность вайпов", "Wipe schedule"], "filterable": true, "options": [
-                        ["weekly", "Раз в неделю", "Weekly"], ["biweekly", "Раз в 2 недели", "Every 2 weeks"], ["monthly", "Раз в месяц", "Monthly"]
-                    ]},
-                    {"key": "last_wipe", "type": "date", "label": ["Последний вайп", "Last wipe"]},
-                    {"key": "bp_wipe", "type": "boolean", "label": ["Вайп чертежей", "Blueprint wipe"]},
-                    {"key": "map", "type": "select", "label": ["Карта", "Map"], "filterable": true, "options": [
-                        ["procedural", "Процедурная", "Procedural"], ["custom", "Кастомная", "Custom"]
-                    ]},
-                    {"key": "map_size", "type": "number", "label": ["Размер карты", "Map size"]},
-                    {"key": "region", "type": "select", "label": ["Регион", "Region"], "filterable": true, "options": [
-                        ["eu", "EU", "EU"], ["ru", "RU", "RU"], ["na", "NA", "NA"], ["asia", "Asia", "Asia"]
-                    ]},
-                    {"key": "pve", "type": "boolean", "label": ["PvE", "PvE"], "filterable": true}
+                    {
+                        "key": "ip",
+                        "type": "text",
+                        "label": [
+                            "Адрес сервера",
+                            "Server address"
+                        ],
+                        "required": true
+                    },
+                    {
+                        "key": "type",
+                        "type": "select",
+                        "label": [
+                            "Тип сервера",
+                            "Server type"
+                        ],
+                        "filterable": true,
+                        "options": [
+                            [
+                                "community",
+                                "Community",
+                                "Community"
+                            ],
+                            [
+                                "modded",
+                                "Модовый",
+                                "Modded"
+                            ]
+                        ]
+                    },
+                    {
+                        "key": "rates",
+                        "type": "select",
+                        "label": [
+                            "Рейты",
+                            "Rates"
+                        ],
+                        "filterable": true,
+                        "options": [
+                            [
+                                "vanilla",
+                                "Vanilla",
+                                "Vanilla"
+                            ],
+                            [
+                                "x2",
+                                "x2",
+                                "x2"
+                            ],
+                            [
+                                "x3",
+                                "x3",
+                                "x3"
+                            ],
+                            [
+                                "x5",
+                                "x5",
+                                "x5"
+                            ],
+                            [
+                                "x10",
+                                "x10",
+                                "x10"
+                            ],
+                            [
+                                "x100plus",
+                                "x100 и выше",
+                                "x100+"
+                            ]
+                        ]
+                    },
+                    {
+                        "key": "team_limit",
+                        "type": "select",
+                        "label": [
+                            "Размер команды",
+                            "Team limit"
+                        ],
+                        "filterable": true,
+                        "options": [
+                            [
+                                "solo",
+                                "Соло",
+                                "Solo"
+                            ],
+                            [
+                                "duo",
+                                "Дуо",
+                                "Duo"
+                            ],
+                            [
+                                "trio",
+                                "Трио",
+                                "Trio"
+                            ],
+                            [
+                                "quad",
+                                "Квад",
+                                "Quad"
+                            ],
+                            [
+                                "unlimited",
+                                "Без лимита",
+                                "No limit"
+                            ]
+                        ]
+                    },
+                    {
+                        "key": "wipe_schedule",
+                        "type": "select",
+                        "label": [
+                            "Периодичность вайпов",
+                            "Wipe schedule"
+                        ],
+                        "filterable": true,
+                        "options": [
+                            [
+                                "weekly",
+                                "Раз в неделю",
+                                "Weekly"
+                            ],
+                            [
+                                "biweekly",
+                                "Раз в 2 недели",
+                                "Every 2 weeks"
+                            ],
+                            [
+                                "monthly",
+                                "Раз в месяц",
+                                "Monthly"
+                            ]
+                        ]
+                    },
+                    {
+                        "key": "last_wipe",
+                        "type": "date",
+                        "label": [
+                            "Последний вайп",
+                            "Last wipe"
+                        ]
+                    },
+                    {
+                        "key": "bp_wipe",
+                        "type": "boolean",
+                        "label": [
+                            "Вайп чертежей",
+                            "Blueprint wipe"
+                        ]
+                    },
+                    {
+                        "key": "map",
+                        "type": "select",
+                        "label": [
+                            "Карта",
+                            "Map"
+                        ],
+                        "filterable": true,
+                        "options": [
+                            [
+                                "procedural",
+                                "Процедурная",
+                                "Procedural"
+                            ],
+                            [
+                                "custom",
+                                "Кастомная",
+                                "Custom"
+                            ]
+                        ]
+                    },
+                    {
+                        "key": "map_size",
+                        "type": "number",
+                        "label": [
+                            "Размер карты",
+                            "Map size"
+                        ]
+                    },
+                    {
+                        "key": "region",
+                        "type": "select",
+                        "label": [
+                            "Регион",
+                            "Region"
+                        ],
+                        "filterable": true,
+                        "options": [
+                            [
+                                "eu",
+                                "EU",
+                                "EU"
+                            ],
+                            [
+                                "ru",
+                                "RU",
+                                "RU"
+                            ],
+                            [
+                                "na",
+                                "NA",
+                                "NA"
+                            ],
+                            [
+                                "asia",
+                                "Asia",
+                                "Asia"
+                            ]
+                        ]
+                    },
+                    {
+                        "key": "pve",
+                        "type": "boolean",
+                        "label": [
+                            "PvE",
+                            "PvE"
+                        ],
+                        "filterable": true
+                    }
                 ]
             }
         },
         {
             "slug": "cs2",
-            "name": ["Counter-Strike 2", "Counter-Strike 2"],
+            "name": [
+                "Counter-Strike 2",
+                "Counter-Strike 2"
+            ],
             "position": 6,
             "logo": "cs2.png",
             "seo": {
-                "title": ["Серверы CS2: каталог и рейтинг", "CS2 Servers: Catalog and Ranking"],
+                "title": [
+                    "Серверы CS2: каталог и рейтинг",
+                    "CS2 Servers: Catalog and Ranking"
+                ],
                 "description": [
-                    "Каталог серверов CS2: режимы, карты, онлайн и адрес подключения. Находите серверы и голосуйте за лучшие.",
-                    "CS2 server catalog: game modes, maps, online and connection address. Find servers and vote for the best."
+                    "Серверы CS2 сообщества: паблик, DM, AWP, Retake, Surf и другие режимы, карта, регион и адрес подключения. Выбирайте сервер и голосуйте.",
+                    "Community CS2 servers: public, DM, AWP, Retake, Surf and more, with map, region and connection address. Pick a server and vote for it."
+                ],
+                "h1": [
+                    "Серверы Counter-Strike 2",
+                    "Counter-Strike 2 Servers"
                 ],
                 "keywords": [
-                    "серверы cs2, сервера кс2, список серверов, рейтинг серверов",
-                    "cs2 servers, counter-strike 2 server list, server ranking"
+                    "серверы cs2, сервера кс2, список серверов cs2, паблик cs2",
+                    "cs2 servers, counter-strike 2 server list, cs2 community servers"
+                ]
+            },
+            "description": {
+                "title": [
+                    "Об игре Counter-Strike 2",
+                    "About Counter-Strike 2"
+                ],
+                "content": [
+                    "Counter-Strike 2 — бесплатный командный шутер Valve, преемник CS:GO, вышедший в 2023 году. Две команды, террористы и спецназ, играют раунды на картах вроде Mirage, Dust II и Inferno: закладывают бомбу или обезвреживают её.\n\nКроме официального матчмейкинга, у игры большая сцена серверов сообщества с собственными режимами: паблик, DM, AWP, Retake, Surf, Bhop, KZ, зомби и Jail. Valve регулярно выпускает обновления с картами и исправлениями, а дважды в год проходят турниры-мейджоры.\n\nНа этой странице собраны серверы сообщества с режимом, картой, регионом и адресом подключения. Новости игры пересказываем со ссылкой на официальный источник.",
+                    "Counter-Strike 2 is a free-to-play team shooter by Valve, the successor to CS:GO, released in 2023. Two teams, terrorists and counter-terrorists, play rounds on maps such as Mirage, Dust II and Inferno, planting or defusing the bomb.\n\nBeyond official matchmaking, the game has a large community server scene with its own modes: public, DM, AWP, Retake, Surf, Bhop, KZ, zombie and Jail. Valve ships regular updates with maps and fixes, and two Major tournaments are held each year.\n\nThis page lists community servers with their mode, map, region and connection address. Game news is retold with a link to the official source."
                 ]
             },
             "template": {
                 "name": "CS2: сервер",
                 "fields": [
-                    {"key": "ip", "type": "text", "label": ["Адрес сервера", "Server address"], "required": true},
-                    {"key": "mode", "type": "multi_select", "label": ["Режимы", "Modes"], "filterable": true, "options": [
-                        ["public", "Паблик", "Public"], ["dm", "DM", "DM"], ["awp", "AWP", "AWP"], ["retake", "Retake", "Retake"], ["surf", "Surf", "Surf"], ["bhop", "Bhop", "Bhop"],
-                        ["kz", "KZ", "KZ"], ["zombie", "Zombie", "Zombie"], ["jail", "Jail", "Jail"], ["5v5", "5v5", "5v5"], ["aim", "Аим", "Aim"]
-                    ]},
-                    {"key": "tickrate", "type": "select", "label": ["Тикрейт", "Tickrate"], "filterable": true, "options": [
-                        ["64", "64", "64"], ["128", "128", "128"]
-                    ]},
-                    {"key": "map", "type": "text", "label": ["Карта", "Map"]},
-                    {"key": "slots", "type": "number", "label": ["Слоты", "Slots"]},
-                    {"key": "region", "type": "select", "label": ["Регион", "Region"], "filterable": true, "options": [
-                        ["eu", "EU", "EU"], ["ru", "RU", "RU"], ["na", "NA", "NA"], ["asia", "Asia", "Asia"]
-                    ]},
-                    {"key": "skins", "type": "boolean", "label": ["Плагин скинов", "Skins plugin"]},
-                    {"key": "vip", "type": "boolean", "label": ["VIP", "VIP"]}
+                    {
+                        "key": "ip",
+                        "type": "text",
+                        "label": [
+                            "Адрес сервера",
+                            "Server address"
+                        ],
+                        "required": true
+                    },
+                    {
+                        "key": "mode",
+                        "type": "multi_select",
+                        "label": [
+                            "Режим",
+                            "Mode"
+                        ],
+                        "filterable": true,
+                        "options": [
+                            [
+                                "public",
+                                "Паблик",
+                                "Public"
+                            ],
+                            [
+                                "bhop",
+                                "Bhop",
+                                "Bhop"
+                            ],
+                            [
+                                "awp",
+                                "AWP",
+                                "AWP"
+                            ],
+                            [
+                                "dm",
+                                "Deathmatch",
+                                "Deathmatch"
+                            ],
+                            [
+                                "retake",
+                                "Retake",
+                                "Retake"
+                            ],
+                            [
+                                "surf",
+                                "Surf",
+                                "Surf"
+                            ],
+                            [
+                                "zombie",
+                                "Zombie",
+                                "Zombie"
+                            ],
+                            [
+                                "jail",
+                                "JailBreak",
+                                "JailBreak"
+                            ],
+                            [
+                                "5v5",
+                                "5x5",
+                                "5x5"
+                            ],
+                            [
+                                "duels",
+                                "Дуэли",
+                                "Duels"
+                            ],
+                            [
+                                "minigame",
+                                "Мини-игры",
+                                "Minigames"
+                            ],
+                            [
+                                "hvh",
+                                "HvH",
+                                "HvH"
+                            ],
+                            [
+                                "random-skills",
+                                "Случайные умения",
+                                "Random Skills"
+                            ],
+                            [
+                                "random-models",
+                                "Случайные модели",
+                                "Random Models"
+                            ],
+                            [
+                                "wallhack",
+                                "Wallhack",
+                                "Wallhack"
+                            ],
+                            [
+                                "wars",
+                                "WARS",
+                                "WARS"
+                            ],
+                            [
+                                "maniac",
+                                "Маньяк",
+                                "Maniac"
+                            ],
+                            [
+                                "warcraft",
+                                "Warcraft",
+                                "Warcraft"
+                            ]
+                        ]
+                    },
+                    {
+                        "key": "country",
+                        "type": "select",
+                        "label": [
+                            "Страна",
+                            "Country"
+                        ],
+                        "filterable": true,
+                        "options": [
+                            [
+                                "ru",
+                                "Россия",
+                                "Russia"
+                            ],
+                            [
+                                "ua",
+                                "Украина",
+                                "Ukraine"
+                            ],
+                            [
+                                "kz",
+                                "Казахстан",
+                                "Kazakhstan"
+                            ],
+                            [
+                                "by",
+                                "Беларусь",
+                                "Belarus"
+                            ],
+                            [
+                                "de",
+                                "Германия",
+                                "Germany"
+                            ],
+                            [
+                                "lt",
+                                "Литва",
+                                "Lithuania"
+                            ],
+                            [
+                                "ge",
+                                "Грузия",
+                                "Georgia"
+                            ],
+                            [
+                                "es",
+                                "Испания",
+                                "Spain"
+                            ],
+                            [
+                                "rs",
+                                "Сербия",
+                                "Serbia"
+                            ],
+                            [
+                                "fi",
+                                "Финляндия",
+                                "Finland"
+                            ],
+                            [
+                                "us",
+                                "Соединенные Штаты",
+                                "United States"
+                            ],
+                            [
+                                "bg",
+                                "Болгария",
+                                "Bulgaria"
+                            ]
+                        ]
+                    },
+                    {
+                        "key": "slots",
+                        "type": "number",
+                        "label": [
+                            "Слоты",
+                            "Slots"
+                        ]
+                    },
+                    {
+                        "key": "map",
+                        "type": "text",
+                        "label": [
+                            "Карта",
+                            "Map"
+                        ]
+                    },
+                    {
+                        "key": "skins",
+                        "type": "boolean",
+                        "label": [
+                            "Плагин скинов",
+                            "Skins plugin"
+                        ]
+                    },
+                    {
+                        "key": "vip",
+                        "type": "boolean",
+                        "label": [
+                            "VIP",
+                            "VIP"
+                        ]
+                    }
                 ]
             }
         },
         {
             "slug": "world-of-warcraft",
-            "name": ["World of Warcraft", "World of Warcraft"],
+            "name": [
+                "World of Warcraft",
+                "World of Warcraft"
+            ],
             "position": 7,
             "logo": "world-of-warcraft.png",
             "seo": {
-                "title": ["Приватные серверы World of Warcraft: каталог", "World of Warcraft Private Servers: Catalog"],
+                "title": [
+                    "World of Warcraft: новости и обновления игры",
+                    "World of Warcraft: Game News and Updates"
+                ],
                 "description": [
-                    "Каталог неофициальных серверов World of Warcraft: версия клиента, рейты, язык и сайт проекта. Сравнивайте и выбирайте.",
-                    "Catalog of unofficial World of Warcraft servers: client version, rates, language and project site. Compare and choose."
+                    "Новости World of Warcraft: дополнения, патчи и сезоны Blizzard. Коротко пересказываем каждое обновление и даём ссылку на официальный источник.",
+                    "World of Warcraft news: expansions, patches and seasons from Blizzard. Short summaries of every update with a link to the official source."
+                ],
+                "h1": [
+                    "World of Warcraft: новости игры",
+                    "World of Warcraft News"
                 ],
                 "keywords": [
-                    "приватные серверы wow, сервера world of warcraft, рейтинг серверов",
-                    "wow private servers, world of warcraft private server list"
+                    "world of warcraft новости, wow обновления, дополнение wow, патч wow",
+                    "world of warcraft news, wow updates, wow expansion, wow patch notes"
+                ]
+            },
+            "description": {
+                "title": [
+                    "Об игре World of Warcraft",
+                    "About World of Warcraft"
+                ],
+                "content": [
+                    "World of Warcraft — MMORPG Blizzard Entertainment, которая работает с 2004 года. Игроки выбирают сторону Альянса или Орды, расу и класс, проходят сюжет дополнений, подземелья и рейды, сражаются на аренах и полях боя.\n\nРаз в несколько лет выходит крупное дополнение с новыми зонами и повышением максимального уровня: в марте 2026 года вышло Midnight с Луносветом и расой харанир. Между дополнениями появляются сюжетные патчи и новые сезоны рейдов и эпохальных подземелий. Отдельно Blizzard развивает классические версии игры.\n\nЗдесь мы пересказываем официальные новости Blizzard о World of Warcraft со ссылкой на источник.",
+                    "World of Warcraft is an MMORPG by Blizzard Entertainment that has been running since 2004. Players choose the Alliance or the Horde, a race and a class, follow the story of each expansion, clear dungeons and raids and fight in arenas and battlegrounds.\n\nEvery few years a major expansion adds new zones and raises the level cap: Midnight arrived in March 2026 with Silvermoon and the Haranir race. Between expansions come story patches and new seasons of raids and Mythic+ dungeons. Blizzard also maintains classic versions of the game.\n\nHere we retell Blizzard's official World of Warcraft news with a link to the source."
                 ]
             },
             "template": {
                 "name": "WoW: сервер",
                 "fields": [
-                    {"key": "expansion", "type": "select", "label": ["Дополнение", "Expansion"], "filterable": true, "options": [
-                        ["classic", "Classic", "Classic"], ["tbc", "The Burning Crusade", "The Burning Crusade"], ["wotlk", "Wrath of the Lich King (3.3.5)", "Wrath of the Lich King (3.3.5)"],
-                        ["cataclysm", "Cataclysm", "Cataclysm"], ["mop", "Mists of Pandaria", "Mists of Pandaria"], ["legion", "Legion", "Legion"]
-                    ]},
-                    {"key": "rates", "type": "text", "label": ["Рейты", "Rates"]},
-                    {"key": "realm_type", "type": "multi_select", "label": ["Тип реалма", "Realm type"], "filterable": true, "options": [
-                        ["pvp", "PvP", "PvP"], ["pve", "PvE", "PvE"], ["rp", "RP", "RP"], ["fun", "Fun", "Fun"], ["seasonal", "Сезонный", "Seasonal"]
-                    ]},
-                    {"key": "custom", "type": "boolean", "label": ["Свой контент", "Custom content"]},
-                    {"key": "free", "type": "boolean", "label": ["Без доната", "No donate"], "filterable": true},
-                    {"key": "language", "type": "select", "label": ["Язык", "Language"], "filterable": true, "options": [
-                        ["ru", "Русский", "Russian"], ["en", "Английский", "English"]
-                    ]}
+                    {
+                        "key": "expansion",
+                        "type": "select",
+                        "label": [
+                            "Дополнение",
+                            "Expansion"
+                        ],
+                        "filterable": true,
+                        "options": [
+                            [
+                                "classic",
+                                "Classic",
+                                "Classic"
+                            ],
+                            [
+                                "tbc",
+                                "The Burning Crusade",
+                                "The Burning Crusade"
+                            ],
+                            [
+                                "wotlk",
+                                "Wrath of the Lich King (3.3.5)",
+                                "Wrath of the Lich King (3.3.5)"
+                            ],
+                            [
+                                "cataclysm",
+                                "Cataclysm",
+                                "Cataclysm"
+                            ],
+                            [
+                                "mop",
+                                "Mists of Pandaria",
+                                "Mists of Pandaria"
+                            ],
+                            [
+                                "legion",
+                                "Legion",
+                                "Legion"
+                            ]
+                        ]
+                    },
+                    {
+                        "key": "rates",
+                        "type": "select",
+                        "label": [
+                            "Рейты",
+                            "Rates"
+                        ],
+                        "filterable": true,
+                        "options": [
+                            [
+                                "x1",
+                                "x1",
+                                "x1"
+                            ],
+                            [
+                                "x3",
+                                "x3",
+                                "x3"
+                            ],
+                            [
+                                "x5",
+                                "x5",
+                                "x5"
+                            ],
+                            [
+                                "x10",
+                                "x10",
+                                "x10"
+                            ],
+                            [
+                                "x100",
+                                "x100",
+                                "x100"
+                            ],
+                            [
+                                "fun",
+                                "Fun",
+                                "Fun"
+                            ]
+                        ]
+                    },
+                    {
+                        "key": "realm_type",
+                        "type": "multi_select",
+                        "label": [
+                            "Тип реалма",
+                            "Realm type"
+                        ],
+                        "filterable": true,
+                        "options": [
+                            [
+                                "pvp",
+                                "PvP",
+                                "PvP"
+                            ],
+                            [
+                                "pve",
+                                "PvE",
+                                "PvE"
+                            ],
+                            [
+                                "rp",
+                                "RP",
+                                "RP"
+                            ],
+                            [
+                                "fun",
+                                "Fun",
+                                "Fun"
+                            ],
+                            [
+                                "seasonal",
+                                "Сезонный",
+                                "Seasonal"
+                            ]
+                        ]
+                    },
+                    {
+                        "key": "custom",
+                        "type": "boolean",
+                        "label": [
+                            "Свой контент",
+                            "Custom content"
+                        ]
+                    },
+                    {
+                        "key": "free",
+                        "type": "boolean",
+                        "label": [
+                            "Без доната",
+                            "No donate"
+                        ],
+                        "filterable": true
+                    },
+                    {
+                        "key": "language",
+                        "type": "select",
+                        "label": [
+                            "Язык",
+                            "Language"
+                        ],
+                        "filterable": true,
+                        "options": [
+                            [
+                                "ru",
+                                "Русский",
+                                "Russian"
+                            ],
+                            [
+                                "en",
+                                "Английский",
+                                "English"
+                            ]
+                        ]
+                    }
+                ]
+            }
+        },
+        {
+            "slug": "diablo-4",
+            "name": [
+                "Diablo IV",
+                "Diablo IV"
+            ],
+            "position": 8,
+            "logo": "diablo-4.png",
+            "seo": {
+                "title": [
+                    "Diablo IV: новости и обновления игры",
+                    "Diablo IV: Game News and Updates"
+                ],
+                "description": [
+                    "Новости Diablo IV: сезоны, дополнения и патчи Blizzard. Коротко пересказываем каждое обновление и даём ссылку на официальный источник.",
+                    "Diablo IV news: seasons, expansions and patches from Blizzard. Short summaries of every update with a link to the official source."
+                ],
+                "h1": [
+                    "Diablo IV: новости игры",
+                    "Diablo IV News"
+                ],
+                "keywords": [
+                    "diablo iv новости, diablo 4 сезон, обновления diablo 4, патчи diablo iv",
+                    "diablo iv news, diablo 4 season, diablo 4 updates, diablo iv patch notes"
+                ]
+            },
+            "description": {
+                "title": [
+                    "Об игре Diablo IV",
+                    "About Diablo IV"
+                ],
+                "content": [
+                    "Diablo IV — ролевой экшен Blizzard Entertainment в мрачном мире Санктуария, вышедший в 2023 году. Игрок выбирает класс, проходит сюжетную кампанию, а затем охотится за снаряжением в эндгейме: Адских приливах, Кошмарных подземельях, Яме и битвах с боссами.\n\nИгра живёт сезонами. Несколько раз в год выходит новый сезон со своей механикой, сюжетной цепочкой и наградами, а сезонных персонажей начинают с нуля. Крупные дополнения расширяют мир: за первым, Vessel of Hatred, в апреле 2026 года последовало Lord of Hatred с регионом Скосос и двумя новыми классами.\n\nЗдесь мы коротко пересказываем официальные новости Blizzard о сезонах, патчах и дополнениях и даём ссылку на первоисточник.",
+                    "Diablo IV is an action RPG by Blizzard Entertainment set in the dark world of Sanctuary, released in 2023. Players pick a class, play through the story campaign and then chase gear in the endgame: Helltides, Nightmare Dungeons, the Pit and boss fights.\n\nThe game is built around seasons. Several times a year a new season arrives with its own mechanic, questline and rewards, and seasonal characters start from scratch. Expansions widen the world: the first one, Vessel of Hatred, was followed in April 2026 by Lord of Hatred with the Skovos region and two new classes.\n\nHere we briefly retell Blizzard's official news about seasons, patches and expansions and link to the original post."
+                ]
+            }
+        },
+        {
+            "slug": "aion-2",
+            "name": [
+                "AION 2",
+                "AION 2"
+            ],
+            "position": 9,
+            "logo": "aion-2.png",
+            "seo": {
+                "title": [
+                    "AION 2: новости и обновления игры",
+                    "AION 2: Game News and Updates"
+                ],
+                "description": [
+                    "Новости AION 2: еженедельные патчи, сезоны, события и объявления NC. Коротко на русском, со ссылкой на официальный источник.",
+                    "AION 2 news: weekly patches, seasons, events and NC announcements. Short summaries of every update with a link to the official source."
+                ],
+                "h1": [
+                    "AION 2: новости игры",
+                    "AION 2 News"
+                ],
+                "keywords": [
+                    "aion 2 новости, айон 2, обновления aion 2, патчи aion 2",
+                    "aion 2 news, aion 2 updates, aion 2 patch notes, aion 2 season"
+                ]
+            },
+            "description": {
+                "title": [
+                    "Об игре AION 2",
+                    "About AION 2"
+                ],
+                "content": [
+                    "AION 2 — MMORPG студии NC, продолжение классической Aion. Действие снова происходит в Атрее: игроки становятся даэвами, летают на крыльях, проходят подземелья и сражаются в Бездне с противоположной фракцией.\n\nГлобальная версия вышла в Steam осенью 2026 года и распространяется бесплатно. Разработчики каждую неделю выпускают обновления с исправлениями и правками баланса, а крупный контент приходит сезонами: во втором сезоне появились класс Brawler, новые подземелья, средний слой Бездны и жильё для персонажей.\n\nЗдесь мы пересказываем официальные объявления NC — патчи, сезоны, события и меры против торговли игровыми ценностями за реальные деньги — со ссылкой на источник.",
+                    "AION 2 is an MMORPG by NC and a follow-up to the classic Aion. It returns to Atreia, where players become Daevas, fly on their wings, clear dungeons and fight the opposing faction in the Abyss.\n\nThe global version launched on Steam in autumn 2026 and is free to play. The developers ship weekly updates with fixes and balance changes, while larger content arrives in seasons: Season 2 added the Brawler class, new dungeons, the Abyss Middle Layer and player housing.\n\nHere we retell NC's official announcements, including patches, seasons, events and measures against real-money trading, with a link to the source."
+                ]
+            }
+        },
+        {
+            "slug": "black-desert",
+            "name": [
+                "Black Desert",
+                "Black Desert"
+            ],
+            "position": 10,
+            "logo": "black-desert.png",
+            "seo": {
+                "title": [
+                    "Black Desert: новости и обновления игры",
+                    "Black Desert: Game News and Updates"
+                ],
+                "description": [
+                    "Новости Black Desert: еженедельные события, обновления и праздник Calpheon Ball. Коротко пересказываем официальные анонсы Pearl Abyss.",
+                    "Black Desert news: weekly events, updates and the Calpheon Ball. Short summaries of official Pearl Abyss announcements with source links."
+                ],
+                "h1": [
+                    "Black Desert: новости игры",
+                    "Black Desert News"
+                ],
+                "keywords": [
+                    "black desert новости, блэк дезерт, обновления black desert, события black desert",
+                    "black desert news, black desert online updates, black desert events, calpheon ball"
+                ]
+            },
+            "description": {
+                "title": [
+                    "Об игре Black Desert",
+                    "About Black Desert"
+                ],
+                "content": [
+                    "Black Desert — MMORPG с открытым миром от корейской студии Pearl Abyss, в Steam с 2017 года. Игра известна динамичными экшен-боями, мировыми боссами, осадами замков и развитыми мирными занятиями: рыбалкой, торговлей, ремеслом и кулинарией.\n\nОбновления выходят каждую неделю по четвергам вместе с техническим обслуживанием: новые события, награды за вход, пропуска и изменения баланса. Раз в год Pearl Abyss проводит для игроков праздник Calpheon Ball с прямой трансляцией и анонсами.\n\nЗдесь мы коротко пересказываем официальные новости Black Desert для ПК и даём ссылку на источник.",
+                    "Black Desert is an open-world MMORPG by the Korean studio Pearl Abyss, available on Steam since 2017. It is known for fast action combat, world bosses, castle sieges and deep life skills such as fishing, trading, crafting and cooking.\n\nUpdates arrive every Thursday together with maintenance: new events, login rewards, passes and balance changes. Once a year Pearl Abyss hosts the Calpheon Ball, a celebration for players with a live stream and announcements.\n\nHere we briefly retell official Black Desert news for PC and link to the source."
+                ]
+            }
+        },
+        {
+            "slug": "albion-online",
+            "name": [
+                "Albion Online",
+                "Albion Online"
+            ],
+            "position": 11,
+            "logo": "albion-online.png",
+            "seo": {
+                "title": [
+                    "Albion Online: новости и обновления игры",
+                    "Albion Online: Game News and Updates"
+                ],
+                "description": [
+                    "Новости Albion Online: патчи, гильдейские сезоны, события и планы разработчиков. Коротко на русском, со ссылкой на официальный источник.",
+                    "Albion Online news: patches, guild seasons, events and developer plans. Short summaries with a link to the official source."
+                ],
+                "h1": [
+                    "Albion Online: новости игры",
+                    "Albion Online News"
+                ],
+                "keywords": [
+                    "albion online новости, альбион онлайн, обновления albion online, сезон albion",
+                    "albion online news, albion online patch, albion online updates, guild season"
+                ]
+            },
+            "description": {
+                "title": [
+                    "Об игре Albion Online",
+                    "About Albion Online"
+                ],
+                "content": [
+                    "Albion Online — фэнтезийная MMORPG-песочница немецкой студии Sandbox Interactive. В Steam игра доступна с 2018 года и распространяется бесплатно.\n\nЭкономику здесь создают игроки: почти всё снаряжение крафтят, продают на рынках и теряют в PvP. Классов нет — способности зависят от надетого оружия и брони. Гильдии борются за территории в сезонах, а PvP идёт и в открытом мире, и на аренах вроде Crystal League. Крупные обновления выходят несколько раз в год, между ними — патчи с балансом и сезонными изменениями. На 2027 год разработчики анонсировали переработку гильдейских сезонов.\n\nЗдесь мы пересказываем официальные новости Albion Online со ссылкой на источник.",
+                    "Albion Online is a fantasy sandbox MMORPG by the German studio Sandbox Interactive. It has been on Steam since 2018 and is free to play.\n\nThe economy is driven by players: almost all gear is crafted, sold on markets and lost in PvP. There are no classes, as abilities come from the weapons and armour you wear. Guilds fight over territory in seasons, and PvP happens both in the open world and in arenas such as the Crystal League. Major updates arrive several times a year with balance and season patches in between, and a rework of guild seasons is announced for 2027.\n\nHere we retell official Albion Online news with a link to the source."
+                ]
+            }
+        },
+        {
+            "slug": "last-epoch",
+            "name": [
+                "Last Epoch",
+                "Last Epoch"
+            ],
+            "position": 12,
+            "logo": "last-epoch.png",
+            "seo": {
+                "title": [
+                    "Last Epoch: новости и обновления игры",
+                    "Last Epoch: Game News and Updates"
+                ],
+                "description": [
+                    "Новости Last Epoch: сезоны, патчи и планы Eleventh Hour Games. Коротко пересказываем каждое обновление и даём ссылку на источник.",
+                    "Last Epoch news: seasons, patches and plans from Eleventh Hour Games. Short summaries of every update with a link to the source."
+                ],
+                "h1": [
+                    "Last Epoch: новости игры",
+                    "Last Epoch News"
+                ],
+                "keywords": [
+                    "last epoch новости, ласт эпох, патчи last epoch, сезон last epoch",
+                    "last epoch news, last epoch patch notes, last epoch season, last epoch updates"
+                ]
+            },
+            "description": {
+                "title": [
+                    "Об игре Last Epoch",
+                    "About Last Epoch"
+                ],
+                "content": [
+                    "Last Epoch — ролевой экшен студии Eleventh Hour Games, полная версия которого вышла в феврале 2024 года. Герой путешествует во времени по миру Этерры, выбирает один из 15 мастерских классов и развивает каждое умение через собственное дерево узлов. Игру ценят за гибкий крафт и встроенный фильтр добычи.\n\nКонтент приходит сезонами: в 2026 году вышли Shattered Omens и Rage of the Frostborn, а на начало февраля запланировано обновление середины сезона. Команда работает над дополнением Last Epoch: Orobyss и переходит на выпуск контента раз в четыре месяца.\n\nЗдесь мы пересказываем патчи и анонсы разработчиков со ссылкой на источник.",
+                    "Last Epoch is an action RPG by Eleventh Hour Games whose full version launched in February 2024. The hero travels through time across the world of Eterra, picks one of 15 mastery classes and shapes every skill through its own node tree. Players value its flexible crafting and built-in loot filter.\n\nContent arrives in seasons: 2026 brought Shattered Omens and Rage of the Frostborn, and a Mid-Season Refresh is planned for early February. The team is working on the Last Epoch: Orobyss expansion and moving to a four-month content cadence.\n\nHere we retell the developers' patch notes and announcements with a link to the source."
                 ]
             }
         }

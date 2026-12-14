@@ -203,11 +203,38 @@ final readonly class DoctrinePublicCatalogQueries implements PublicCatalogQuerie
         return new Page($servers, $total, $request);
     }
 
-    public function countVisibleServers(Game $game, \DateTimeImmutable $now, AttributeFilter $filter): int
+    public function countVisibleServers(Game $game, \DateTimeImmutable $now, ?AttributeFilter $filter = null): int
     {
-        $criteria = new ServerCriteria(null, ServerSort::CreatedAt, true, [$filter]);
+        $criteria = new ServerCriteria(null, ServerSort::CreatedAt, true, null === $filter ? [] : [$filter]);
 
         return self::toInt($this->visibleServersQuery($game, $now, $criteria)->select('COUNT(*)')->executeQuery()->fetchOne());
+    }
+
+    public function visibleAttributeValues(Game $game, \DateTimeImmutable $now): array
+    {
+        $rows = $this->visibleServersQuery($game, $now, new ServerCriteria(null, ServerSort::CreatedAt, true, []))
+            ->select('s.attribute_values')
+            ->executeQuery()
+            ->fetchFirstColumn();
+
+        $values = [];
+
+        foreach ($rows as $row) {
+            if (!\is_string($row)) {
+                throw new \LogicException('Expected JSON attribute values from the database.');
+            }
+
+            /** @var array<string, mixed>|scalar|null $decoded keys of a JSON object are strings */
+            $decoded = json_decode($row, true, 512, \JSON_THROW_ON_ERROR);
+
+            if (!\is_array($decoded)) {
+                throw new \LogicException('Attribute values must be a JSON object.');
+            }
+
+            $values[] = $decoded;
+        }
+
+        return $values;
     }
 
     public function templates(Game $game): array

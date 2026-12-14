@@ -60,6 +60,10 @@ services:
         arguments:
             $reportDirectory: '%app.import_report_directory%'
 
+    App\Catalog\Presentation\Cli\ImportMonitoringCs2Command:
+        arguments:
+            $reportDirectory: '%app.import_report_directory%'
+
     App\Catalog\Presentation\Cli\ImportGamesCommand:
         arguments:
             $defaultDataFile: '%kernel.project_dir%/data/games/games.json'

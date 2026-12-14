@@ -24,6 +24,9 @@ final class ImportGamesTest extends CatalogAdminTestCase
 {
     private const array SLUGS = ['minecraft', 'gta-v-rp', 'rust', 'cs2', 'world-of-warcraft'];
 
+    /** T-118: games "for news" of the shipped data file, without templates and groups. */
+    private const array NEWS_SLUGS = ['diablo-4', 'aion-2', 'black-desert', 'albion-online', 'last-epoch'];
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -43,7 +46,7 @@ final class ImportGamesTest extends CatalogAdminTestCase
     {
         $output = $this->import([]);
 
-        self::assertStringContainsString('Would be created: 5 game(s)', $output);
+        self::assertStringContainsString('Would be created: 12 game(s)', $output, 'Ten new games, the logo of Lineage 2 and logo, SEO and description of poe2.');
         self::assertSame(2, $this->rows('games'));
         self::assertSame(0, $this->rows('attribute_templates'));
         self::assertSame(0, $this->rows('seo_entries'));
@@ -57,16 +60,19 @@ final class ImportGamesTest extends CatalogAdminTestCase
 
         $output = $this->import(['--execute' => true]);
 
-        self::assertStringContainsString('Created: 5 game(s)', $output);
-        self::assertSame(7, $this->rows('games'));
-        self::assertSame(5, $this->rows('games', 'is_active = true AND logo_id IS NOT NULL AND position BETWEEN 3 AND 7'));
+        self::assertStringContainsString('Created: 12 game(s)', $output);
+        self::assertSame(12, $this->rows('games'));
+        self::assertSame(12, $this->rows('games', 'is_active = true AND logo_id IS NOT NULL'));
+        self::assertSame(5, $this->rows('games', "position BETWEEN 8 AND 12 AND slug IN ('".implode("', '", self::NEWS_SLUGS)."')"));
         self::assertSame(5, $this->rows('attribute_templates'));
-        self::assertSame(5, $this->rows('seo_entries', "page_key LIKE 'game:%' AND robots IS NULL AND canonical_url IS NULL"));
-        self::assertSame(5, $this->rows('media_files'));
+        self::assertSame(11, $this->rows('seo_entries', "page_key LIKE 'game:%' AND robots IS NULL AND canonical_url IS NULL AND h1 IS NOT NULL"), 'All games but Lineage 2.');
+        self::assertSame(11, $this->rows('cms_content_blocks', "code LIKE 'seo_game_%' AND is_active = true"));
+        self::assertSame(12, $this->rows('media_files'));
         self::assertSame(5, $this->rows('server_groups', "code = 'new' AND servers_limit = 30 AND sort_mode = 'created_at' AND display_mode = 'list' AND is_active = true"));
         self::assertSame(7, $this->rows('server_groups', "code = 'popular' AND servers_limit IS NULL"), 'five new groups and the two existing ones');
         self::assertSame(5, $this->rows('server_groups', "code = 'popular' AND sort_mode = 'likes_count_desc' AND is_active = true"));
-        self::assertSame($before, $this->protectedSnapshot(), 'Lineage 2 and poe2 are not touched');
+        self::assertSame($before, $this->protectedSnapshot(), 'Lineage 2 and poe2 keep their name, position, groups and templates');
+        self::assertSame(0, $this->rows('server_groups', "game_id IN (SELECT id FROM games WHERE slug IN ('".implode("', '", self::NEWS_SLUGS)."'))"));
         self::assertSame(1, preg_match('/Report file: (\S+)/', $output, $match));
         self::assertFileExists($match[1]);
     }
@@ -92,11 +98,16 @@ final class ImportGamesTest extends CatalogAdminTestCase
         self::assertCount(8, $this->fields('minecraft'));
         self::assertCount(8, $this->fields('gta-v-rp'));
         self::assertCount(11, $this->fields('rust'));
-        self::assertCount(8, $this->fields('cs2'));
+        self::assertCount(7, $this->fields('cs2'));
         self::assertCount(6, $this->fields('world-of-warcraft'));
         self::assertNotContains('ip', array_column($this->fields('gta-v-rp'), 'key'));
         self::assertNotContains('ip', array_column($this->fields('world-of-warcraft'), 'key'));
         self::assertSame(['classic', 'tbc', 'wotlk', 'cataclysm', 'mop', 'legion'], array_column($this->field('world-of-warcraft', 'expansion')['options'], 'value'));
+        self::assertSame(['ip', 'mode', 'country', 'slots', 'map', 'skins', 'vip'], array_column($this->fields('cs2'), 'key'), 'T-118: fields of the monitoringcs2.com API.');
+        self::assertNotContains('official', array_column($this->field('rust', 'type')['options'], 'value'));
+        foreach (['rust', 'world-of-warcraft'] as $slug) {
+            self::assertSame(['select', true], [$this->field($slug, 'rates')['type'], $this->field($slug, 'rates')['filterable']], $slug);
+        }
     }
 
     public function testRepeatedRunChangesNothing(): void
@@ -107,10 +118,10 @@ final class ImportGamesTest extends CatalogAdminTestCase
         $output = $this->import(['--execute' => true]);
 
         self::assertStringContainsString('Created: 0 game(s)', $output);
-        self::assertStringContainsString('Complete already: 5', $output);
+        self::assertStringContainsString('Complete already: 12', $output);
         self::assertStringContainsString('Nothing was created', $output);
         self::assertSame($counts, $this->counts());
-        self::assertStringContainsString('Complete already: 5', $this->import([]));
+        self::assertStringContainsString('Complete already: 12', $this->import(['--update' => true]));
     }
 
     public function testRestoresOnlyMissingPartsAndKeepsEdits(): void
@@ -127,9 +138,9 @@ final class ImportGamesTest extends CatalogAdminTestCase
         $this->import(['--execute' => true]);
 
         self::assertSame(5, $this->rows('server_groups', "code = 'new'"));
-        self::assertSame(5, $this->rows('seo_entries'));
+        self::assertSame(11, $this->rows('seo_entries'));
         self::assertSame(5, $this->rows('attribute_templates'));
-        self::assertSame(5, $this->rows('media_files'));
+        self::assertSame(12, $this->rows('media_files'));
         self::assertSame(1, $this->rows('server_groups', "code = 'new' AND servers_limit = 5"), 'an edited group is not overwritten');
     }
 
@@ -147,7 +158,7 @@ final class ImportGamesTest extends CatalogAdminTestCase
         $this->request('GET', '/api/v1/games');
         self::assertResponseIsSuccessful();
         $slugs = array_column($this->data(), 'slug');
-        foreach (self::SLUGS as $slug) {
+        foreach ([...self::SLUGS, ...self::NEWS_SLUGS] as $slug) {
             self::assertContains($slug, $slugs);
         }
 
@@ -159,13 +170,13 @@ final class ImportGamesTest extends CatalogAdminTestCase
         $this->request('GET', '/api/v1/seo/sitemap.xml');
         $xml = (string) $this->client->getResponse()->getContent();
         foreach (self::SLUGS as $slug) {
-            self::assertStringContainsString('/ru/games/'.$slug.'<', $xml);
-            self::assertStringContainsString('/en/games/'.$slug.'<', $xml);
+            self::assertStringNotContainsString('/games/'.$slug.'<', $xml, 'T-118: no servers and no news loaded yet, so not indexed.');
         }
 
-        $this->request('GET', '/api/v1/seo?page=game&slug=rust');
+        $this->request('GET', '/api/v1/seo?page=game&slug=rust', headers: ['Accept-Language' => 'en']);
         self::assertResponseIsSuccessful();
-        self::assertStringContainsString('Rust Servers: Catalog and Ranking', (string) $this->client->getResponse()->getContent());
+        self::assertSame('Rust: Game News and Updates', $this->data()['meta_title']);
+        self::assertSame('noindex,follow', $this->data()['robots']);
     }
 
     public function testServerCanBeAddedToEveryNewGame(): void
@@ -176,8 +187,8 @@ final class ImportGamesTest extends CatalogAdminTestCase
             'minecraft' => [['key' => 'ip', 'value' => ['ru' => 'play.example.com']], ['key' => 'edition', 'value' => 'java'], ['key' => 'version', 'value' => ['1-20-x', '1-21-x']], ['key' => 'license', 'value' => true]],
             'gta-v-rp' => [['key' => 'platform', 'value' => 'ragemp'], ['key' => 'min_age', 'value' => 18], ['key' => 'economy', 'value' => ['business']], ['key' => 'voice', 'value' => true]],
             'rust' => [['key' => 'ip', 'value' => ['ru' => '127.0.0.1:28015']], ['key' => 'region', 'value' => 'eu'], ['key' => 'last_wipe', 'value' => '2026-12-01'], ['key' => 'pve', 'value' => false]],
-            'cs2' => [['key' => 'ip', 'value' => ['ru' => '127.0.0.1:27015']], ['key' => 'mode', 'value' => ['5v5', 'public']], ['key' => 'tickrate', 'value' => '128'], ['key' => 'slots', 'value' => 32]],
-            'world-of-warcraft' => [['key' => 'expansion', 'value' => 'wotlk'], ['key' => 'rates', 'value' => ['ru' => 'x5']], ['key' => 'realm_type', 'value' => ['pvp', 'seasonal']], ['key' => 'free', 'value' => true]],
+            'cs2' => [['key' => 'ip', 'value' => ['ru' => '127.0.0.1:27015']], ['key' => 'mode', 'value' => ['5v5', 'public']], ['key' => 'country', 'value' => 'ru'], ['key' => 'slots', 'value' => 32]],
+            'world-of-warcraft' => [['key' => 'expansion', 'value' => 'wotlk'], ['key' => 'rates', 'value' => 'x5'], ['key' => 'realm_type', 'value' => ['pvp', 'seasonal']], ['key' => 'free', 'value' => true]],
         ];
 
         foreach ($servers as $slug => $attributes) {
@@ -211,7 +222,8 @@ final class ImportGamesTest extends CatalogAdminTestCase
         mkdir($directory.'/logos', 0o775, true);
         /** @var array{games: list<array<string, mixed>>} $data */
         $data = json_decode((string) file_get_contents(__DIR__.'/../../../data/games/games.json'), true, 512, \JSON_THROW_ON_ERROR);
-        $data['games'][0]['slug'] = 'lineage-2';
+        $minecraft = array_values(array_filter($data['games'], static fn (array $game): bool => 'minecraft' === $game['slug']))[0];
+        $data['games'] = [['slug' => 'lineage-2'] + $minecraft];
         file_put_contents($directory.'/games.json', json_encode($data, \JSON_THROW_ON_ERROR));
         copy(__DIR__.'/../../../data/games/logos/minecraft.png', $directory.'/logos/minecraft.png');
 
@@ -220,7 +232,7 @@ final class ImportGamesTest extends CatalogAdminTestCase
         (new Filesystem())->remove($directory);
 
         self::assertSame(1, $tester->getStatusCode());
-        self::assertStringContainsString('must not be changed', $tester->getDisplay());
+        self::assertStringContainsString('its template must not be changed', $tester->getDisplay());
         self::assertSame(2, $this->rows('games'));
     }
 
@@ -290,7 +302,7 @@ final class ImportGamesTest extends CatalogAdminTestCase
     private function protectedSnapshot(): string
     {
         return json_encode([
-            $this->connection()->fetchAllAssociative("SELECT * FROM games WHERE slug IN ('lineage-2', 'poe2') ORDER BY id"),
+            $this->connection()->fetchAllAssociative("SELECT slug, name, position, is_active FROM games WHERE slug IN ('lineage-2', 'poe2') ORDER BY id"),
             $this->connection()->fetchAllAssociative("SELECT * FROM server_groups WHERE game_id IN (SELECT id FROM games WHERE slug IN ('lineage-2', 'poe2')) ORDER BY id"),
             $this->connection()->fetchAllAssociative("SELECT * FROM attribute_templates WHERE game_id IN (SELECT id FROM games WHERE slug IN ('lineage-2', 'poe2')) ORDER BY id"),
         ], \JSON_THROW_ON_ERROR);

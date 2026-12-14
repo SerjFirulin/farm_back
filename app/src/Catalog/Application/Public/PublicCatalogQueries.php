@@ -48,7 +48,17 @@ interface PublicCatalogQueries
      */
     public function searchVisibleServers(Game $game, \DateTimeImmutable $now, ServerCriteria $criteria, PageRequest $request): Page;
 
-    public function countVisibleServers(Game $game, \DateTimeImmutable $now, AttributeFilter $filter): int;
+    /**
+     * @param AttributeFilter|null $filter null counts all visible servers of the game
+     */
+    public function countVisibleServers(Game $game, \DateTimeImmutable $now, ?AttributeFilter $filter = null): int;
+
+    /**
+     * Template attribute values of every visible server of the game, as stored: field key => value.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function visibleAttributeValues(Game $game, \DateTimeImmutable $now): array;
 
     /**
      * @return list<AttributeTemplate>

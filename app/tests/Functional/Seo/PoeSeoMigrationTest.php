@@ -50,8 +50,10 @@ final class PoeSeoMigrationTest extends CatalogAdminTestCase
             $seo = $this->data();
             self::assertEquals($expected, array_intersect_key($seo, $expected));
             self::assertSame([$seo['meta_title'], $seo['meta_description']], [$seo['og_title'], $seo['og_description']]);
-            self::assertSame('index,follow', $seo['robots']);
+            self::assertSame('noindex,follow', $seo['robots'], 'T-118: a game without servers, description and news is not indexed.');
         }
+
+        self::assertNull($this->connection()->fetchOne('SELECT robots FROM seo_entries'), 'The migration sets no manual robots.');
     }
 
     public function testDownRestoresPreviousValuesAndRunsAgain(): void

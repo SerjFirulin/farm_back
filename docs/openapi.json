@@ -2133,7 +2133,7 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "Send a user token or the site_session cookie (optional) to get the liked flag of each server; guests get false.",
+                        "description": "servers_total = 0: show the game description and news instead of the catalog. Send a user token or the site_session cookie (optional) to get the liked flag of each server; guests get false.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -2158,6 +2158,7 @@
                 "tags": [
                     "Catalog"
                 ],
+                "summary": "Filters of the visible servers: a choice filter with at least two values among them and only the options they have,\na yes/no filter when both answers occur. A game without visible servers has none.",
                 "operationId": "get_app_catalog_presentation_http_public_gamecatalog_filters",
                 "parameters": [
                     {
@@ -2172,7 +2173,7 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "OK",
+                        "description": "Server search still accepts every option of the templates, also one left out here. 404 when the game is missing or inactive.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -3915,7 +3916,7 @@
                 "tags": [
                     "News"
                 ],
-                "summary": "Published news without the text, newest first. With a user token each item tells whether the user has liked it.",
+                "summary": "Published news without the text, newest first, optionally of one game. With a user token each item tells whether the user has liked it.",
                 "operationId": "get_app_news_presentation_http_public_news_list",
                 "parameters": [
                     {
@@ -3940,11 +3941,22 @@
                             "maximum": 100,
                             "minimum": 1
                         }
+                    },
+                    {
+                        "name": "game",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "title": "Slug of a game: only its news. 404 when the game is missing, switched off or the slug is malformed.",
+                            "type": "string",
+                            "nullable": true,
+                            "default": null
+                        }
                     }
                 ],
                 "responses": {
                     "200": {
-                        "description": "Send a user token (optional) to get the liked flag. The list has no content: the text is in the single news.",
+                        "description": "Send a user token (optional) to get the liked flag. The list has no content: the text is in the single news. ?game={slug} keeps only the news of that game; 404 when the game is missing, switched off or the slug is malformed.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -4378,7 +4390,7 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "404 when the game is missing or inactive, the game has no such chronicle, the news is missing or not published, or the static page is missing, a draft or has an invalid slug; 422 when page=page has no slug.",
+                        "description": "A game page is indexed (robots from the manual SEO or index,follow) when the game has visible servers, or a description block seo_game_{slug} in every language and a published news; otherwise robots is noindex,follow and the page is not in the sitemap. 404 when the game is missing or inactive, the game has no such chronicle, the news is missing or not published, or the static page is missing, a draft or has an invalid slug; 422 when page=page has no slug.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -6094,6 +6106,17 @@
                 },
                 "type": "object"
             },
+            "PublicNewsListQuery": {
+                "properties": {
+                    "game": {
+                        "title": "Slug of a game: only its news. 404 when the game is missing, switched off or the slug is malformed.",
+                        "type": "string",
+                        "nullable": true,
+                        "default": null
+                    }
+                },
+                "type": "object"
+            },
             "SeoListQuery": {
                 "properties": {
                     "page_type": {
@@ -7245,11 +7268,16 @@
             "Catalog": {
                 "required": [
                     "game",
+                    "servers_total",
                     "groups"
                 ],
                 "properties": {
                     "game": {
                         "$ref": "#/components/schemas/PublicGame"
+                    },
+                    "servers_total": {
+                        "title": "Visible servers of the game, whatever the group limits: 0 means the page shows the game description and news instead of the catalog.",
+                        "type": "integer"
                     },
                     "groups": {
                         "type": "array",
@@ -8392,3 +8420,4 @@
         }
     ]
 }
+

@@ -73,7 +73,7 @@ final readonly class PublicCatalog
      */
     public function catalog(string $slug, Locale $locale, ?int $userId): Catalog
     {
-        $catalog = $this->cache->get('catalog.page.'.$slug.'.'.$locale->value, function (CacheEntry $entry) use ($slug, $locale): Catalog {
+        $catalog = $this->cache->get('catalog.page.v2.'.$slug.'.'.$locale->value, function (CacheEntry $entry) use ($slug, $locale): Catalog {
             $game = $this->activeGame($slug);
             $now = $this->clock->now();
             $this->configureGameEntry($entry, $game, $now);
@@ -100,7 +100,7 @@ final readonly class PublicCatalog
                 $groups[] = $this->views->group($group, $entries, $locale);
             }
 
-            return new Catalog($this->views->game($game, $locale), $groups);
+            return new Catalog($this->views->game($game, $locale), $this->queries->countVisibleServers($game, $now), $groups);
         });
 
         if (null === $userId) {
@@ -123,6 +123,7 @@ final readonly class PublicCatalog
 
         return new Catalog(
             $catalog->game,
+            $catalog->serversTotal,
             array_map(static fn (CatalogGroup $group): CatalogGroup => new CatalogGroup(
                 $group->id,
                 $group->code,
@@ -138,16 +139,24 @@ final readonly class PublicCatalog
     }
 
     /**
+     * Filters that tell the visible servers of the game apart, see {@see VisibleFilters}. Server search still accepts
+     * every option of the templates, so links to an option that has lost its servers keep working.
+     *
      * @return list<PublicFilter>
      */
     public function filters(string $slug, Locale $locale): array
     {
-        return $this->cache->get('catalog.filters.'.$slug.'.'.$locale->value, function (CacheEntry $entry) use ($slug, $locale): array {
+        return $this->cache->get('catalog.filters.v2.'.$slug.'.'.$locale->value, function (CacheEntry $entry) use ($slug, $locale): array {
             $game = $this->activeGame($slug);
-            $entry->tag(CatalogCacheTags::GAMES, CatalogCacheTags::game($game->id()));
-            $entry->expiresAfter($this->cacheTtl);
+            $now = $this->clock->now();
+            $this->configureGameEntry($entry, $game, $now);
 
-            return $this->views->filters($this->views->filterDefinitions($this->queries->templates($game)), $locale);
+            $definitions = VisibleFilters::narrow(
+                $this->views->filterDefinitions($this->queries->templates($game)),
+                $this->queries->visibleAttributeValues($game, $now),
+            );
+
+            return $this->views->filters($definitions, $locale);
         });
     }
 

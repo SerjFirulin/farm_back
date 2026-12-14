@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\News\Infrastructure\Doctrine;
 
+use App\Catalog\Domain\Model\Game;
 use App\News\Application\Public\PublicNewsQueries;
 use App\News\Domain\Model\News;
 use App\News\Domain\Model\NewsStatus;
@@ -22,13 +23,34 @@ final readonly class DoctrinePublicNewsQueries implements PublicNewsQueries
     ) {
     }
 
-    public function published(\DateTimeImmutable $now, PageRequest $request): Page
+    public function published(\DateTimeImmutable $now, PageRequest $request, ?Game $game = null): Page
     {
         $queryBuilder = $this->publishedQuery($now)
             ->orderBy('n.publishedAt', 'DESC')
             ->addOrderBy('n.id', 'DESC');
 
+        if (null !== $game) {
+            $queryBuilder->andWhere('n.game = :game')->setParameter('game', $game);
+        }
+
         return QueryPaginator::paginate($queryBuilder, News::class, $request);
+    }
+
+    public function lastPublishedChange(Game $game, \DateTimeImmutable $now): ?\DateTimeImmutable
+    {
+        $last = $this->entityManager->createQueryBuilder()
+            ->select('MAX(n.updatedAt)')
+            ->from(News::class, 'n')
+            ->where('n.status = :published')
+            ->andWhere('n.publishedAt <= :now')
+            ->andWhere('n.game = :game')
+            ->setParameter('published', NewsStatus::Published->value)
+            ->setParameter('now', $now, Types::DATETIME_IMMUTABLE)
+            ->setParameter('game', $game)
+            ->getQuery()
+            ->getSingleScalarResult();
+
+        return \is_string($last) ? new \DateTimeImmutable($last, $now->getTimezone()) : null;
     }
 
     public function findPublished(int $id, \DateTimeImmutable $now): ?News
