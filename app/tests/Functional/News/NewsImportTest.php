@@ -393,8 +393,141 @@ final class NewsImportTest extends CatalogAdminTestCase
         return $path;
     }
 
+    public function testRecordLinkingToTheOriginalOfAnyNewsIsSkippedWithItsId(): void
+    {
+        $this->admin('POST', '/api/v1/admin/news', [
+            'title' => ['ru' => 'Черновик'], 'content' => ['ru' => 'Текст'], 'status' => 'draft', 'source_url' => 'https://Store.Example.com/news/view/1/',
+        ]);
+        self::assertResponseStatusCodeSame(201);
+        $draft = $this->intAt($this->data(), 'id');
+        $this->admin('GET', '/api/v1/admin/news/'.$draft);
+        $stored = $this->data();
+
+        $file = $this->file([
+            $this->record('same-original', ['source_url' => 'HTTPS://store.example.com/news/view/1#comments']),
+            $this->record('new-one'),
+        ]);
+
+        foreach ([[], ['--update' => true], ['--dry-run' => true]] as $options) {
+            $report = $this->jsonImport($file, $options);
+            self::assertSame(
+                ['key' => 'same-original', 'source_url' => 'HTTPS://store.example.com/news/view/1#comments', 'result' => 'duplicate_source_url', 'news_id' => $draft],
+                $report['records'][0],
+                'A draft created in the admin panel holds its original, with --update too.',
+            );
+        }
+
+        self::assertSame(2, $this->newsCount());
+        $this->admin('GET', '/api/v1/admin/news/'.$draft);
+        self::assertSame($stored, $this->data());
+
+        $text = $this->runImport($file);
+        self::assertStringContainsString('Created: 0, updated: 0, skipped: 2', $text->getDisplay(), 'The text output keeps its counters: a duplicate is skipped.');
+    }
+
+    public function testJsonOutputGivesTheIdOfEveryNewsAndNullForADryRunCreation(): void
+    {
+        $this->createGame('poe2');
+        $file = $this->file([$this->record('a', ['game' => 'poe2']), $this->record('b', ['source_url' => null])]);
+
+        $preview = $this->jsonImport($file, ['--dry-run' => true]);
+        self::assertSame([
+            'dry_run' => true,
+            'records' => [
+                ['key' => 'a', 'source_url' => 'https://example.com/a', 'result' => 'created', 'news_id' => null],
+                ['key' => 'b', 'source_url' => null, 'result' => 'created', 'news_id' => null],
+            ],
+            'totals' => ['created' => 2, 'updated' => 0, 'skipped' => 0, 'duplicate_source_url' => 0, 'key_conflict' => 0],
+        ], $preview);
+        self::assertSame(0, $this->newsCount());
+
+        $created = $this->jsonImport($file);
+        $ids = array_column($created['records'], 'news_id');
+        self::assertSame(['created', 'created'], array_column($created['records'], 'result'));
+        self::assertSame($this->connection()->fetchFirstColumn('SELECT id FROM news ORDER BY id'), $ids);
+        self::assertFalse($created['dry_run']);
+
+        $this->connection()->executeStatement("UPDATE news SET updated_at = '2026-06-01 00:00:00'");
+        $before = $this->snapshot();
+        $again = $this->jsonImport($file);
+        self::assertSame(['skipped', 'skipped'], array_column($again['records'], 'result'));
+        self::assertSame($ids, array_column($again['records'], 'news_id'), 'A repeated run names the news it found by the key.');
+        self::assertSame(['created' => 0, 'updated' => 0, 'skipped' => 2, 'duplicate_source_url' => 0, 'key_conflict' => 0], $again['totals']);
+        self::assertSame($before, $this->snapshot());
+    }
+
+    public function testKeyTakenByNewsWithAnotherOriginalIsAConflictWithoutUpdate(): void
+    {
+        $this->runImport($this->file([$this->record('a', ['source_url' => 'https://example.com/old'])]));
+        $id = $this->connection()->fetchOne('SELECT id FROM news');
+        $this->connection()->executeStatement("UPDATE news SET updated_at = '2026-06-01 00:00:00'");
+        $before = $this->snapshot();
+
+        $sameOriginal = $this->jsonImport($this->file([$this->record('a', ['source_url' => 'https://EXAMPLE.com/old/'])]));
+        self::assertSame('skipped', $sameOriginal['records'][0]['result'], 'The same original written differently is not a conflict.');
+
+        $file = $this->file([$this->record('a', ['source_url' => 'https://example.com/new'])]);
+        $conflict = $this->jsonImport($file);
+        self::assertSame(['key' => 'a', 'source_url' => 'https://example.com/new', 'result' => 'key_conflict', 'news_id' => $id], $conflict['records'][0]);
+        self::assertSame(1, $conflict['totals']['key_conflict']);
+        self::assertSame($before, $this->snapshot());
+
+        $updated = $this->jsonImport($file, ['--update' => true]);
+        self::assertSame(['key' => 'a', 'source_url' => 'https://example.com/new', 'result' => 'updated', 'news_id' => $id], $updated['records'][0]);
+        self::assertSame('https://example.com/new', $this->connection()->fetchOne('SELECT source_url FROM news'));
+    }
+
+    public function testUpdateDoesNotMoveANewsToTheOriginalOfAnotherNews(): void
+    {
+        $this->runImport($this->file([$this->record('a'), $this->record('b')]));
+        $first = $this->connection()->fetchOne("SELECT id FROM news WHERE import_key = 'a'");
+
+        $report = $this->jsonImport($this->file([$this->record('b', ['source_url' => 'https://example.com/a/'])]), ['--update' => true]);
+
+        self::assertSame(['key' => 'b', 'source_url' => 'https://example.com/a/', 'result' => 'duplicate_source_url', 'news_id' => $first], $report['records'][0]);
+        self::assertSame('https://example.com/b', $this->connection()->fetchOne("SELECT source_url FROM news WHERE import_key = 'b'"));
+    }
+
+    public function testTheSameOriginalTwiceInTheFileIsAnError(): void
+    {
+        $file = $this->file([$this->record('a', ['source_url' => 'https://example.com/x']), $this->record('b', ['source_url' => 'https://Example.com/x/#top'])]);
+
+        $tester = $this->runImport($file);
+        self::assertSame(Command::FAILURE, $tester->getStatusCode());
+        self::assertStringContainsString('Record 2 (b): source_url "https://Example.com/x/#top" is already used by record 1.', preg_replace('/\s+/', ' ', $tester->getDisplay()) ?? '');
+        self::assertSame(0, $this->newsCount());
+
+        $json = $this->runImport($file, ['--format' => 'json']);
+        self::assertSame(Command::FAILURE, $json->getStatusCode());
+        self::assertSame(['errors' => ['Record 2 (b): source_url "https://Example.com/x/#top" is already used by record 1.']], json_decode($json->getDisplay(), true, 16, \JSON_THROW_ON_ERROR));
+    }
+
+    public function testUnknownFormatIsRejected(): void
+    {
+        $tester = $this->runImport($this->file([$this->record('a')]), ['--format' => 'xml']);
+
+        self::assertSame(Command::INVALID, $tester->getStatusCode());
+        self::assertSame(0, $this->newsCount());
+    }
+
     /**
-     * @param array<string, bool> $options
+     * @param array<string, bool|string> $options
+     *
+     * @return array{dry_run: bool, records: list<array{key: string, source_url: string|null, result: string, news_id: int|null}>, totals: array<string, int>}
+     */
+    private function jsonImport(string $file, array $options = []): array
+    {
+        $tester = $this->runImport($file, [...$options, '--format' => 'json']);
+        self::assertSame(Command::SUCCESS, $tester->getStatusCode(), $tester->getDisplay());
+
+        /** @var array{dry_run: bool, records: list<array{key: string, source_url: string|null, result: string, news_id: int|null}>, totals: array<string, int>} $report */
+        $report = json_decode($tester->getDisplay(), true, 16, \JSON_THROW_ON_ERROR);
+
+        return $report;
+    }
+
+    /**
+     * @param array<string, bool|string> $options
      */
     private function runImport(?string $file, array $options = []): CommandTester
     {
