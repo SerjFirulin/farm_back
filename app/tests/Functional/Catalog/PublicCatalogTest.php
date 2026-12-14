@@ -464,7 +464,14 @@ final class PublicCatalogTest extends CatalogAdminTestCase
     public function testFiltersDescribeFilterableTemplateFields(): void
     {
         $gameId = $this->createGame();
-        $this->createTemplate($gameId);
+        $templateId = $this->createTemplate($gameId);
+        $groupId = $this->createGroup($gameId);
+        $this->placement($this->server($gameId, 'First', ['template_id' => $templateId, 'attributes' => [
+            ['key' => 'rates', 'value' => ['ru' => 'x1']], ['key' => 'chronicles', 'value' => 'high-five'], ['key' => 'modes', 'value' => ['pvp']],
+        ]]), $groupId);
+        $this->placement($this->server($gameId, 'Second', ['template_id' => $templateId, 'attributes' => [
+            ['key' => 'rates', 'value' => ['ru' => 'x1']], ['key' => 'chronicles', 'value' => 'interlude'], ['key' => 'modes', 'value' => ['pve']],
+        ]]), $groupId);
 
         $this->request('GET', '/api/v1/games/lineage-2/filters', headers: ['Accept-Language' => 'en']);
 
@@ -526,10 +533,8 @@ final class PublicCatalogTest extends CatalogAdminTestCase
             'options' => [
                 ['value' => 'alpha', 'label' => 'Альфа'],
                 ['value' => '2', 'label' => 'Два'],
-                ['value' => 'beta', 'label' => 'Бета'],
-                ['value' => '10', 'label' => 'Десять'],
             ],
-        ]], $this->data());
+        ]], $this->data(), 'Options without visible servers (T-118) are left out.');
 
         $this->request('GET', '/api/v1/games/lineage-2/servers?rank=2');
         self::assertResponseIsSuccessful();

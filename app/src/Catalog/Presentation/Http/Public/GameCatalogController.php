@@ -59,14 +59,18 @@ final class GameCatalogController extends ApiController
     /**
      * Game page grouped into catalog blocks.
      */
-    #[DataResponse(Catalog::class, description: 'Send a user token or the site_session cookie (optional) to get the liked flag of each server; guests get false.')]
+    #[DataResponse(Catalog::class, description: 'servers_total = 0: show the game description and news instead of the catalog. Send a user token or the site_session cookie (optional) to get the liked flag of each server; guests get false.')]
     #[Route('/{slug}/catalog', requirements: ['slug' => self::SLUG], methods: ['GET'])]
     public function catalog(string $slug, #[CurrentUser] ?AuthenticatedUser $identity = null): JsonResponse
     {
         return $this->data($this->catalog->catalog($slug, $this->locale->current(), $identity?->userId));
     }
 
-    #[DataResponse(PublicFilter::class, isList: true)]
+    /**
+     * Filters of the visible servers: a choice filter with at least two values among them and only the options they have,
+     * a yes/no filter when both answers occur. A game without visible servers has none.
+     */
+    #[DataResponse(PublicFilter::class, description: 'Server search still accepts every option of the templates, also one left out here. 404 when the game is missing or inactive.', isList: true)]
     #[Route('/{slug}/filters', requirements: ['slug' => self::SLUG], methods: ['GET'])]
     public function filters(string $slug): JsonResponse
     {

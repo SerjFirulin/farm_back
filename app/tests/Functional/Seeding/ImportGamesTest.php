@@ -159,13 +159,13 @@ final class ImportGamesTest extends CatalogAdminTestCase
         $this->request('GET', '/api/v1/seo/sitemap.xml');
         $xml = (string) $this->client->getResponse()->getContent();
         foreach (self::SLUGS as $slug) {
-            self::assertStringContainsString('/ru/games/'.$slug.'<', $xml);
-            self::assertStringContainsString('/en/games/'.$slug.'<', $xml);
+            self::assertStringNotContainsString('/games/'.$slug.'<', $xml, 'T-118: no servers, description and news yet, so not indexed.');
         }
 
         $this->request('GET', '/api/v1/seo?page=game&slug=rust');
         self::assertResponseIsSuccessful();
         self::assertStringContainsString('Rust Servers: Catalog and Ranking', (string) $this->client->getResponse()->getContent());
+        self::assertSame('noindex,follow', $this->data()['robots']);
     }
 
     public function testServerCanBeAddedToEveryNewGame(): void

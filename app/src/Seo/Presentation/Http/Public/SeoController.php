@@ -31,7 +31,7 @@ final class SeoController extends ApiController
     ) {
     }
 
-    #[DataResponse(PublicSeo::class, description: '404 when the game is missing or inactive, the game has no such chronicle, the news is missing or not published, or the static page is missing, a draft or has an invalid slug; 422 when page=page has no slug.')]
+    #[DataResponse(PublicSeo::class, description: 'A game page is indexed (robots from the manual SEO or index,follow) when the game has visible servers, or a description block seo_game_{slug} in every language and a published news; otherwise robots is noindex,follow and the page is not in the sitemap. 404 when the game is missing or inactive, the game has no such chronicle, the news is missing or not published, or the static page is missing, a draft or has an invalid slug; 422 when page=page has no slug.')]
     #[Route('', methods: ['GET'], format: 'json')]
     public function page(#[MapQueryString] SeoPageQuery $query): JsonResponse
     {
