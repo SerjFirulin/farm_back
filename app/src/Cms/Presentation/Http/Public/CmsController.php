@@ -44,6 +44,8 @@ final class CmsController extends ApiController
 
     /**
      * All active blocks; the frontend picks them by code.
+     *
+     * A game description block "seo_game_…" is listed only while its game exists and is active.
      */
     #[DataResponse(PublicContentBlock::class, isList: true)]
     #[Route('/content-blocks', methods: ['GET'])]

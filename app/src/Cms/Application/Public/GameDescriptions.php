@@ -13,6 +13,8 @@ use App\Shared\Domain\Locale;
  */
 final readonly class GameDescriptions
 {
+    private const string CODE_PREFIX = 'seo_game_';
+
     public function __construct(
         private ContentBlockRepository $blocks,
     ) {
@@ -20,7 +22,12 @@ final readonly class GameDescriptions
 
     public static function blockCode(string $gameSlug): string
     {
-        return 'seo_game_'.str_replace('-', '_', $gameSlug);
+        return self::CODE_PREFIX.str_replace('-', '_', $gameSlug);
+    }
+
+    public static function isGameBlockCode(string $code): bool
+    {
+        return str_starts_with($code, self::CODE_PREFIX);
     }
 
     /**

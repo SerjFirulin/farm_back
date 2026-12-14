@@ -33,11 +33,9 @@ final class ImportNewsGamesTest extends CatalogAdminTestCase
         (new Filesystem())->remove((string) static::getContainer()->getParameter('app.import_report_directory'));
         $this->directory = sys_get_temp_dir().'/games-import-'.bin2hex(random_bytes(4));
         mkdir($this->directory.'/logos', 0o775, true);
-        foreach (['minecraft', 'rust'] as $slug) {
-            copy(self::DATA.'/logos/'.$slug.'.png', $this->directory.'/logos/'.$slug.'.png');
-        }
-        copy(self::DATA.'/logos/minecraft.png', $this->directory.'/logos/diablo-4.png');
-        copy(self::DATA.'/logos/rust.png', $this->directory.'/logos/lineage-2.png');
+        copy(self::DATA.'/logos/diablo-4.png', $this->directory.'/logos/diablo-4.png');
+        copy(self::DATA.'/logos/cs2.png', $this->directory.'/logos/rust.png');
+        copy(self::DATA.'/logos/cs2.png', $this->directory.'/logos/lineage-2.png');
 
         $now = new \DateTimeImmutable();
         $container = static::getContainer();
@@ -135,7 +133,7 @@ final class ImportNewsGamesTest extends CatalogAdminTestCase
     #[\PHPUnit\Framework\Attributes\DataProvider('wrongGames')]
     public function testWrongGameDataWritesNothing(array $override, string $error): void
     {
-        copy(self::DATA.'/logos/minecraft.png', $this->directory.'/logos/fake.jpg');
+        copy(self::DATA.'/logos/diablo-4.png', $this->directory.'/logos/fake.jpg');
         file_put_contents($this->directory.'/logos/text.png', 'not an image');
         file_put_contents($this->directory.'/logos/tiny.png', (string) base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', true));
         $this->write([array_replace($this->newsGame(), $override)]);
@@ -190,7 +188,7 @@ final class ImportNewsGamesTest extends CatalogAdminTestCase
         self::assertStringContainsString('"OG"', $ogTitle);
         self::assertStringEndsWith(' Ещё.', $this->blockContent('seo_game_diablo_4', 'ru'));
         self::assertSame(3, $this->rows('media_files'), 'The old logo stays in the media library.');
-        self::assertSame(915, $this->connection()->fetchOne('SELECT m.size FROM games g JOIN media_files m ON m.id = g.logo_id WHERE g.slug = ?', ['diablo-4']));
+        self::assertSame(filesize($this->directory.'/logos/rust.png'), $this->connection()->fetchOne('SELECT m.size FROM games g JOIN media_files m ON m.id = g.logo_id WHERE g.slug = ?', ['diablo-4']));
         self::assertSame($before, $this->snapshot($rustId), 'Game, templates, groups and servers are not touched.');
         self::assertSame(1, $this->rows('servers', 'id = '.$server));
 
