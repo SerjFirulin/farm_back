@@ -37,10 +37,7 @@ final class ExistingDateDenormalizer implements DenormalizerInterface, Denormali
         unset($context[self::CONTEXT_KEY]);
         $date = $this->denormalizer->denormalize($data, $type, $format, $context);
 
-        // DateTimeNormalizer returns the object of its last parse, so the warnings are those of this date.
-        $warnings = \DateTimeImmutable::getLastErrors();
-
-        if (false !== $warnings && $warnings['warning_count'] > 0) {
+        if ($this->hasParseWarnings($data)) {
             throw $this->rejected('The date "%s" does not exist.', $data, $context);
         }
 
@@ -59,6 +56,24 @@ final class ExistingDateDenormalizer implements DenormalizerInterface, Denormali
     public function getSupportedTypes(?string $format): array
     {
         return [\DateTimeImmutable::class => false];
+    }
+
+    /**
+     * A date matching the default format Y-m-d\TH:i:sP is read by createFromFormat, and the warnings of that parse
+     * are still the last ones. Any other date (fractions of a second, no offset) is read by the loose constructor,
+     * after which DateTimeNormalizer triggers a deprecation; outside the tests its log record creates a date of its
+     * own and resets the last warnings (T-148). The loose parser is the one of date_parse, so its warnings are read
+     * again from the text, where nothing in between can reset them.
+     */
+    private function hasParseWarnings(mixed $data): bool
+    {
+        $warnings = \DateTimeImmutable::getLastErrors();
+
+        if (false !== $warnings && $warnings['warning_count'] > 0) {
+            return true;
+        }
+
+        return \is_string($data) && date_parse($data)['warning_count'] > 0;
     }
 
     /**

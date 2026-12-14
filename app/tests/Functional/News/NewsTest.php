@@ -7,6 +7,7 @@ namespace App\Tests\Functional\News;
 use App\Tests\Functional\Catalog\CatalogAdminTestCase;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
+use Psr\Log\LoggerInterface;
 
 final class NewsTest extends CatalogAdminTestCase
 {
@@ -628,6 +629,47 @@ final class NewsTest extends CatalogAdminTestCase
         $this->admin('GET', '/api/v1/admin/news/'.$id);
         self::assertSame('2026-01-01T00:00:00+00:00', $this->data()['published_at']);
         self::assertSame('published', $this->data()['status']);
+    }
+
+    /**
+     * T-148: outside the tests the loose parse of a date that does not match Y-m-d\TH:i:sP (fractions of a second,
+     * no offset) triggers a deprecation, and its log record creates a date of its own. That resets the parse warnings
+     * of the request date, so a date that does not exist was accepted and moved. Here deprecations are logged the same
+     * way, through the application logger.
+     */
+    public function testAdminRejectsPublishedAtThatDoesNotExistWhenDeprecationsAreLogged(): void
+    {
+        $id = $this->news(['status' => 'draft', 'published_at' => '2026-01-01T00:00:00+00:00']);
+        $dates = ['2026-02-29T07:00:00.000Z', '2026-02-31T07:00:00.000Z', '2026-02-30T10:00:00', '2026-02-31T10:00:00'];
+        $logger = self::getContainer()->get(LoggerInterface::class);
+        $logged = 0;
+        set_error_handler(static function (int $level, string $message) use ($logger, &$logged): bool {
+            $logger->info($message);
+            ++$logged;
+
+            return true;
+        }, \E_USER_DEPRECATED);
+
+        try {
+            foreach ([['POST', '/api/v1/admin/news'], ['PUT', '/api/v1/admin/news/'.$id]] as [$method, $uri]) {
+                foreach ($dates as $date) {
+                    $this->admin($method, $uri, $this->body(['status' => 'draft', 'published_at' => $date]));
+                    self::assertResponseStatusCodeSame(422, $method.' '.$date);
+                    self::assertSame('validation_failed', $this->errorCode());
+                    self::assertSame(['published_at'], $this->violationFields());
+                }
+            }
+
+            $this->admin('PUT', '/api/v1/admin/news/'.$id, $this->body(['status' => 'draft', 'published_at' => '2028-02-29T07:00:00.000Z']));
+            self::assertResponseIsSuccessful();
+            self::assertSame('2028-02-29T07:00:00+00:00', $this->data()['published_at']);
+        } finally {
+            restore_error_handler();
+        }
+
+        self::assertGreaterThan(0, $logged, 'The loose parse triggered deprecations, and they were logged.');
+        $this->admin('GET', '/api/v1/admin/news');
+        self::assertSame([$id], array_column($this->data(), 'id'), 'Rejected requests create nothing.');
     }
 
     /**
