@@ -664,6 +664,71 @@ final class NewsTest extends CatalogAdminTestCase
         self::assertNotNull($this->data()['published_at'], 'Publishing without a date publishes now.');
     }
 
+    /**
+     * T-145: PHP parses an offset with hours above 23 or minutes above 59 without a warning and shifts the date
+     * (+03:60 becomes +04:00, +25:00 moves the date a day back).
+     */
+    public function testAdminRejectsPublishedAtOffsetThatDoesNotExist(): void
+    {
+        $id = $this->news(['status' => 'draft', 'published_at' => '2026-01-01T00:00:00+00:00']);
+        $dates = [
+            '2026-12-01T10:00:00+03:60',
+            '2026-12-01T10:00:00+25:00',
+            '2026-12-01T10:00:00+99:59',
+            '2026-12-01T10:00:00-03:60',
+            '2026-12-01T10:00:00-24:00',
+            '2026-12-01T10:00:00.000+25:00',
+            '2026-12-01T10:00:00+0360',
+            '2026-12-01T10:00:00+25',
+        ];
+
+        foreach ([['POST', '/api/v1/admin/news'], ['PUT', '/api/v1/admin/news/'.$id]] as [$method, $uri]) {
+            foreach (['draft', 'published'] as $status) {
+                foreach ($dates as $date) {
+                    $this->admin($method, $uri, $this->body(['status' => $status, 'published_at' => $date]));
+                    self::assertResponseStatusCodeSame(422, $method.' '.$date);
+                    self::assertSame('validation_failed', $this->errorCode());
+                    self::assertSame(['published_at'], $this->violationFields());
+                }
+            }
+        }
+
+        $this->admin('GET', '/api/v1/admin/news');
+        self::assertSame([$id], array_column($this->data(), 'id'), 'Rejected requests create nothing.');
+        $this->admin('GET', '/api/v1/admin/news/'.$id);
+        self::assertSame('2026-01-01T00:00:00+00:00', $this->data()['published_at']);
+        self::assertSame('draft', $this->data()['status']);
+    }
+
+    /**
+     * T-145: offsets within 00-23 hours and 00-59 minutes keep the same date as before the check.
+     */
+    public function testAdminAcceptsPublishedAtOffsetsAsBefore(): void
+    {
+        $dates = [
+            '2026-12-01T10:00:00+03:00' => '2026-12-01T07:00:00+00:00',
+            '2026-12-01T10:00:00-12:00' => '2026-12-01T22:00:00+00:00',
+            '2026-12-01T10:00:00+14:00' => '2026-11-30T20:00:00+00:00',
+            '2026-12-01T10:00:00+23:59' => '2026-11-30T10:01:00+00:00',
+            '2026-12-01T10:00:00-23:59' => '2026-12-02T09:59:00+00:00',
+            '2026-12-01T10:00:00+0300' => '2026-12-01T07:00:00+00:00',
+            '2026-12-01T10:00:00.000+03:00' => '2026-12-01T07:00:00+00:00',
+            '2026-12-01T07:00:00.000Z' => '2026-12-01T07:00:00+00:00',
+            '2026-12-01T10:00:00' => '2026-12-01T10:00:00+00:00',
+        ];
+        $id = $this->news(['status' => 'draft']);
+
+        foreach ($dates as $date => $stored) {
+            $this->admin('POST', '/api/v1/admin/news', $this->body(['status' => 'draft', 'published_at' => $date]));
+            self::assertResponseStatusCodeSame(201, $date);
+            self::assertSame($stored, $this->data()['published_at'], $date);
+
+            $this->admin('PUT', '/api/v1/admin/news/'.$id, $this->body(['status' => 'published', 'published_at' => $date]));
+            self::assertResponseIsSuccessful();
+            self::assertSame($stored, $this->data()['published_at'], $date);
+        }
+    }
+
     public function testGameAndSourceRequireAdministrationAccess(): void
     {
         $game = $this->createGame('poe2');
