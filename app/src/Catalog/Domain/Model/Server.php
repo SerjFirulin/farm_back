@@ -34,6 +34,9 @@ class Server
 
     private ?MediaFile $logo = null;
 
+    /** Placed by the administration (shown with the VIP mark); false for servers added by an automatic import (T-136). */
+    private bool $vip = true;
+
     private \DateTimeImmutable $createdAt;
 
     private \DateTimeImmutable $updatedAt;
@@ -66,6 +69,17 @@ class Server
     public function logo(): ?MediaFile
     {
         return $this->logo;
+    }
+
+    public function changeVip(bool $vip, \DateTimeImmutable $now): void
+    {
+        $this->vip = $vip;
+        $this->updatedAt = $now;
+    }
+
+    public function isVip(): bool
+    {
+        return $this->vip;
     }
 
     public function id(): int

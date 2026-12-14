@@ -14,6 +14,8 @@ final readonly class PublicServer
         public string $name,
         public string $url,
         public ?string $logoUrl,
+        /** Show the VIP mark: the server is placed by the administration; false for servers of the automatic CS2 import (T-136). */
+        public bool $isVip,
         public ?string $description,
         public int $likesCount,
         public int $online,
@@ -33,6 +35,7 @@ final readonly class PublicServer
             $this->name,
             $this->url,
             $this->logoUrl,
+            $this->isVip,
             $this->description,
             $this->likesCount,
             $this->online,

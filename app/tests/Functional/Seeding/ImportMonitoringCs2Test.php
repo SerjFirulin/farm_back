@@ -83,6 +83,7 @@ final class ImportMonitoringCs2Test extends CatalogAdminTestCase
         self::assertSame('Server 1', $first['name']);
         self::assertSame('https://monitoringcs2.com/server/00000000-0000-4000-8000-000000000001', $first['url']);
         self::assertSame(0, $first['online']);
+        self::assertFalse($first['is_vip'], 'T-136: imported servers get no VIP mark.');
         $attributes = array_column(\is_array($first['attributes']) ? $first['attributes'] : [], 'value', 'key');
         self::assertSame(['ip' => '91.211.0.1:27015', 'mode' => ['public', 'bhop'], 'country' => 'ru', 'slots' => 32], $attributes);
 
@@ -105,6 +106,7 @@ final class ImportMonitoringCs2Test extends CatalogAdminTestCase
         self::assertStringContainsString('already_in_catalog: 1', $output);
         self::assertStringContainsString('duplicate_in_source: 1', $output);
         self::assertSame($manual, $this->connection()->fetchAssociative("SELECT * FROM servers WHERE name = 'Manual'"), 'A server added by hand is not changed.');
+        self::assertSame(['Manual'], $this->connection()->fetchFirstColumn('SELECT name FROM servers WHERE is_vip = true'), 'T-136: only the server added by hand is VIP.');
 
         $repeat = $this->import(['--execute' => true]);
         self::assertStringContainsString('Added: 0', $repeat);

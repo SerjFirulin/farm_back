@@ -93,6 +93,7 @@ final readonly class PublicViewFactory
             $server->name(),
             $server->url(),
             $this->url($server->logo()),
+            $server->isVip(),
             $server->description()?->resolve($locale, $this->mainLocale),
             $server->likesCount(),
             $server->online(),

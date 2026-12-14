@@ -35,7 +35,7 @@ use Symfony\Component\Intl\Countries;
 
 /**
  * Adds Counter-Strike 2 servers of the monitoringcs2.com public API to the group "new" of the game cs2 (T-118, contract §6)
- * as ordinary active servers. Duplicate key: the address "ip:port" of any server of the game, added by hand or imported.
+ * as ordinary active servers without the VIP mark (T-136). Duplicate key: the address "ip:port" of any server of the game, added by hand or imported.
  * Existing servers are never changed or deleted; online, likes and descriptions of the source are not taken.
  * The write is atomic: either all new servers, placements and template options are stored or none.
  */
@@ -345,6 +345,7 @@ final readonly class MonitoringCs2Import
             [],
             true,
             null,
+            false,
         ));
 
         $this->placementAdministration->create(
