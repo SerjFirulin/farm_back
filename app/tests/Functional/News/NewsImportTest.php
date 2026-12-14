@@ -252,6 +252,12 @@ final class NewsImportTest extends CatalogAdminTestCase
         yield 'no date' => [['published_at' => null], 'published_at is required'];
         yield 'bad date' => [['published_at' => '06.03.2026'], 'published_at is required'];
         yield 'future date' => [['published_at' => '2999-01-01'], 'must not be in the future'];
+        yield 'nonexistent day' => [['published_at' => '2026-02-30'], 'published_at is required'];
+        yield 'nonexistent day with offset' => [['published_at' => '2026-02-31T10:00:00+00:00'], 'published_at is required'];
+
+        foreach (['+03:60', '+25:00', '+99:59', '+03:00:60', '+03:00:00', '-24:00', '+0360'] as $offset) {
+            yield 'offset '.$offset => [['published_at' => '2026-12-01T10:00:00'.$offset], 'Record 2 (bad): published_at is required: ISO 8601 with a time zone or YYYY-MM-DD.'];
+        }
         yield 'no title' => [['title' => null], 'title.ru and title.en are required'];
         yield 'no english content' => [['content' => ['ru' => 'Текст']], 'content.en is required'];
         yield 'empty russian title' => [['title' => ['ru' => ' ', 'en' => 'Title']], 'title.ru is required'];
@@ -265,6 +271,57 @@ final class NewsImportTest extends CatalogAdminTestCase
         yield 'too complex russian content' => [['content' => ['ru' => self::tooComplexHtml(), 'en' => 'Text']], 'Record 2 (bad): content.ru is HTML too complex'];
         yield 'too complex english content' => [['content' => ['ru' => 'Текст', 'en' => self::tooComplexHtml()]], 'Record 2 (bad): content.en is HTML too complex'];
         yield 'null character' => [['content' => ['ru' => "a\0b", 'en' => 'Text']], 'content.ru is longer than'];
+    }
+
+    /**
+     * T-146: an offset outside "±HH:MM" is an error, a dry run reports it and nothing is written.
+     */
+    public function testWrongOffsetIsReportedByDryRunAndWritesNothing(): void
+    {
+        $file = $this->file([$this->record('bad', ['published_at' => '2026-12-01T10:00:00+03:60'])]);
+
+        $dryRun = $this->runImport($file, ['--dry-run' => true]);
+        self::assertSame(Command::FAILURE, $dryRun->getStatusCode());
+        self::assertStringContainsString('Record 1 (bad): published_at is required: ISO 8601 with a time zone or YYYY-MM-DD.', $dryRun->getDisplay());
+
+        $run = $this->runImport($file);
+        self::assertSame(Command::FAILURE, $run->getStatusCode());
+        self::assertStringContainsString('Nothing was written', $run->getDisplay());
+        self::assertSame(0, $this->newsCount());
+    }
+
+    /**
+     * T-146: valid offsets keep the moment they had before the offset check.
+     */
+    public function testValidOffsetsKeepTheirMoment(): void
+    {
+        $expected = [
+            '2026-12-01T10:00:00+03:00' => '2026-12-01 07:00:00',
+            '2026-12-01T10:00:00-12:00' => '2026-12-01 22:00:00',
+            '2026-12-01T10:00:00+14:00' => '2026-11-30 20:00:00',
+            '2026-12-01T10:00:00+23:59' => '2026-11-30 10:01:00',
+            '2026-12-01T10:00:00+00:00' => '2026-12-01 10:00:00',
+            '2026-12-01T10:00:00Z' => '2026-12-01 10:00:00',
+            '2026-12-01T10:00:00+0300' => '2026-12-01 07:00:00',
+            '2026-12-01' => '2026-12-01 12:00:00',
+            '2026-01-31' => '2026-01-31 12:00:00',
+        ];
+        $records = [];
+
+        foreach (array_keys($expected) as $index => $value) {
+            $records[] = $this->record('offset-'.$index, ['published_at' => $value]);
+        }
+
+        $tester = $this->runImport($this->file($records));
+        self::assertSame(Command::SUCCESS, $tester->getStatusCode(), $tester->getDisplay());
+
+        $stored = [];
+
+        foreach (array_keys($expected) as $index => $value) {
+            $stored[$value] = $this->connection()->fetchOne('SELECT published_at FROM news WHERE import_key = ?', ['offset-'.$index]);
+        }
+
+        self::assertSame($expected, $stored);
     }
 
     public function testSourceUrlErrorIsTheMessageOfTheAdminRule(): void
