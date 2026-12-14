@@ -766,7 +766,6 @@ final class NewsTest extends CatalogAdminTestCase
             '2026-12-01T10:00:00+3:00' => '2026-12-01T07:00:00+00:00',
             '2026-12-01T10:00:00 +03:00' => '2026-12-01T07:00:00+00:00',
             '2026-12-01T10:00:00GMT+3' => '2026-12-01T07:00:00+00:00',
-            '2026-12-01T10:00:00+03:00:00' => '2026-12-01T07:00:00+00:00',
             '2026-12-01T10:00:00-00:00' => '2026-12-01T10:00:00+00:00',
             '2026-12-01T10:00:00.000+03:00' => '2026-12-01T07:00:00+00:00',
             '2026-12-01T07:00:00.000Z' => '2026-12-01T07:00:00+00:00',
@@ -783,6 +782,43 @@ final class NewsTest extends CatalogAdminTestCase
             self::assertResponseIsSuccessful();
             self::assertSame($stored, $this->data()['published_at'], $date);
         }
+    }
+
+    /**
+     * T-147: PHP adds the seconds of an offset to it without a warning (+03:00:60 becomes +03:01 and moves the date
+     * a minute back). RFC 3339 allows only ±hh:mm, so an offset with seconds is rejected, zero seconds included.
+     */
+    public function testAdminRejectsPublishedAtOffsetWithSeconds(): void
+    {
+        $id = $this->news(['status' => 'draft', 'published_at' => '2026-01-01T00:00:00+00:00']);
+        $dates = [
+            '2026-12-01T10:00:00+03:00:60',
+            '2026-12-01T10:00:00+03:00:00',
+            '2026-12-01T10:00:00-03:00:00',
+            '2026-12-01T10:00:00+00:00:30',
+            '2026-12-01T10:00:00+3:00:00',
+            '2026-12-01T10:00:00+030000',
+            '2026-12-01T10:00:00.000+03:00:60',
+            '2026-12-01T10:00:00 +03:00:60',
+            '2026-12-01T10:00:00GMT+03:00:60',
+        ];
+
+        foreach ([['POST', '/api/v1/admin/news'], ['PUT', '/api/v1/admin/news/'.$id]] as [$method, $uri]) {
+            foreach (['draft', 'published'] as $status) {
+                foreach ($dates as $date) {
+                    $this->admin($method, $uri, $this->body(['status' => $status, 'published_at' => $date]));
+                    self::assertResponseStatusCodeSame(422, $method.' '.$date);
+                    self::assertSame('validation_failed', $this->errorCode());
+                    self::assertSame(['published_at'], $this->violationFields());
+                }
+            }
+        }
+
+        $this->admin('GET', '/api/v1/admin/news');
+        self::assertSame([$id], array_column($this->data(), 'id'), 'Rejected requests create nothing.');
+        $this->admin('GET', '/api/v1/admin/news/'.$id);
+        self::assertSame('2026-01-01T00:00:00+00:00', $this->data()['published_at']);
+        self::assertSame('draft', $this->data()['status']);
     }
 
     public function testGameAndSourceRequireAdministrationAccess(): void
