@@ -12,6 +12,9 @@ use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
 /**
  * Accepts the same date strings as the Symfony DateTimeNormalizer, but rejects a date that does not exist
  * (2026-13-01, 2026-02-31): PHP silently moves it to another date and only reports a parse warning.
+ * Also rejects a numeric time zone offset with hours above 23 or minutes above 59 in any form PHP reads
+ * (+03:60, +25:00, +3:60, " +25:00", GMT+25:00, +25:00:00): PHP parses it without any warning and shifts
+ * the date by the whole value.
  * Enabled per property: #[Context(denormalizationContext: [ExistingDateDenormalizer::CONTEXT_KEY => true])].
  */
 final class ExistingDateDenormalizer implements DenormalizerInterface, DenormalizerAwareInterface
@@ -19,6 +22,15 @@ final class ExistingDateDenormalizer implements DenormalizerInterface, Denormali
     use DenormalizerAwareTrait;
 
     public const string CONTEXT_KEY = 'app_existing_date';
+
+    /** Name of a time zone given as a numeric offset (+04:00), not as Z, an abbreviation or a region. */
+    private const string NUMERIC_TIME_ZONE_PATTERN = '/^[+-]\d/';
+
+    private const string OFFSET_PATTERN = '/(?<sign>[+-])(?<offset>[\d:]+)/';
+
+    private const int MAX_OFFSET_HOURS = 23;
+
+    private const int MAX_OFFSET_MINUTES = 59;
 
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
@@ -29,10 +41,11 @@ final class ExistingDateDenormalizer implements DenormalizerInterface, Denormali
         $warnings = \DateTimeImmutable::getLastErrors();
 
         if (false !== $warnings && $warnings['warning_count'] > 0) {
-            $path = $context['deserialization_path'] ?? null;
-            $message = \sprintf('The date "%s" does not exist.', \is_string($data) ? $data : '');
+            throw $this->rejected('The date "%s" does not exist.', $data, $context);
+        }
 
-            throw NotNormalizableValueException::createForUnexpectedDataType($message, $data, ['string'], \is_string($path) ? $path : null, true);
+        if ($date instanceof \DateTimeImmutable && \is_string($data) && !$this->hasExistingOffset($data, $date)) {
+            throw $this->rejected('The time zone offset of the date "%s" does not exist.', $data, $context);
         }
 
         return $date;
@@ -46,5 +59,79 @@ final class ExistingDateDenormalizer implements DenormalizerInterface, Denormali
     public function getSupportedTypes(?string $format): array
     {
         return [\DateTimeImmutable::class => false];
+    }
+
+    /**
+     * PHP keeps only the total of a numeric offset (+03:60 becomes +04:00), so its hours and minutes are read
+     * from the text. The reading counts only when its total equals the offset PHP applied; otherwise the offset
+     * cannot be confirmed and the date is rejected.
+     */
+    private function hasExistingOffset(string $data, \DateTimeImmutable $date): bool
+    {
+        if (1 !== preg_match(self::NUMERIC_TIME_ZONE_PATTERN, $date->getTimezone()->getName())) {
+            return true;
+        }
+
+        $offset = $this->writtenOffset($data);
+
+        if (null === $offset) {
+            return false;
+        }
+
+        [$sign, $hours, $minutes, $seconds] = $offset;
+
+        if ($sign * ($hours * 3600 + $minutes * 60 + $seconds) !== $date->getOffset()) {
+            return false;
+        }
+
+        return $hours <= self::MAX_OFFSET_HOURS && $minutes <= self::MAX_OFFSET_MINUTES;
+    }
+
+    /**
+     * The last numeric offset of the text in the forms PHP reads: +3, +03, +300, +0300, +030000, +3:00, +03:00:00.
+     *
+     * @return array{int, int, int, int}|null sign, hours, minutes, seconds
+     */
+    private function writtenOffset(string $data): ?array
+    {
+        preg_match_all(self::OFFSET_PATTERN, $data, $matches, \PREG_SET_ORDER);
+        $last = array_pop($matches);
+
+        if (null === $last) {
+            return null;
+        }
+
+        $text = $last['offset'];
+        $fields = match (true) {
+            str_contains($text, ':') => explode(':', $text),
+            \strlen($text) <= 2 => [$text],
+            3 === \strlen($text) => [substr($text, 0, 1), substr($text, 1)],
+            4 === \strlen($text), 6 === \strlen($text) => str_split($text, 2),
+            default => [],
+        };
+
+        if ([] === $fields || \count($fields) > 3 || \in_array('', $fields, true)) {
+            return null;
+        }
+
+        $sign = '-' === $last['sign'] ? -1 : 1;
+
+        return [$sign, (int) $fields[0], (int) ($fields[1] ?? 0), (int) ($fields[2] ?? 0)];
+    }
+
+    /**
+     * @param array<string, mixed> $context
+     */
+    private function rejected(string $message, mixed $data, array $context): NotNormalizableValueException
+    {
+        $path = $context['deserialization_path'] ?? null;
+
+        return NotNormalizableValueException::createForUnexpectedDataType(
+            \sprintf($message, \is_string($data) ? $data : ''),
+            $data,
+            ['string'],
+            \is_string($path) ? $path : null,
+            true,
+        );
     }
 }

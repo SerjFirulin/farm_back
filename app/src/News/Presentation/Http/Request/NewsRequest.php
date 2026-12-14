@@ -34,7 +34,8 @@ final readonly class NewsRequest
         /**
          * For "published": empty means now, a future date schedules the publication.
          *
-         * A date that does not exist, such as 2026-02-31 or month 13, gives 422 validation_failed (field published_at).
+         * A date that does not exist, such as 2026-02-31 or month 13, or a time zone offset with hours above 23
+         * or minutes above 59, such as +25:00 or +03:60, gives 422 validation_failed (field published_at).
          */
         #[Context(denormalizationContext: [ExistingDateDenormalizer::CONTEXT_KEY => true])]
         public ?\DateTimeImmutable $publishedAt = null,
