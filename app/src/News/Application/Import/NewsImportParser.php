@@ -21,6 +21,8 @@ use Symfony\Component\Validator\Validator\ValidatorInterface;
 final readonly class NewsImportParser
 {
     private const string KEY_PATTERN = '/^[a-z0-9-]{1,100}$/D';
+    private const string NUMERIC_OFFSET_PATTERN = '/[+-][\d:]*$/D';
+    private const string VALID_OFFSET_PATTERN = '/^[+-](?:[01]?\d|2[0-3])(?::?[0-5]\d)?$/D';
     private const int CONTENT_MAX_LENGTH = 100000;
     private const int LONG_META_MAX_LENGTH = 500;
     private const int TITLE_META_MAX_LENGTH = 255;
@@ -134,16 +136,18 @@ final readonly class NewsImportParser
     {
         $utc = new \DateTimeZone('UTC');
         $date = null;
+        $offsetValid = true;
 
         if (\is_string($value) && 1 === preg_match('/^\d{4}-\d{2}-\d{2}$/D', $value)) {
             $date = \DateTimeImmutable::createFromFormat('!Y-m-d H:i:s', $value.' 12:00:00', $utc);
         } elseif (\is_string($value)) {
             $date = \DateTimeImmutable::createFromFormat(\DATE_ATOM, $value);
+            $offsetValid = $this->hasValidOffset($value);
         }
 
         $warnings = \DateTimeImmutable::getLastErrors();
 
-        if (false === $date || null === $date || (false !== $warnings && ($warnings['warning_count'] > 0 || $warnings['error_count'] > 0))) {
+        if (false === $date || null === $date || (false !== $warnings && ($warnings['warning_count'] > 0 || $warnings['error_count'] > 0)) || !$offsetValid) {
             $errors[] = 'published_at is required: ISO 8601 with a time zone or YYYY-MM-DD';
 
             return null;
@@ -158,6 +162,19 @@ final readonly class NewsImportParser
         }
 
         return $date;
+    }
+
+    /**
+     * PHP parses "+03:60", "+25:00" and "+03:00:60" without errors and shifts the moment (T-146).
+     * A numeric offset at the end must have hours 00-23 and minutes 00-59 and no seconds; zone names and "Z" are left to PHP.
+     */
+    private function hasValidOffset(string $value): bool
+    {
+        if (1 !== preg_match(self::NUMERIC_OFFSET_PATTERN, $value, $offset)) {
+            return true;
+        }
+
+        return 1 === preg_match(self::VALID_OFFSET_PATTERN, $offset[0]);
     }
 
     /**
