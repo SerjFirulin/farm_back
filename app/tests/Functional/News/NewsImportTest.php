@@ -72,6 +72,42 @@ final class NewsImportTest extends CatalogAdminTestCase
         self::assertSame($before, $this->snapshot(), '--update with the same data changes neither modified_at nor the sitemap date.');
     }
 
+    /**
+     * T-141: the column has no time zone, so both ways must store the same moment in UTC.
+     */
+    public function testAdministrationAndImportStoreTheSameMomentOfDateWithOffset(): void
+    {
+        $this->admin('POST', '/api/v1/admin/news', ['title' => ['ru' => 'Админка', 'en' => 'Admin'], 'content' => ['ru' => 'Текст'], 'status' => 'published', 'published_at' => '2026-02-01T10:00:00+03:00']);
+        self::assertResponseStatusCodeSame(201);
+        self::assertSame('2026-02-01T07:00:00+00:00', $this->data()['published_at']);
+        $manual = $this->intAt($this->data(), 'id');
+
+        $tester = $this->runImport($this->file([$this->record('imported', ['published_at' => '2026-02-01T10:00:00+03:00'])]));
+        self::assertSame(Command::SUCCESS, $tester->getStatusCode(), $tester->getDisplay());
+        $imported = $this->connection()->fetchOne('SELECT id FROM news WHERE import_key = ?', ['imported']);
+        self::assertIsInt($imported);
+
+        self::assertSame(['2026-02-01 07:00:00', '2026-02-01 07:00:00'], $this->storedPublishedAt([$manual, $imported]));
+
+        foreach ([$manual, $imported] as $id) {
+            $this->admin('GET', '/api/v1/admin/news/'.$id);
+            self::assertSame('2026-02-01T07:00:00+00:00', $this->data()['published_at']);
+            $this->request('GET', '/api/v1/news/'.$id);
+            self::assertSame('2026-02-01T07:00:00+00:00', $this->data()['published_at']);
+        }
+
+        $this->admin('PUT', '/api/v1/admin/news/'.$manual, ['title' => ['ru' => 'Админка', 'en' => 'Admin'], 'content' => ['ru' => 'Текст'], 'status' => 'published', 'published_at' => '2026-02-02T10:00:00+03:00']);
+        self::assertResponseIsSuccessful();
+        self::assertSame('2026-02-02T07:00:00+00:00', $this->data()['published_at']);
+        self::assertSame(['2026-02-02 07:00:00'], $this->storedPublishedAt([$manual]));
+        $this->admin('GET', '/api/v1/admin/news/'.$manual);
+        self::assertSame('2026-02-02T07:00:00+00:00', $this->data()['published_at']);
+
+        $this->admin('PUT', '/api/v1/admin/news/'.$manual, ['title' => ['ru' => 'Админка', 'en' => 'Admin'], 'content' => ['ru' => 'Текст'], 'status' => 'draft', 'published_at' => '2026-02-03T01:00:00+03:00']);
+        self::assertResponseIsSuccessful();
+        self::assertSame(['2026-02-02 22:00:00'], $this->storedPublishedAt([$manual]), 'A draft keeps the moment too, even across midnight.');
+    }
+
     public function testDryRunWritesNothing(): void
     {
         $this->createGame('poe2');
@@ -352,6 +388,18 @@ final class NewsImportTest extends CatalogAdminTestCase
     private function newsCount(): int
     {
         return $this->rowCount('SELECT COUNT(*) FROM news');
+    }
+
+    /**
+     * Values of the column as stored, without a time zone.
+     *
+     * @param list<int> $ids
+     *
+     * @return list<mixed>
+     */
+    private function storedPublishedAt(array $ids): array
+    {
+        return array_map(fn (int $id): mixed => $this->connection()->fetchOne('SELECT published_at FROM news WHERE id = ?', [$id]), $ids);
     }
 
     /**

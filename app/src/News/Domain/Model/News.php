@@ -181,7 +181,8 @@ class News
     }
 
     /**
-     * Publishing without a date publishes immediately.
+     * Publishing without a date publishes immediately. The date is kept in UTC: the column has no time zone,
+     * so a date with another offset would be stored as a different moment.
      */
     private function apply(NewsContent $content, NewsSeo $seo, NewsStatus $status, ?\DateTimeImmutable $publishedAt, int $likesCount, ?Game $game, ?string $sourceUrl, \DateTimeImmutable $now): void
     {
@@ -189,10 +190,12 @@ class News
             throw new DomainRuleViolation('invalid_counter', 'Likes count must not be negative.');
         }
 
+        $publishedAt = NewsStatus::Published === $status ? ($publishedAt ?? $now) : $publishedAt;
+
         $this->content = $content;
         $this->seo = $seo;
         $this->status = $status;
-        $this->publishedAt = NewsStatus::Published === $status ? ($publishedAt ?? $now) : $publishedAt;
+        $this->publishedAt = $publishedAt?->setTimezone(new \DateTimeZone('UTC'));
         $this->likesCount = $likesCount;
         $this->game = $game;
         $this->sourceUrl = $sourceUrl;
