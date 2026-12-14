@@ -69,6 +69,11 @@ services:
             $defaultDataFile: '%kernel.project_dir%/data/games/games.json'
             $reportDirectory: '%app.import_report_directory%'
 
+    App\Catalog\Presentation\Cli\ImportSeasonCardsCommand:
+        arguments:
+            $defaultDataFile: '%kernel.project_dir%/data/games/season-cards.json'
+            $reportDirectory: '%app.import_report_directory%'
+
     # add more service definitions when explicit configuration is needed
     # please note that last definitions always *replace* previous ones
 
