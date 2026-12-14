@@ -326,7 +326,7 @@ const { data, error } = await apiClient('ru').GET('/api/v1/games/{slug}/catalog'
     { "id": 1, "code": "upcoming", "title": "Скоро откроются", "display_mode": "list",
       "servers": [
         { "placement_type": "premium", "position": 1,
-          "server": { "id": 3526, "name": "Scryde", "url": "https://...", "logo_url": null,
+          "server": { "id": 3526, "name": "Scryde", "url": "https://...", "logo_url": null, "is_vip": true,
                       "description": "...", "likes_count": 250, "online": 1200, "max_online": 3000,
                       "opening_date": "2026-11-27", "opening_time": "21:00",
                       "attributes": [
@@ -351,10 +351,14 @@ const { data, error } = await apiClient('ru').GET('/api/v1/games/{slug}/catalog'
 
 `premium` в `placement_type` — повод выделить карточку визуально.
 
+`is_vip` (boolean, есть всегда, T-136) — у сервера, которого разместила администрация, показывайте метку «VIP» на месте логотипа, если логотипа нет (`logo_url: null`). `false` — сервер добавлен автоматическим импортом (CS2 из monitoringcs2): ни метки, ни буквы. Поле есть у серверов в `GET /games/{slug}/catalog` и `GET /games/{slug}/servers`. Не путайте с характеристикой `vip` шаблона CS2 (VIP-плагин на сервере). В админке — то же поле `is_vip` в ответе `/api/v1/admin/servers`; в запросе `POST`/`PUT` оно необязательное: без него новый сервер получает `true`, а при изменении значение не меняется.
+
 **Вид страницы игры (T-118)** выбирается по `servers_total` — числу видимых серверов игры без учёта лимитов групп:
 
 - `servers_total > 0` — каталог: группы, поиск, сортировка, фильтры;
 - `servers_total = 0` — страница «ради новостей»: H1 (`h1` из `/seo`), описание игры — блок `seo_game_{slug, «-» → «_»}` из `GET /api/v1/content-blocks` (обычный текст, абзацы через пустую строку), новости игры — `GET /api/v1/news?game={slug}` со ссылками на `/{locale}/news/{id}`. Панели поиска, сортировки и фильтров, текста о пустом каталоге и блоков групп нет, даже если группы у игры есть.
+
+С T-136 игры с серверами сообщества (Lineage 2, CS2, Minecraft, Rust, GTA V RP, World of Warcraft — у них есть шаблон характеристик) при `servers_total = 0` показывают раздел серверов с пустым списком и описанием, без новостей. Такая страница индексируется, если у игры есть описание на RU и EN; страница «ради новостей» (игра без шаблона) — как раньше, с описанием RU+EN и хотя бы одной опубликованной новостью.
 
 ### Фильтры и поиск
 

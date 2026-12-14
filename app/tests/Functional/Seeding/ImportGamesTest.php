@@ -170,13 +170,40 @@ final class ImportGamesTest extends CatalogAdminTestCase
         $this->request('GET', '/api/v1/seo/sitemap.xml');
         $xml = (string) $this->client->getResponse()->getContent();
         foreach (self::SLUGS as $slug) {
-            self::assertStringNotContainsString('/games/'.$slug.'<', $xml, 'T-118: no servers and no news loaded yet, so not indexed.');
+            self::assertStringContainsString('/en/games/'.$slug.'<', $xml, 'T-136: a server section with a description is indexed without servers and news.');
+        }
+        foreach (self::NEWS_SLUGS as $slug) {
+            self::assertStringNotContainsString('/games/'.$slug.'<', $xml, 'T-118: no news loaded yet, so not indexed.');
         }
 
         $this->request('GET', '/api/v1/seo?page=game&slug=rust', headers: ['Accept-Language' => 'en']);
         self::assertResponseIsSuccessful();
-        self::assertSame('Rust: Game News and Updates', $this->data()['meta_title']);
-        self::assertSame('noindex,follow', $this->data()['robots']);
+        self::assertSame(['Rust Servers: Catalog and Ranking', 'Rust Servers', 'index,follow'], [$this->data()['meta_title'], $this->data()['h1'], $this->data()['robots']]);
+    }
+
+    /**
+     * T-136: pages of the games with servers and of the league card do not speak about news.
+     */
+    public function testServerSectionTextsDoNotMentionNews(): void
+    {
+        $this->import(['--execute' => true]);
+
+        foreach (['poe2', ...self::SLUGS] as $slug) {
+            foreach (['ru' => 'новост', 'en' => 'news'] as $language => $word) {
+                $this->request('GET', '/api/v1/seo?page=game&slug='.$slug, headers: ['Accept-Language' => $language]);
+                self::assertResponseIsSuccessful();
+                $seo = $this->data();
+                $this->request('GET', '/api/v1/content-blocks', headers: ['Accept-Language' => $language]);
+                self::assertResponseIsSuccessful();
+                $block = array_column($this->data(), null, 'code')['seo_game_'.str_replace('-', '_', $slug)] ?? null;
+                self::assertIsArray($block, $slug);
+
+                foreach ([$seo['meta_title'], $seo['meta_description'], $seo['meta_keywords'], $seo['h1'], $block['title'], $block['content']] as $text) {
+                    self::assertIsString($text, $slug.' '.$language);
+                    self::assertStringNotContainsStringIgnoringCase($word, $text, $slug.' '.$language);
+                }
+            }
+        }
     }
 
     public function testServerCanBeAddedToEveryNewGame(): void

@@ -2133,7 +2133,7 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "servers_total = 0: show the game description and news instead of the catalog. Send a user token or the site_session cookie (optional) to get the liked flag of each server; guests get false.",
+                        "description": "servers_total = 0: the game has no visible servers; a game with servers of the community shows an empty server section, a news game its description and news (T-136). Each server has is_vip: show the VIP mark when true. Send a user token or the site_session cookie (optional) to get the liked flag of each server; guests get false.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -5659,6 +5659,12 @@
                         "default": null,
                         "minimum": 0,
                         "exclusiveMinimum": true
+                    },
+                    "is_vip": {
+                        "title": "VIP mark on the site: true for a server placed by the administration, false for an imported one (T-136). Omitted or null: true for a new server, unchanged on update.",
+                        "type": "boolean",
+                        "nullable": true,
+                        "default": null
                     }
                 },
                 "type": "object"
@@ -6935,6 +6941,7 @@
                     "attributes",
                     "custom_attributes",
                     "is_active",
+                    "is_vip",
                     "created_at",
                     "updated_at"
                 ],
@@ -6995,6 +7002,10 @@
                         }
                     },
                     "is_active": {
+                        "type": "boolean"
+                    },
+                    "is_vip": {
+                        "title": "VIP mark on the site: false for servers added by the CS2 import from monitoringcs2 (T-136).",
                         "type": "boolean"
                     },
                     "logo": {
@@ -7162,6 +7173,7 @@
                     "id",
                     "name",
                     "url",
+                    "is_vip",
                     "likes_count",
                     "online",
                     "attributes",
@@ -7180,6 +7192,10 @@
                     "logo_url": {
                         "type": "string",
                         "nullable": true
+                    },
+                    "is_vip": {
+                        "title": "Show the VIP mark: the server is placed by the administration; false for servers of the automatic CS2 import (T-136).",
+                        "type": "boolean"
                     },
                     "description": {
                         "type": "string",
@@ -7276,7 +7292,7 @@
                         "$ref": "#/components/schemas/PublicGame"
                     },
                     "servers_total": {
-                        "title": "Visible servers of the game, whatever the group limits: 0 means the page shows the game description and news instead of the catalog.",
+                        "title": "Visible servers of the game, whatever the group limits: 0 means the page shows an empty server section (a game with servers of the community, T-136) or the game description and news (a news game) instead of the catalog.",
                         "type": "integer"
                     },
                     "groups": {

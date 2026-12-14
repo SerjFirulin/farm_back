@@ -59,7 +59,7 @@ final class GameCatalogController extends ApiController
     /**
      * Game page grouped into catalog blocks.
      */
-    #[DataResponse(Catalog::class, description: 'servers_total = 0: show the game description and news instead of the catalog. Send a user token or the site_session cookie (optional) to get the liked flag of each server; guests get false.')]
+    #[DataResponse(Catalog::class, description: 'servers_total = 0: the game has no visible servers; a game with servers of the community shows an empty server section, a news game its description and news (T-136). Each server has is_vip: show the VIP mark when true. Send a user token or the site_session cookie (optional) to get the liked flag of each server; guests get false.')]
     #[Route('/{slug}/catalog', requirements: ['slug' => self::SLUG], methods: ['GET'])]
     public function catalog(string $slug, #[CurrentUser] ?AuthenticatedUser $identity = null): JsonResponse
     {

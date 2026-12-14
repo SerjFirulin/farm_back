@@ -39,20 +39,20 @@
             "logo": "poe2.png",
             "seo": {
                 "title": [
-                    "Path of Exile 2: новости и обновления игры",
-                    "Path of Exile 2: Game News and Updates"
+                    "Path of Exile 2: новая лига, дата и время старта",
+                    "Path of Exile 2: New League Start Date and Time"
                 ],
                 "description": [
-                    "Новости Path of Exile 2: лиги, патчи и анонсы Grinding Gear Games. Коротко пересказываем каждое обновление со ссылкой на источник.",
-                    "Path of Exile 2 news: leagues, patches and Grinding Gear Games announcements. Short summaries of every update with a source link."
+                    "Новая лига Path of Exile 2: дата и время старта, коротко о том, что ждёт игроков, и ссылка на официальный сайт игры.",
+                    "The new Path of Exile 2 league: start date and time, a short look at what awaits players and a link to the official game website."
                 ],
                 "h1": [
-                    "Path of Exile 2: новости игры",
-                    "Path of Exile 2 News"
+                    "Path of Exile 2: новая лига",
+                    "Path of Exile 2: New League"
                 ],
                 "keywords": [
-                    "path of exile 2 новости, poe 2, обновления path of exile 2, лига poe 2",
-                    "path of exile 2 news, poe 2 updates, poe 2 league, path of exile 2 patch notes"
+                    "path of exile 2 лига, новая лига poe 2, старт лиги poe 2, poe 2",
+                    "path of exile 2 league, new poe 2 league, poe 2 league start, poe 2"
                 ]
             },
             "description": {
@@ -61,8 +61,8 @@
                     "About Path of Exile 2"
                 ],
                 "content": [
-                    "Path of Exile 2 — бесплатный ролевой экшен новозеландской студии Grinding Gear Games. Действие происходит в Рэйкласте спустя годы после событий первой Path of Exile: изгнанник пытается остановить распространяющуюся порчу. Кампанию можно проходить в кооперативе до шести человек, а основное время занимает эндгейм и сборка билдов.\n\nИгра провела два года в раннем доступе и 11 декабря 2026 года вышла в полной версии 1.0 с завершённой кампанией и новыми классами. Контент обновляется лигами — сезонами с новой механикой, которые начинаются на свежих персонажах.\n\nЗдесь мы коротко пересказываем официальные новости Grinding Gear Games и даём ссылку на источник.",
-                    "Path of Exile 2 is a free-to-play action RPG by the New Zealand studio Grinding Gear Games. It is set in Wraeclast years after the original Path of Exile, where an exile tries to stop a spreading corruption. The campaign supports co-op for up to six players, and most of the playtime goes into the endgame and build crafting.\n\nAfter two years in Early Access, the game launched as full version 1.0 on December 11, 2026, with the finished campaign and new classes. Content is refreshed through leagues, seasons with a new mechanic that start on fresh characters.\n\nHere we briefly retell official Grinding Gear Games news and link to the source."
+                    "Path of Exile 2 — бесплатный ролевой экшен новозеландской студии Grinding Gear Games. Действие происходит в Рэйкласте спустя годы после событий первой Path of Exile: изгнанник пытается остановить распространяющуюся порчу. Кампанию можно проходить в кооперативе до шести человек, а основное время занимает эндгейм и сборка билдов.\n\nИгра провела два года в раннем доступе и 11 декабря 2026 года вышла в полной версии 1.0 с завершённой кампанией и новыми классами. Контент обновляется лигами — сезонами с новой механикой, которые начинаются на свежих персонажах.\n\nНа этой странице — карточка лиги с датой и временем старта и ссылкой на официальный сайт игры.",
+                    "Path of Exile 2 is a free-to-play action RPG by the New Zealand studio Grinding Gear Games. It is set in Wraeclast years after the original Path of Exile, where an exile tries to stop a spreading corruption. The campaign supports co-op for up to six players, and most of the playtime goes into the endgame and build crafting.\n\nAfter two years in Early Access, the game launched as full version 1.0 on December 11, 2026, with the finished campaign and new classes. Content is refreshed through leagues, seasons with a new mechanic that start on fresh characters.\n\nThis page shows the league card with its start date and time and a link to the official game website."
                 ]
             }
         },
@@ -76,20 +76,20 @@
             "logo": "minecraft.png",
             "seo": {
                 "title": [
-                    "Minecraft: новости и обновления игры",
-                    "Minecraft: Game News and Updates"
+                    "Серверы Minecraft: каталог и рейтинг",
+                    "Minecraft Servers: Catalog and Ranking"
                 ],
                 "description": [
-                    "Новости Minecraft: обновления Mojang, новые мобы, блоки и биомы. Коротко пересказываем каждое обновление и даём ссылку на источник.",
-                    "Minecraft news: Mojang updates with new mobs, blocks and biomes. Short summaries of every update with a link to the official source."
+                    "Каталог серверов Minecraft: у каждого сервера — адрес, издание, версии и режимы игры. Выбирайте сервер и голосуйте за него.",
+                    "Minecraft server catalog: each server comes with its address, edition, game versions and modes. Pick a server and vote for it."
                 ],
                 "h1": [
-                    "Minecraft: новости игры",
-                    "Minecraft News"
+                    "Серверы Minecraft",
+                    "Minecraft Servers"
                 ],
                 "keywords": [
-                    "minecraft новости, майнкрафт обновления, новая версия minecraft, обновление майнкрафт",
-                    "minecraft news, minecraft updates, new minecraft version, minecraft drop"
+                    "серверы minecraft, сервера майнкрафт, список серверов minecraft, сервера майнкрафт выживание",
+                    "minecraft servers, minecraft server list, minecraft multiplayer servers, minecraft survival servers"
                 ]
             },
             "description": {
@@ -98,8 +98,8 @@
                     "About Minecraft"
                 ],
                 "content": [
-                    "Minecraft — песочница Mojang Studios, где весь мир собран из блоков. В нём добывают ресурсы, строят, выживают по ночам и исследуют пещеры, океаны и другие измерения.\n\nУ игры два издания: Java для ПК и Bedrock для консолей, телефонов и Windows. Мультиплеер держится на огромном числе серверов сообщества с режимами от выживания до мини-игр. Mojang выпускает несколько обновлений контента в год с новыми мобами, блоками и биомами, а заранее их можно попробовать в тестовых версиях.\n\nЗдесь мы коротко пересказываем официальные новости Mojang об обновлениях Minecraft и даём ссылку на источник.",
-                    "Minecraft is a sandbox game by Mojang Studios where the whole world is made of blocks. Players gather resources, build, survive the nights and explore caves, oceans and other dimensions.\n\nThere are two editions: Java for PC and Bedrock for consoles, phones and Windows. Multiplayer thrives on a huge number of community servers with modes ranging from survival to minigames. Mojang ships several content updates a year with new mobs, blocks and biomes, and players can try them early in test versions.\n\nHere we briefly retell Mojang's official news about Minecraft updates and link to the source."
+                    "Minecraft — песочница Mojang Studios, где весь мир собран из блоков. В нём добывают ресурсы, строят, выживают по ночам и исследуют пещеры, океаны и другие измерения.\n\nУ игры два издания: Java для ПК и Bedrock для консолей, телефонов и Windows. Мультиплеер держится на огромном числе серверов сообщества с режимами от выживания до мини-игр. Mojang выпускает несколько обновлений контента в год с новыми мобами, блоками и биомами, а заранее их можно попробовать в тестовых версиях.\n\nЭтот раздел — каталог серверов Minecraft: у каждого сервера указаны адрес, издание и версии игры.",
+                    "Minecraft is a sandbox game by Mojang Studios where the whole world is made of blocks. Players gather resources, build, survive the nights and explore caves, oceans and other dimensions.\n\nThere are two editions: Java for PC and Bedrock for consoles, phones and Windows. Multiplayer thrives on a huge number of community servers with modes ranging from survival to minigames. Mojang ships several content updates a year with new mobs, blocks and biomes, and players can try them early in test versions.\n\nThis section is a catalog of Minecraft servers, each listed with its address, edition and game versions."
                 ]
             },
             "template": {
@@ -291,20 +291,20 @@
             "logo": "gta-v-rp.png",
             "seo": {
                 "title": [
-                    "GTA V RP: новости и обновления игры",
-                    "GTA V RP: Game News and Updates"
+                    "Серверы GTA V RP: каталог и рейтинг",
+                    "GTA V RP Servers: Catalog and Ranking"
                 ],
                 "description": [
-                    "Новости GTA V RP: FiveM, ролевые проекты и анонсы Rockstar Games. Коротко пересказываем главное и даём ссылку на официальный источник.",
-                    "GTA V RP news: FiveM, roleplay projects and Rockstar Games announcements. Short summaries with a link to the official source."
+                    "Каталог серверов GTA V RP: у каждого сервера — платформа, уровень отыгрыша, голосовой чат и белый список. Выбирайте сервер и голосуйте за него.",
+                    "GTA V RP server catalog: each server comes with its platform, roleplay level, voice chat and whitelist. Pick a server and vote for it."
                 ],
                 "h1": [
-                    "GTA V RP: новости игры",
-                    "GTA V RP News"
+                    "Серверы GTA V RP",
+                    "GTA V RP Servers"
                 ],
                 "keywords": [
-                    "gta v rp новости, гта 5 рп, fivem новости, ролевая игра gta 5",
-                    "gta v rp news, gta 5 roleplay, fivem news, gta rp updates"
+                    "серверы gta v rp, сервера гта 5 рп, рп сервера gta 5, сервера fivem",
+                    "gta v rp servers, gta 5 roleplay servers, fivem servers, gta rp server list"
                 ]
             },
             "description": {
@@ -313,8 +313,8 @@
                     "About GTA V RP"
                 ],
                 "content": [
-                    "GTA V RP — ролевая игра на основе Grand Theft Auto V от Rockstar Games. На отдельных серверах игроки живут жизнью жителей Лос-Сантоса: работают, открывают бизнес, служат в полиции или скорой помощи, вступают во фракции и соблюдают правила отыгрыша.\n\nВ 2026 году платформы alt:V и RAGE:MP закрылись по требованию Take-Two, и главной площадкой ролевых серверов остался FiveM, который принадлежит Rockstar. Часть крупных проектов перешла на собственные лаунчеры. Рядом с RP-сценой идут новости самой серии: в ноябре 2026 года вышла GTA VI.\n\nЗдесь мы пересказываем официальные новости Rockstar и FiveM, которые касаются ролевой игры, со ссылкой на источник.",
-                    "GTA V RP is roleplay built on Grand Theft Auto V by Rockstar Games. On dedicated servers players live the lives of Los Santos residents: they take jobs, run businesses, serve in the police or the ambulance service, join factions and follow roleplay rules.\n\nIn 2026 the alt:V and RAGE:MP platforms shut down at Take-Two's request, leaving FiveM, owned by Rockstar, as the main home of roleplay servers. Some large projects moved to their own launchers. The series itself keeps making news as well: GTA VI came out in November 2026.\n\nHere we retell official Rockstar and FiveM news relevant to roleplay, with a link to the source."
+                    "GTA V RP — ролевая игра на основе Grand Theft Auto V от Rockstar Games. На отдельных серверах игроки живут жизнью жителей Лос-Сантоса: работают, открывают бизнес, служат в полиции или скорой помощи, вступают во фракции и соблюдают правила отыгрыша.\n\nВ 2026 году платформы alt:V и RAGE:MP закрылись по требованию Take-Two, и главной площадкой ролевых серверов остался FiveM, который принадлежит Rockstar. Часть крупных проектов перешла на собственные лаунчеры. Сама серия тоже движется дальше: в ноябре 2026 года вышла GTA VI.\n\nЭтот раздел — каталог ролевых серверов GTA V: у каждого сервера указаны платформа, уровень отыгрыша и голосовой чат.",
+                    "GTA V RP is roleplay built on Grand Theft Auto V by Rockstar Games. On dedicated servers players live the lives of Los Santos residents: they take jobs, run businesses, serve in the police or the ambulance service, join factions and follow roleplay rules.\n\nIn 2026 the alt:V and RAGE:MP platforms shut down at Take-Two's request, leaving FiveM, owned by Rockstar, as the main home of roleplay servers. Some large projects moved to their own launchers. The series itself moves on as well: GTA VI came out in November 2026.\n\nThis section is a catalog of GTA V roleplay servers, each listed with its platform, roleplay level and voice chat."
                 ]
             },
             "template": {
@@ -457,20 +457,20 @@
             "logo": "rust.png",
             "seo": {
                 "title": [
-                    "Rust: новости и обновления игры",
-                    "Rust: Game News and Updates"
+                    "Серверы Rust: каталог и рейтинг",
+                    "Rust Servers: Catalog and Ranking"
                 ],
                 "description": [
-                    "Новости Rust: ежемесячные обновления Facepunch, вайпы, новое оружие и механики. Коротко пересказываем каждый патч со ссылкой на источник.",
-                    "Rust news: monthly Facepunch updates, wipes, new weapons and mechanics. Short summaries of every patch with a link to the official source."
+                    "Каталог серверов Rust: у каждого сервера — адрес, тип, рейты, размер команды и график вайпов. Выбирайте сервер и голосуйте за него.",
+                    "Rust server catalog: each server comes with its address, type, rates, team size and wipe schedule. Pick a server and vote for it."
                 ],
                 "h1": [
-                    "Rust: новости игры",
-                    "Rust News"
+                    "Серверы Rust",
+                    "Rust Servers"
                 ],
                 "keywords": [
-                    "rust новости, раст обновление, вайп rust, патч rust",
-                    "rust news, rust update, rust force wipe, rust patch notes"
+                    "серверы rust, сервера раст, список серверов rust, вайп серверов rust",
+                    "rust servers, rust server list, rust community servers, rust wipe schedule"
                 ]
             },
             "description": {
@@ -479,8 +479,8 @@
                     "About Rust"
                 ],
                 "content": [
-                    "Rust — многопользовательская игра на выживание от британской студии Facepunch Studios. Игрок появляется на острове почти без вещей, добывает ресурсы, строит и укрепляет базу, объединяется с другими или совершает рейды на чужие дома.\n\nМир периодически полностью обнуляется — это называется вайпом, и после него все начинают заново. Обновления выходят раз в месяц, в первый четверг, вместе с обязательным вайпом. На ПК игра существует с 2013 года, а в 2026 году получила морское обновление с собственными кораблями, систему кланов, животноводство и татуировки.\n\nЗдесь мы пересказываем официальные новости Facepunch со ссылкой на источник.",
-                    "Rust is a multiplayer survival game by the British studio Facepunch Studios. Players wash up on an island with almost nothing, gather resources, build and fortify a base, team up with others or raid other people's homes.\n\nThe world is regularly reset in what is called a wipe, after which everyone starts over. Updates arrive monthly on the first Thursday together with the forced wipe. Rust has been on PC since 2013, and in 2026 it gained a naval update with player-built boats, a clan system, animal husbandry and tattoos.\n\nHere we retell official Facepunch news with a link to the source."
+                    "Rust — многопользовательская игра на выживание от британской студии Facepunch Studios. Игрок появляется на острове почти без вещей, добывает ресурсы, строит и укрепляет базу, объединяется с другими или совершает рейды на чужие дома.\n\nМир периодически полностью обнуляется — это называется вайпом, и после него все начинают заново. Обновления выходят раз в месяц, в первый четверг, вместе с обязательным вайпом. На ПК игра существует с 2013 года, а в 2026 году получила морское обновление с собственными кораблями, систему кланов, животноводство и татуировки.\n\nЭтот раздел — каталог серверов Rust: у каждого сервера указаны адрес, рейты и график вайпов.",
+                    "Rust is a multiplayer survival game by the British studio Facepunch Studios. Players wash up on an island with almost nothing, gather resources, build and fortify a base, team up with others or raid other people's homes.\n\nThe world is regularly reset in what is called a wipe, after which everyone starts over. Updates arrive monthly on the first Thursday together with the forced wipe. Rust has been on PC since 2013, and in 2026 it gained a naval update with player-built boats, a clan system, animal husbandry and tattoos.\n\nThis section is a catalog of Rust servers, each listed with its address, rates and wipe schedule."
                 ]
             },
             "template": {
@@ -739,8 +739,8 @@
                     "About Counter-Strike 2"
                 ],
                 "content": [
-                    "Counter-Strike 2 — бесплатный командный шутер Valve, преемник CS:GO, вышедший в 2023 году. Две команды, террористы и спецназ, играют раунды на картах вроде Mirage, Dust II и Inferno: закладывают бомбу или обезвреживают её.\n\nКроме официального матчмейкинга, у игры большая сцена серверов сообщества с собственными режимами: паблик, DM, AWP, Retake, Surf, Bhop, KZ, зомби и Jail. Valve регулярно выпускает обновления с картами и исправлениями, а дважды в год проходят турниры-мейджоры.\n\nНа этой странице собраны серверы сообщества с режимом и адресом подключения. Новости игры пересказываем со ссылкой на официальный источник.",
-                    "Counter-Strike 2 is a free-to-play team shooter by Valve, the successor to CS:GO, released in 2023. Two teams, terrorists and counter-terrorists, play rounds on maps such as Mirage, Dust II and Inferno, planting or defusing the bomb.\n\nBeyond official matchmaking, the game has a large community server scene with its own modes: public, DM, AWP, Retake, Surf, Bhop, KZ, zombie and Jail. Valve ships regular updates with maps and fixes, and two Major tournaments are held each year.\n\nThis page lists community servers with their mode and connection address. Game news is retold with a link to the official source."
+                    "Counter-Strike 2 — бесплатный командный шутер Valve, преемник CS:GO, вышедший в 2023 году. Две команды, террористы и спецназ, играют раунды на картах вроде Mirage, Dust II и Inferno: закладывают бомбу или обезвреживают её.\n\nКроме официального матчмейкинга, у игры большая сцена серверов сообщества с собственными режимами: паблик, DM, AWP, Retake, Surf, Bhop, KZ, зомби и Jail. Valve регулярно выпускает обновления с картами и исправлениями, а дважды в год проходят турниры-мейджоры.\n\nНа этой странице собраны серверы сообщества с режимом и адресом подключения.",
+                    "Counter-Strike 2 is a free-to-play team shooter by Valve, the successor to CS:GO, released in 2023. Two teams, terrorists and counter-terrorists, play rounds on maps such as Mirage, Dust II and Inferno, planting or defusing the bomb.\n\nBeyond official matchmaking, the game has a large community server scene with its own modes: public, DM, AWP, Retake, Surf, Bhop, KZ, zombie and Jail. Valve ships regular updates with maps and fixes, and two Major tournaments are held each year.\n\nThis page lists community servers with their mode and connection address."
                 ]
             },
             "template": {
@@ -972,20 +972,20 @@
             "logo": "world-of-warcraft.png",
             "seo": {
                 "title": [
-                    "World of Warcraft: новости и обновления игры",
-                    "World of Warcraft: Game News and Updates"
+                    "Серверы World of Warcraft: каталог и рейтинг",
+                    "World of Warcraft Servers: Catalog and Ranking"
                 ],
                 "description": [
-                    "Новости World of Warcraft: дополнения, патчи и сезоны Blizzard. Коротко пересказываем каждое обновление и даём ссылку на официальный источник.",
-                    "World of Warcraft news: expansions, patches and seasons from Blizzard. Short summaries of every update with a link to the official source."
+                    "Каталог серверов World of Warcraft: у каждого сервера — дополнение, рейты, тип реалма и язык. Выбирайте сервер и голосуйте за него.",
+                    "World of Warcraft server catalog: each server comes with its expansion, rates, realm type and language. Pick a server and vote for it."
                 ],
                 "h1": [
-                    "World of Warcraft: новости игры",
-                    "World of Warcraft News"
+                    "Серверы World of Warcraft",
+                    "World of Warcraft Servers"
                 ],
                 "keywords": [
-                    "world of warcraft новости, wow обновления, дополнение wow, патч wow",
-                    "world of warcraft news, wow updates, wow expansion, wow patch notes"
+                    "серверы world of warcraft, сервера wow, список серверов wow, сервера wow wotlk",
+                    "world of warcraft servers, wow server list, wow private servers, wow wotlk servers"
                 ]
             },
             "description": {
@@ -994,8 +994,8 @@
                     "About World of Warcraft"
                 ],
                 "content": [
-                    "World of Warcraft — MMORPG Blizzard Entertainment, которая работает с 2004 года. Игроки выбирают сторону Альянса или Орды, расу и класс, проходят сюжет дополнений, подземелья и рейды, сражаются на аренах и полях боя.\n\nРаз в несколько лет выходит крупное дополнение с новыми зонами и повышением максимального уровня: в марте 2026 года вышло Midnight с Луносветом и расой харанир. Между дополнениями появляются сюжетные патчи и новые сезоны рейдов и эпохальных подземелий. Отдельно Blizzard развивает классические версии игры.\n\nЗдесь мы пересказываем официальные новости Blizzard о World of Warcraft со ссылкой на источник.",
-                    "World of Warcraft is an MMORPG by Blizzard Entertainment that has been running since 2004. Players choose the Alliance or the Horde, a race and a class, follow the story of each expansion, clear dungeons and raids and fight in arenas and battlegrounds.\n\nEvery few years a major expansion adds new zones and raises the level cap: Midnight arrived in March 2026 with Silvermoon and the Haranir race. Between expansions come story patches and new seasons of raids and Mythic+ dungeons. Blizzard also maintains classic versions of the game.\n\nHere we retell Blizzard's official World of Warcraft news with a link to the source."
+                    "World of Warcraft — MMORPG Blizzard Entertainment, которая работает с 2004 года. Игроки выбирают сторону Альянса или Орды, расу и класс, проходят сюжет дополнений, подземелья и рейды, сражаются на аренах и полях боя.\n\nРаз в несколько лет выходит крупное дополнение с новыми зонами и повышением максимального уровня: в марте 2026 года вышло Midnight с Луносветом и расой харанир. Между дополнениями появляются сюжетные патчи и новые сезоны рейдов и эпохальных подземелий. Отдельно Blizzard развивает классические версии игры.\n\nЭтот раздел — каталог серверов World of Warcraft: у каждого сервера указаны дополнение, рейты и тип реалма.",
+                    "World of Warcraft is an MMORPG by Blizzard Entertainment that has been running since 2004. Players choose the Alliance or the Horde, a race and a class, follow the story of each expansion, clear dungeons and raids and fight in arenas and battlegrounds.\n\nEvery few years a major expansion adds new zones and raises the level cap: Midnight arrived in March 2026 with Silvermoon and the Haranir race. Between expansions come story patches and new seasons of raids and Mythic+ dungeons. Blizzard also maintains classic versions of the game.\n\nThis section is a catalog of World of Warcraft servers, each listed with its expansion, rates and realm type."
                 ]
             },
             "template": {

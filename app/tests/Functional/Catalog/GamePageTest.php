@@ -6,6 +6,7 @@ namespace App\Tests\Functional\Catalog;
 
 /**
  * T-118: what a game page is built from — servers_total, filters of the visible servers, news of the game, indexing.
+ * T-136: a game with a template is indexed with a description alone.
  */
 final class GamePageTest extends CatalogAdminTestCase
 {
@@ -158,6 +159,25 @@ final class GamePageTest extends CatalogAdminTestCase
 
         $this->place($this->server($gameId, 'Server'), $this->group($gameId, 'new'));
         $this->assertIndexed('minecraft', true);
+    }
+
+    /**
+     * T-136: a game with servers of the community shows an empty server section and its description instead of news.
+     */
+    public function testGameWithATemplateIsIndexedWithADescriptionAndNoNews(): void
+    {
+        $gameId = $this->createGame('rust');
+        $templateId = $this->template($gameId);
+        $blockId = $this->description('rust', ['ru' => self::DESCRIPTION_RU]);
+        $this->assertIndexed('rust', false, 'The description has no English text.');
+
+        $this->admin('PUT', '/api/v1/admin/content-blocks/'.$blockId, ['code' => 'seo_game_rust', 'content' => ['ru' => self::DESCRIPTION_RU, 'en' => self::DESCRIPTION_EN]]);
+        self::assertResponseIsSuccessful();
+        $this->assertIndexed('rust', true, 'No servers and no news: the description is enough.');
+
+        $this->admin('DELETE', '/api/v1/admin/attribute-templates/'.$templateId);
+        self::assertResponseStatusCodeSame(204);
+        $this->assertIndexed('rust', false, 'Without a template the game is a news game again, and it has no news.');
     }
 
     public function testSitemapDateOfAGameIsItsLatestNewsChange(): void
