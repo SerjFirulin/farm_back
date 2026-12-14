@@ -100,9 +100,11 @@
                 "fields": [
                     {"key": "ip", "type": "text", "label": ["Адрес сервера", "Server address"], "required": true},
                     {"key": "type", "type": "select", "label": ["Тип сервера", "Server type"], "filterable": true, "options": [
-                        ["official", "Официальный", "Official"], ["community", "Community", "Community"], ["modded", "Модовый", "Modded"]
+                        ["community", "Community", "Community"], ["modded", "Модовый", "Modded"]
                     ]},
-                    {"key": "rates", "type": "text", "label": ["Рейты", "Rates"]},
+                    {"key": "rates", "type": "select", "label": ["Рейты", "Rates"], "filterable": true, "options": [
+                        ["vanilla", "Vanilla", "Vanilla"], ["x2", "x2", "x2"], ["x3", "x3", "x3"], ["x5", "x5", "x5"], ["x10", "x10", "x10"], ["x100plus", "x100 и выше", "x100+"]
+                    ]},
                     {"key": "team_limit", "type": "select", "label": ["Размер команды", "Team limit"], "filterable": true, "options": [
                         ["solo", "Соло", "Solo"], ["duo", "Дуо", "Duo"], ["trio", "Трио", "Trio"], ["quad", "Квад", "Quad"], ["unlimited", "Без лимита", "No limit"]
                     ]},
@@ -142,18 +144,20 @@
                 "name": "CS2: сервер",
                 "fields": [
                     {"key": "ip", "type": "text", "label": ["Адрес сервера", "Server address"], "required": true},
-                    {"key": "mode", "type": "multi_select", "label": ["Режимы", "Modes"], "filterable": true, "options": [
-                        ["public", "Паблик", "Public"], ["dm", "DM", "DM"], ["awp", "AWP", "AWP"], ["retake", "Retake", "Retake"], ["surf", "Surf", "Surf"], ["bhop", "Bhop", "Bhop"],
-                        ["kz", "KZ", "KZ"], ["zombie", "Zombie", "Zombie"], ["jail", "Jail", "Jail"], ["5v5", "5v5", "5v5"], ["aim", "Аим", "Aim"]
+                    {"key": "mode", "type": "multi_select", "label": ["Режим", "Mode"], "filterable": true, "options": [
+                        ["public", "Паблик", "Public"], ["bhop", "Bhop", "Bhop"], ["awp", "AWP", "AWP"], ["dm", "Deathmatch", "Deathmatch"], ["retake", "Retake", "Retake"],
+                        ["surf", "Surf", "Surf"], ["zombie", "Zombie", "Zombie"], ["jail", "JailBreak", "JailBreak"], ["5v5", "5x5", "5x5"], ["duels", "Дуэли", "Duels"],
+                        ["minigame", "Мини-игры", "Minigames"], ["hvh", "HvH", "HvH"], ["random-skills", "Случайные умения", "Random Skills"],
+                        ["random-models", "Случайные модели", "Random Models"], ["wallhack", "Wallhack", "Wallhack"], ["wars", "WARS", "WARS"], ["maniac", "Маньяк", "Maniac"],
+                        ["warcraft", "Warcraft", "Warcraft"]
                     ]},
-                    {"key": "tickrate", "type": "select", "label": ["Тикрейт", "Tickrate"], "filterable": true, "options": [
-                        ["64", "64", "64"], ["128", "128", "128"]
+                    {"key": "country", "type": "select", "label": ["Страна", "Country"], "filterable": true, "options": [
+                        ["ru", "Россия", "Russia"], ["ua", "Украина", "Ukraine"], ["kz", "Казахстан", "Kazakhstan"], ["by", "Беларусь", "Belarus"], ["de", "Германия", "Germany"],
+                        ["lt", "Литва", "Lithuania"], ["ge", "Грузия", "Georgia"], ["es", "Испания", "Spain"], ["rs", "Сербия", "Serbia"], ["fi", "Финляндия", "Finland"],
+                        ["us", "Соединенные Штаты", "United States"], ["bg", "Болгария", "Bulgaria"]
                     ]},
-                    {"key": "map", "type": "text", "label": ["Карта", "Map"]},
                     {"key": "slots", "type": "number", "label": ["Слоты", "Slots"]},
-                    {"key": "region", "type": "select", "label": ["Регион", "Region"], "filterable": true, "options": [
-                        ["eu", "EU", "EU"], ["ru", "RU", "RU"], ["na", "NA", "NA"], ["asia", "Asia", "Asia"]
-                    ]},
+                    {"key": "map", "type": "text", "label": ["Карта", "Map"]},
                     {"key": "skins", "type": "boolean", "label": ["Плагин скинов", "Skins plugin"]},
                     {"key": "vip", "type": "boolean", "label": ["VIP", "VIP"]}
                 ]
@@ -182,7 +186,9 @@
                         ["classic", "Classic", "Classic"], ["tbc", "The Burning Crusade", "The Burning Crusade"], ["wotlk", "Wrath of the Lich King (3.3.5)", "Wrath of the Lich King (3.3.5)"],
                         ["cataclysm", "Cataclysm", "Cataclysm"], ["mop", "Mists of Pandaria", "Mists of Pandaria"], ["legion", "Legion", "Legion"]
                     ]},
-                    {"key": "rates", "type": "text", "label": ["Рейты", "Rates"]},
+                    {"key": "rates", "type": "select", "label": ["Рейты", "Rates"], "filterable": true, "options": [
+                        ["x1", "x1", "x1"], ["x3", "x3", "x3"], ["x5", "x5", "x5"], ["x10", "x10", "x10"], ["x100", "x100", "x100"], ["fun", "Fun", "Fun"]
+                    ]},
                     {"key": "realm_type", "type": "multi_select", "label": ["Тип реалма", "Realm type"], "filterable": true, "options": [
                         ["pvp", "PvP", "PvP"], ["pve", "PvE", "PvE"], ["rp", "RP", "RP"], ["fun", "Fun", "Fun"], ["seasonal", "Сезонный", "Seasonal"]
                     ]},

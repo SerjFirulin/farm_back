@@ -40,6 +40,11 @@ final readonly class DoctrineContentBlockRepository implements ContentBlockRepos
         return $this->entityManager->find(ContentBlock::class, $id);
     }
 
+    public function findByCode(string $code): ?ContentBlock
+    {
+        return $this->entityManager->getRepository(ContentBlock::class)->findOneBy(['code' => $code]);
+    }
+
     public function active(): array
     {
         return $this->ordered()->andWhere('b.active = true')->getQuery()->getResult();

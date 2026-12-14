@@ -20,6 +20,8 @@ interface ContentBlockRepository
 
     public function findById(int $id): ?ContentBlock;
 
+    public function findByCode(string $code): ?ContentBlock;
+
     /**
      * @return list<ContentBlock> active blocks ordered by position, then code
      */

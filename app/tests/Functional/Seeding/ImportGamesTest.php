@@ -92,11 +92,16 @@ final class ImportGamesTest extends CatalogAdminTestCase
         self::assertCount(8, $this->fields('minecraft'));
         self::assertCount(8, $this->fields('gta-v-rp'));
         self::assertCount(11, $this->fields('rust'));
-        self::assertCount(8, $this->fields('cs2'));
+        self::assertCount(7, $this->fields('cs2'));
         self::assertCount(6, $this->fields('world-of-warcraft'));
         self::assertNotContains('ip', array_column($this->fields('gta-v-rp'), 'key'));
         self::assertNotContains('ip', array_column($this->fields('world-of-warcraft'), 'key'));
         self::assertSame(['classic', 'tbc', 'wotlk', 'cataclysm', 'mop', 'legion'], array_column($this->field('world-of-warcraft', 'expansion')['options'], 'value'));
+        self::assertSame(['ip', 'mode', 'country', 'slots', 'map', 'skins', 'vip'], array_column($this->fields('cs2'), 'key'), 'T-118: fields of the monitoringcs2.com API.');
+        self::assertNotContains('official', array_column($this->field('rust', 'type')['options'], 'value'));
+        foreach (['rust', 'world-of-warcraft'] as $slug) {
+            self::assertSame(['select', true], [$this->field($slug, 'rates')['type'], $this->field($slug, 'rates')['filterable']], $slug);
+        }
     }
 
     public function testRepeatedRunChangesNothing(): void
@@ -176,8 +181,8 @@ final class ImportGamesTest extends CatalogAdminTestCase
             'minecraft' => [['key' => 'ip', 'value' => ['ru' => 'play.example.com']], ['key' => 'edition', 'value' => 'java'], ['key' => 'version', 'value' => ['1-20-x', '1-21-x']], ['key' => 'license', 'value' => true]],
             'gta-v-rp' => [['key' => 'platform', 'value' => 'ragemp'], ['key' => 'min_age', 'value' => 18], ['key' => 'economy', 'value' => ['business']], ['key' => 'voice', 'value' => true]],
             'rust' => [['key' => 'ip', 'value' => ['ru' => '127.0.0.1:28015']], ['key' => 'region', 'value' => 'eu'], ['key' => 'last_wipe', 'value' => '2026-12-01'], ['key' => 'pve', 'value' => false]],
-            'cs2' => [['key' => 'ip', 'value' => ['ru' => '127.0.0.1:27015']], ['key' => 'mode', 'value' => ['5v5', 'public']], ['key' => 'tickrate', 'value' => '128'], ['key' => 'slots', 'value' => 32]],
-            'world-of-warcraft' => [['key' => 'expansion', 'value' => 'wotlk'], ['key' => 'rates', 'value' => ['ru' => 'x5']], ['key' => 'realm_type', 'value' => ['pvp', 'seasonal']], ['key' => 'free', 'value' => true]],
+            'cs2' => [['key' => 'ip', 'value' => ['ru' => '127.0.0.1:27015']], ['key' => 'mode', 'value' => ['5v5', 'public']], ['key' => 'country', 'value' => 'ru'], ['key' => 'slots', 'value' => 32]],
+            'world-of-warcraft' => [['key' => 'expansion', 'value' => 'wotlk'], ['key' => 'rates', 'value' => 'x5'], ['key' => 'realm_type', 'value' => ['pvp', 'seasonal']], ['key' => 'free', 'value' => true]],
         ];
 
         foreach ($servers as $slug => $attributes) {
@@ -220,7 +225,7 @@ final class ImportGamesTest extends CatalogAdminTestCase
         (new Filesystem())->remove($directory);
 
         self::assertSame(1, $tester->getStatusCode());
-        self::assertStringContainsString('must not be changed', $tester->getDisplay());
+        self::assertStringContainsString('its template must not be changed', $tester->getDisplay());
         self::assertSame(2, $this->rows('games'));
     }
 
