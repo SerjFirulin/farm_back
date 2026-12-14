@@ -98,6 +98,11 @@ final class PublicCatalogCacheTest extends TestCase
                 return [];
             }
 
+            public function lastVisibleServerChange(Game $game, \DateTimeImmutable $now, ?AttributeFilter $filter = null): ?\DateTimeImmutable
+            {
+                return null;
+            }
+
             public function templates(Game $game): array
             {
                 return [];

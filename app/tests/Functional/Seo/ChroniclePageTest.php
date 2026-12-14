@@ -189,13 +189,14 @@ final class ChroniclePageTest extends CatalogAdminTestCase
         self::assertSame($alternates, $english['alternates']);
     }
 
-    public function testImageFallsBackToGameLogoThenSiteImage(): void
+    public function testImageIsManualOneOrSiteImageButNeverGameLogo(): void
     {
         $this->placedServer('Scryde', 'interlude');
         $siteImage = $this->createMediaFile();
         $logo = $this->createMediaFile('image/png', 256, 256);
+        $cover = $this->createMediaFile('image/jpeg', 1600, 840);
         $siteImageUrl = $this->mediaUrl($siteImage);
-        $logoUrl = $this->mediaUrl($logo);
+        $coverUrl = $this->mediaUrl($cover);
 
         $this->request('PUT', '/api/v1/admin/settings', ['site_url' => 'https://example.com', 'og_image_id' => $siteImage], $this->administratorToken('owner@example.com'));
         self::assertResponseIsSuccessful();
@@ -205,7 +206,18 @@ final class ChroniclePageTest extends CatalogAdminTestCase
 
         $this->admin('PUT', '/api/v1/admin/games/'.$this->gameId, ['slug' => 'lineage-2', 'name' => ['ru' => 'Lineage 2', 'en' => 'Lineage 2'], 'logo_id' => $logo]);
         self::assertResponseIsSuccessful();
-        self::assertSame($logoUrl, $this->seo('interlude')['og_image_url']);
+
+        foreach ([$this->seo('interlude'), $this->gameSeo()] as $page) {
+            self::assertSame([$siteImageUrl, 1200, 630], [$page['og_image_url'], $page['og_image_width'], $page['og_image_height']], 'T-124: the game logo is not used.');
+        }
+
+        $this->saveSeo('interlude', ['og_image_id' => $cover]);
+        $this->admin('PUT', '/api/v1/admin/seo', ['page' => 'game', 'game_id' => $this->gameId, 'og_image_id' => $cover]);
+        self::assertResponseIsSuccessful();
+
+        foreach ([$this->seo('interlude'), $this->gameSeo()] as $page) {
+            self::assertSame([$coverUrl, 1600, 840], [$page['og_image_url'], $page['og_image_width'], $page['og_image_height']], 'The own image of the page wins.');
+        }
     }
 
     public function testSecondListPage(): void
@@ -283,23 +295,69 @@ final class ChroniclePageTest extends CatalogAdminTestCase
 
         $xml = $this->sitemap();
         self::assertNotFalse(simplexml_load_string($xml));
+        $today = (new \DateTimeImmutable())->format('Y-m-d');
 
         foreach (['ru', 'en'] as $locale) {
             self::assertStringContainsString(
                 "  <url>\n"
                 ."    <loc>https://example.com/$locale/games/lineage-2/interlude</loc>\n"
+                ."    <lastmod>$today</lastmod>\n"
                 ."    <xhtml:link rel=\"alternate\" hreflang=\"ru\" href=\"https://example.com/ru/games/lineage-2/interlude\"/>\n"
                 ."    <xhtml:link rel=\"alternate\" hreflang=\"en\" href=\"https://example.com/en/games/lineage-2/interlude\"/>\n"
                 ."    <xhtml:link rel=\"alternate\" hreflang=\"x-default\" href=\"https://example.com/ru/games/lineage-2/interlude\"/>\n"
                 ."  </url>\n",
                 $xml,
-                'There is no lastmod: the date of list changes is not stored.',
+                'T-124: lastmod is the latest change of the visible servers of the chronicle.',
             );
         }
 
         self::assertStringNotContainsString('high-five', $xml);
         self::assertStringNotContainsString('chronicles=', $xml);
         self::assertStringNotContainsString('?page=', $xml);
+    }
+
+    public function testSitemapDatesAreLatestChangesOfVisibleServers(): void
+    {
+        $interlude = $this->placedServer('Interlude', 'interlude');
+        $highFive = $this->placedServer('High Five', 'high-five');
+        $hidden = $this->server('Without placement', 'interlude');
+        $ended = $this->placedServer('Ended', 'interlude');
+        $this->connection()->executeStatement("UPDATE games SET updated_at = '2026-01-01 00:00:00'");
+        $this->connection()->executeStatement("UPDATE placements SET starts_at = '2026-01-01 00:00:00', updated_at = '2026-01-01 00:00:00'");
+        $this->connection()->executeStatement("UPDATE servers SET updated_at = '2026-01-02 00:00:00'");
+        $this->setServerChange($interlude['server'], '2026-01-05');
+        $this->setServerChange($hidden, '2026-03-01');
+        $this->setServerChange($ended['server'], '2026-03-01');
+        $this->connection()->executeStatement("UPDATE placements SET expires_at = '2026-01-03 00:00:00' WHERE id = ?", [$ended['placement']]);
+
+        self::assertSame(
+            ['/games/lineage-2' => '2026-01-05', '/games/lineage-2/high-five' => '2026-01-02', '/games/lineage-2/interlude' => '2026-01-05'],
+            $this->sitemapDates(),
+            'Only servers shown in the catalog count; the game page takes all of them.',
+        );
+
+        $this->connection()->executeStatement("UPDATE placements SET starts_at = '2026-01-10 00:00:00' WHERE id = ?", [$highFive['placement']]);
+        self::assertSame(
+            ['/games/lineage-2' => '2026-01-10', '/games/lineage-2/high-five' => '2026-01-10', '/games/lineage-2/interlude' => '2026-01-05'],
+            $this->sitemapDates(),
+            'A placement starting by date is a change of the page.',
+        );
+
+        $this->connection()->executeStatement("UPDATE placements SET updated_at = '2026-01-12 00:00:00' WHERE id = ?", [$interlude['placement']]);
+        self::assertSame('2026-01-12', $this->sitemapDates()['/games/lineage-2/interlude'] ?? null, 'An edited placement is a change of the page.');
+
+        $this->saveSeo('interlude', ['text' => ['ru' => 'Текст']]);
+        $today = (new \DateTimeImmutable())->format('Y-m-d');
+        self::assertSame(
+            ['/games/lineage-2' => '2026-01-12', '/games/lineage-2/high-five' => '2026-01-10', '/games/lineage-2/interlude' => $today],
+            $this->sitemapDates(),
+            'The own SEO and text of the chronicle page count for it only.',
+        );
+
+        $this->admin('PUT', '/api/v1/admin/servers/'.$highFive['server'], $this->serverBody('High Five', 'high-five', 0));
+        self::assertResponseIsSuccessful();
+        $dates = $this->sitemapDates();
+        self::assertSame([$today, $today], [$dates['/games/lineage-2'] ?? null, $dates['/games/lineage-2/high-five'] ?? null], 'An edited server is a change of the page.');
     }
 
     public function testFilteredGamePageSeoIsUnchanged(): void
@@ -664,6 +722,47 @@ final class ChroniclePageTest extends CatalogAdminTestCase
         return $this->data();
     }
 
+    private function setServerChange(int $serverId, string $date): void
+    {
+        $this->connection()->executeStatement('UPDATE servers SET updated_at = ? WHERE id = ?', [$date.' 00:00:00', $serverId]);
+    }
+
+    private function clearCache(): void
+    {
+        static::getContainer()->get('app.tagged_cache')->clear();
+    }
+
+    /**
+     * lastmod of the Russian game and chronicle pages in the sitemap; the cache is cleared first.
+     *
+     * @phpstan-impure
+     *
+     * @return array<string, string> path => date
+     */
+    private function sitemapDates(): array
+    {
+        $this->clearCache();
+        preg_match_all('#<loc>https://example\.com/ru(/games/[^<]+)</loc>\n    <lastmod>([0-9-]+)</lastmod>#', $this->sitemap(), $matches, \PREG_SET_ORDER);
+        $dates = [];
+
+        foreach ($matches as [, $path, $date]) {
+            $dates[$path] = $date;
+        }
+
+        return $dates;
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    private function gameSeo(): array
+    {
+        $this->request('GET', '/api/v1/seo?page=game&slug=lineage-2');
+        self::assertResponseIsSuccessful();
+
+        return $this->data();
+    }
+
     private function sitemap(): string
     {
         $this->request('GET', '/api/v1/seo/sitemap.xml');
@@ -674,23 +773,24 @@ final class ChroniclePageTest extends CatalogAdminTestCase
 
     /**
      * Some changes do not alter every cached response, so the game is changed directly in the database:
-     * the new name and date become visible only after the cache is reset.
+     * the new name and date become visible only after the cache is reset. The date is in the future, otherwise
+     * the later change of the visible servers would hide it in the game lastmod (T-124).
      */
     private function changeGameBehindCache(): void
     {
         $this->sitemap();
         $this->connection()->executeStatement(
-            "UPDATE games SET name = '{\"ru\": \"Changed\"}', updated_at = '2001-02-03 00:00:00' WHERE id = ?",
+            "UPDATE games SET name = '{\"ru\": \"Changed\"}', updated_at = '2101-02-03 00:00:00' WHERE id = ?",
             [$this->gameId],
         );
-        self::assertStringNotContainsString('<lastmod>2001-02-03</lastmod>', $this->sitemap(), 'The sitemap is cached.');
+        self::assertStringNotContainsString('<lastmod>2101-02-03</lastmod>', $this->sitemap(), 'The sitemap is cached.');
         self::assertStringNotContainsString('Changed', $this->stringAt($this->seo('interlude'), 'meta_description'), 'SEO is cached.');
         self::assertStringNotContainsString('Changed', json_encode($this->page('interlude'), \JSON_THROW_ON_ERROR), 'The page is cached.');
     }
 
     private function assertCacheWasReset(): void
     {
-        self::assertStringContainsString('<lastmod>2001-02-03</lastmod>', $this->sitemap());
+        self::assertStringContainsString('<lastmod>2101-02-03</lastmod>', $this->sitemap());
         self::assertStringContainsString('Changed', json_encode($this->page('interlude'), \JSON_THROW_ON_ERROR));
     }
 

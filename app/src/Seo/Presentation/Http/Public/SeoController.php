@@ -58,14 +58,14 @@ final class SeoController extends ApiController
         return $this->data($this->seo->seo($query->pageType(), $query->slug, $this->locale->current(), $query->listPage));
     }
 
-    #[OA\Response(response: 200, description: 'sitemap.xml; 404 until the site URL is set in the settings.', content: new OA\MediaType(mediaType: 'application/xml', schema: new OA\Schema(type: 'string')))]
+    #[OA\Response(response: 200, description: 'sitemap.xml; 404 until the site URL is set in the settings. lastmod of a game page is the latest change of the game, its news or its visible servers; of a chronicle page the latest change of its visible servers or its manual SEO.', content: new OA\MediaType(mediaType: 'application/xml', schema: new OA\Schema(type: 'string')))]
     #[Route('/sitemap.xml', methods: ['GET'], format: 'xml')]
     public function sitemap(): Response
     {
         return new Response($this->seo->sitemap(), Response::HTTP_OK, ['Content-Type' => 'application/xml; charset=UTF-8']);
     }
 
-    #[OA\Response(response: 200, description: 'robots.txt', content: new OA\MediaType(mediaType: 'text/plain', schema: new OA\Schema(type: 'string')))]
+    #[OA\Response(response: 200, description: 'robots.txt from the settings, otherwise generated: Disallow of /admin and /api/, Clean-param lines for /{locale}/games/ (search, sort, order, filter keys of active games, utm tags; not page) and Sitemap when the site URL is set.', content: new OA\MediaType(mediaType: 'text/plain', schema: new OA\Schema(type: 'string')))]
     #[Route('/robots.txt', methods: ['GET'], format: 'txt')]
     public function robots(): Response
     {

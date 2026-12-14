@@ -61,6 +61,14 @@ interface PublicCatalogQueries
     public function visibleAttributeValues(Game $game, \DateTimeImmutable $now): array;
 
     /**
+     * Latest moment a visible server of the game changed: the server was edited, or its current placement was created,
+     * edited or started. Null when the game has no visible servers matching the filter.
+     *
+     * @param AttributeFilter|null $filter null takes all visible servers of the game
+     */
+    public function lastVisibleServerChange(Game $game, \DateTimeImmutable $now, ?AttributeFilter $filter = null): ?\DateTimeImmutable;
+
+    /**
      * @return list<AttributeTemplate>
      */
     public function templates(Game $game): array;

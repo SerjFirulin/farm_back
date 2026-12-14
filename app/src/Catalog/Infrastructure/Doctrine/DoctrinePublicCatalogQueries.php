@@ -34,6 +34,10 @@ final readonly class DoctrinePublicCatalogQueries implements PublicCatalogQuerie
         ServerSort::Name->value => ['LOWER(s.name)'],
     ];
 
+    /** Current placements of the server "s" in active groups; uses the parameters :active and :now. */
+    private const string CURRENT_PLACEMENTS = 'FROM placements p JOIN server_groups g ON g.id = p.group_id
+        WHERE p.server_id = s.id AND p.status = :active AND p.starts_at <= :now AND p.expires_at > :now AND g.is_active = true';
+
     public function __construct(
         private EntityManagerInterface $entityManager,
     ) {
@@ -237,6 +241,22 @@ final readonly class DoctrinePublicCatalogQueries implements PublicCatalogQuerie
         return $values;
     }
 
+    public function lastVisibleServerChange(Game $game, \DateTimeImmutable $now, ?AttributeFilter $filter = null): ?\DateTimeImmutable
+    {
+        $criteria = new ServerCriteria(null, ServerSort::CreatedAt, true, null === $filter ? [] : [$filter]);
+
+        $latest = $this->visibleServersQuery($game, $now, $criteria)
+            ->select('MAX(GREATEST(s.updated_at, (SELECT MAX(GREATEST(p.starts_at, p.updated_at)) '.self::CURRENT_PLACEMENTS.')))')
+            ->executeQuery()
+            ->fetchOne();
+
+        if (!\is_string($latest)) {
+            return null;
+        }
+
+        return new \DateTimeImmutable($latest, $now->getTimezone());
+    }
+
     public function templates(Game $game): array
     {
         return $this->entities(AttributeTemplate::class, $this->entityManager->createQueryBuilder()
@@ -277,10 +297,7 @@ final readonly class DoctrinePublicCatalogQueries implements PublicCatalogQuerie
             ->from('servers', 's')
             ->where('s.game_id = :game')
             ->andWhere('s.is_active = true')
-            ->andWhere(
-                'EXISTS (SELECT 1 FROM placements p JOIN server_groups g ON g.id = p.group_id
-                    WHERE p.server_id = s.id AND p.status = :active AND p.starts_at <= :now AND p.expires_at > :now AND g.is_active = true)',
-            )
+            ->andWhere('EXISTS (SELECT 1 '.self::CURRENT_PLACEMENTS.')')
             ->setParameter('game', $game->id())
             ->setParameter('active', PlacementStatus::Active->value)
             ->setParameter('now', $now, Types::DATETIME_IMMUTABLE);
