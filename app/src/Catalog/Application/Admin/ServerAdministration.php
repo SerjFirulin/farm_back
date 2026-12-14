@@ -67,6 +67,19 @@ final readonly class ServerAdministration
         return $server;
     }
 
+    /**
+     * Replaces only the logo; the profile, attributes, activity and VIP mark stay as they are.
+     */
+    public function changeLogo(int $id, int $logoId): Server
+    {
+        $server = $this->get($id);
+        $server->changeLogo($this->media->get($logoId), $this->clock->now());
+        $this->servers->save($server);
+        $this->cache->invalidateTags([CatalogCacheTags::game($server->game()->id())]);
+
+        return $server;
+    }
+
     public function get(int $id): Server
     {
         return $this->servers->findById($id) ?? throw new NotFound('Server', $id);
