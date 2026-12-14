@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\News\Application\Import;
 
 use App\News\Application\NewsSourceUrl;
+use App\News\Application\Source\SourceUrlKey;
 use App\News\Domain\Model\NewsContent;
 use App\News\Domain\Model\NewsSeo;
 use App\Shared\Application\Html\RichTextSanitizer;
@@ -43,6 +44,7 @@ final readonly class NewsImportParser
         $entries = [];
         $errors = [];
         $keys = [];
+        $sources = [];
 
         foreach ($decoded['news'] as $index => $record) {
             $number = $index + 1;
@@ -64,6 +66,16 @@ final readonly class NewsImportParser
                 }
 
                 $keys[$entry->key] ??= $number;
+            }
+
+            if (null !== $entry && null !== $entry->sourceUrl) {
+                $sourceKey = SourceUrlKey::of($entry->sourceUrl);
+
+                if (isset($sources[$sourceKey])) {
+                    $recordErrors[] = \sprintf('source_url "%s" is already used by record %d', $entry->sourceUrl, $sources[$sourceKey]);
+                }
+
+                $sources[$sourceKey] ??= $number;
             }
 
             foreach ($recordErrors as $error) {
