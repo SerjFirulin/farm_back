@@ -2987,6 +2987,7 @@
                     "CMS"
                 ],
                 "summary": "All active blocks; the frontend picks them by code.",
+                "description": "A game description block \"seo_game_\u2026\" is listed only while its game exists and is active.",
                 "operationId": "get_app_cms_presentation_http_public_cms_blocks",
                 "responses": {
                     "200": {

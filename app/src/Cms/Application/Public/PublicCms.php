@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Cms\Application\Public;
 
+use App\Catalog\Application\Public\CatalogCacheTags;
+use App\Catalog\Application\Public\PublicCatalogQueries;
+use App\Catalog\Domain\Model\Game;
 use App\Cms\Application\CmsCacheTags;
 use App\Cms\Application\Public\View\PublicContentBlock;
 use App\Cms\Application\Public\View\PublicPage;
@@ -30,6 +33,7 @@ final readonly class PublicCms
     public function __construct(
         private PageRepository $pages,
         private ContentBlockRepository $blocks,
+        private PublicCatalogQueries $catalog,
         private MediaUrls $media,
         private RichTextSanitizer $richText,
         private Cache $cache,
@@ -74,15 +78,23 @@ final readonly class PublicCms
     }
 
     /**
+     * A game description block ("seo_game_…") is left out unless its game is active: a hidden game has no page (T-138).
+     *
      * @return list<PublicContentBlock>
      */
     public function blocks(Locale $locale): array
     {
         return $this->cache->get('cms.blocks.'.$locale->value, function (CacheEntry $entry) use ($locale): array {
-            $entry->tag(CmsCacheTags::CMS);
+            $entry->tag(CmsCacheTags::CMS, CatalogCacheTags::GAMES);
             $entry->expiresAfter($this->cacheTtl);
 
-            return array_map(fn (ContentBlock $block): PublicContentBlock => $this->block($block, $locale), $this->blocks->active());
+            $activeGameCodes = array_flip(array_map(static fn (Game $game): string => GameDescriptions::blockCode($game->slug()), $this->catalog->activeGames()));
+            $visible = array_filter(
+                $this->blocks->active(),
+                static fn (ContentBlock $block): bool => !GameDescriptions::isGameBlockCode($block->code()) || isset($activeGameCodes[$block->code()]),
+            );
+
+            return array_values(array_map(fn (ContentBlock $block): PublicContentBlock => $this->block($block, $locale), $visible));
         });
     }
 

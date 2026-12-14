@@ -9,10 +9,11 @@ use Doctrine\DBAL\Schema\Schema;
 use Doctrine\Migrations\Version\Version;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Component\Console\Tester\CommandTester;
+use Symfony\Component\Filesystem\Filesystem;
 
 /**
  * Data migration of T-118: the poe2 promo group is switched off and the templates of Rust, WoW and CS2 get the fields
- * of app/data/games/games.json. The SQL of the migration runs on the test data directly.
+ * of app/data/games/games.json (Rust and WoW: of Fixtures/games-t066.json since T-138). The SQL of the migration runs on the test data directly.
  *
  * @phpstan-type Field array{key: string, type: string, label: array<string, string>, required: bool, filterable: bool, position: int, options: list<array<string, mixed>>}
  */
@@ -34,9 +35,8 @@ final class GamesCleanupMigrationTest extends CatalogAdminTestCase
         parent::setUp();
 
         $this->createGamesBeforeT118();
-        $tester = new CommandTester((new Application($this->client->getKernel()))->find('app:import:games'));
-        $tester->execute(['--execute' => true]);
-        self::assertSame(0, $tester->getStatusCode(), $tester->getDisplay());
+        $this->importGames(null);
+        $this->importT066Games();
 
         foreach (self::CHANGED as $slug) {
             $this->expected[$slug] = $this->fields($slug);
@@ -97,6 +97,33 @@ final class GamesCleanupMigrationTest extends CatalogAdminTestCase
         $this->migrate('down');
 
         self::assertSame([['poe2_new_league', true], ['other', true]], $this->groupStates($poe));
+    }
+
+    /**
+     * Minecraft, Rust and World of Warcraft left the shipped data file in T-138; the fixture keeps their records as of T-118
+     * (without descriptions), the logo is any valid one.
+     */
+    private function importT066Games(): void
+    {
+        $directory = sys_get_temp_dir().'/games-t066-'.bin2hex(random_bytes(4));
+        mkdir($directory.'/logos', 0o775, true);
+        copy(__DIR__.'/Fixtures/games-t066.json', $directory.'/games.json');
+        foreach (['minecraft', 'rust', 'world-of-warcraft'] as $slug) {
+            copy(__DIR__.'/../../../data/games/logos/cs2.png', $directory.'/logos/'.$slug.'.png');
+        }
+
+        try {
+            $this->importGames($directory.'/games.json');
+        } finally {
+            (new Filesystem())->remove($directory);
+        }
+    }
+
+    private function importGames(?string $file): void
+    {
+        $tester = new CommandTester((new Application($this->client->getKernel()))->find('app:import:games'));
+        $tester->execute(['--execute' => true] + (null === $file ? [] : ['--file' => $file]));
+        self::assertSame(0, $tester->getStatusCode(), $tester->getDisplay());
     }
 
     /**

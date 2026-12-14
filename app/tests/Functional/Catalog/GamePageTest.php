@@ -206,6 +206,40 @@ final class GamePageTest extends CatalogAdminTestCase
             self::assertResponseStatusCodeSame(404, $uri);
         }
         self::assertStringNotContainsString('diablo-4', $this->sitemap());
+        self::assertSame([], $this->blockCodes(), 'T-138: the description of a hidden game is not public.');
+
+        $this->admin('GET', '/api/v1/admin/games/'.$gameId);
+        $game = $this->data();
+        $this->admin('PUT', '/api/v1/admin/games/'.$gameId, ['slug' => $game['slug'], 'name' => $game['name'], 'position' => $game['position'], 'is_active' => true]);
+        self::assertResponseIsSuccessful();
+        self::assertSame(['seo_game_diablo_4'], $this->blockCodes(), 'Switching the game on brings the description back.');
+    }
+
+    /**
+     * T-138: other blocks do not depend on games; a description block without an active game is left out.
+     */
+    public function testDescriptionBlockIsPublicOnlyForAnActiveGame(): void
+    {
+        $this->createGame('diablo-4');
+        $this->description('diablo-4', ['ru' => self::DESCRIPTION_RU]);
+        $this->description('missing-game', ['ru' => self::DESCRIPTION_RU]);
+        $this->admin('POST', '/api/v1/admin/content-blocks', ['code' => 'seo_home', 'content' => ['ru' => 'Главная']]);
+        self::assertResponseStatusCodeSame(201);
+
+        self::assertSame(['seo_game_diablo_4', 'seo_home'], $this->blockCodes());
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function blockCodes(): array
+    {
+        $this->request('GET', '/api/v1/content-blocks');
+        self::assertResponseIsSuccessful();
+        $codes = array_column($this->data(), 'code');
+        sort($codes);
+
+        return array_values(array_filter($codes, is_string(...)));
     }
 
     private function assertIndexed(string $slug, bool $indexed, string $message = ''): void
