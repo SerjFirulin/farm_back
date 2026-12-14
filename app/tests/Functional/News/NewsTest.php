@@ -604,6 +604,66 @@ final class NewsTest extends CatalogAdminTestCase
         self::assertNull($this->data()['source_url']);
     }
 
+    /**
+     * T-142: PHP moves a date that does not exist to another one (2026-13-01 to 2027-01-01) instead of failing.
+     */
+    public function testAdminRejectsPublishedAtThatDoesNotExist(): void
+    {
+        $id = $this->news(['status' => 'published', 'published_at' => '2026-01-01T00:00:00+00:00']);
+        $dates = ['2026-13-01T10:00:00+03:00', '2026-02-31T10:00:00+00:00', '2026-04-31T10:00:00+03:00', '2026-02-29T07:00:00.000Z', '2026-02-30T10:00:00'];
+
+        foreach ([['POST', '/api/v1/admin/news'], ['PUT', '/api/v1/admin/news/'.$id]] as [$method, $uri]) {
+            foreach (['draft', 'published'] as $status) {
+                foreach ($dates as $date) {
+                    $this->admin($method, $uri, $this->body(['status' => $status, 'published_at' => $date]));
+                    self::assertResponseStatusCodeSame(422, $method.' '.$date);
+                    self::assertSame('validation_failed', $this->errorCode());
+                    self::assertSame(['published_at'], $this->violationFields());
+                }
+            }
+        }
+
+        $this->admin('GET', '/api/v1/admin/news');
+        self::assertSame([$id], array_column($this->data(), 'id'), 'Rejected requests create nothing.');
+        $this->admin('GET', '/api/v1/admin/news/'.$id);
+        self::assertSame('2026-01-01T00:00:00+00:00', $this->data()['published_at']);
+        self::assertSame('published', $this->data()['status']);
+    }
+
+    /**
+     * T-142: the formats sent by the administration form and by the API itself are accepted as before.
+     */
+    public function testAdminAcceptsPublishedAtFormatsAsBefore(): void
+    {
+        $dates = [
+            '2026-12-01T10:00:00+03:00' => '2026-12-01T07:00:00+00:00',
+            '2026-12-01T07:00:00.000Z' => '2026-12-01T07:00:00+00:00',
+            '2026-12-01T07:00:00+00:00' => '2026-12-01T07:00:00+00:00',
+            '2026-12-01T10:00:00' => '2026-12-01T10:00:00+00:00',
+            '2028-02-29T10:00:00+03:00' => '2028-02-29T07:00:00+00:00',
+        ];
+        $id = $this->news(['status' => 'draft']);
+
+        foreach ($dates as $date => $stored) {
+            foreach (['draft', 'published'] as $status) {
+                $this->admin('POST', '/api/v1/admin/news', $this->body(['status' => $status, 'published_at' => $date]));
+                self::assertResponseStatusCodeSame(201, $date);
+                self::assertSame($stored, $this->data()['published_at'], $date);
+
+                $this->admin('PUT', '/api/v1/admin/news/'.$id, $this->body(['status' => $status, 'published_at' => $date]));
+                self::assertResponseIsSuccessful();
+                self::assertSame($stored, $this->data()['published_at'], $date);
+            }
+        }
+
+        $this->admin('PUT', '/api/v1/admin/news/'.$id, $this->body(['status' => 'draft', 'published_at' => null]));
+        self::assertResponseIsSuccessful();
+        self::assertNull($this->data()['published_at']);
+        $this->admin('PUT', '/api/v1/admin/news/'.$id, $this->body(['status' => 'published']));
+        self::assertResponseIsSuccessful();
+        self::assertNotNull($this->data()['published_at'], 'Publishing without a date publishes now.');
+    }
+
     public function testGameAndSourceRequireAdministrationAccess(): void
     {
         $game = $this->createGame('poe2');

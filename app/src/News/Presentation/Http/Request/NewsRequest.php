@@ -11,6 +11,8 @@ use App\News\Domain\Model\NewsSeo;
 use App\News\Domain\Model\NewsStatus;
 use App\Shared\Presentation\Http\Request\LocalizedTextRequest;
 use App\Shared\Presentation\Http\Request\LongLocalizedTextRequest;
+use App\Shared\Presentation\Http\Serializer\ExistingDateDenormalizer;
+use Symfony\Component\Serializer\Attribute\Context;
 use Symfony\Component\Validator\Constraints as Assert;
 
 final readonly class NewsRequest
@@ -29,7 +31,12 @@ final readonly class NewsRequest
         #[Assert\Valid]
         public ?LocalizedTextRequest $shortDescription = null,
 
-        /** For "published": empty means now, a future date schedules the publication. */
+        /**
+         * For "published": empty means now, a future date schedules the publication.
+         *
+         * A date that does not exist, such as 2026-02-31 or month 13, gives 422 validation_failed (field published_at).
+         */
+        #[Context(denormalizationContext: [ExistingDateDenormalizer::CONTEXT_KEY => true])]
         public ?\DateTimeImmutable $publishedAt = null,
 
         #[Assert\PositiveOrZero]
