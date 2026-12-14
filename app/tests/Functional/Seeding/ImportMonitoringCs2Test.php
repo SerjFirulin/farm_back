@@ -16,6 +16,8 @@ use Symfony\Component\Filesystem\Filesystem;
  */
 final class ImportMonitoringCs2Test extends CatalogAdminTestCase
 {
+    use GamesBeforeT118;
+
     private string $body = '[]';
 
     /** @var list<int> limits the fetcher was called with */
@@ -27,6 +29,7 @@ final class ImportMonitoringCs2Test extends CatalogAdminTestCase
 
         $directory = (string) static::getContainer()->getParameter('app.import_report_directory');
         (new Filesystem())->remove($directory);
+        $this->createGamesBeforeT118();
         $tester = new CommandTester((new Application($this->client->getKernel()))->find('app:import:games'));
         $tester->execute(['--execute' => true]);
         self::assertSame(0, $tester->getStatusCode(), $tester->getDisplay());

@@ -18,6 +18,8 @@ use Symfony\Component\Console\Tester\CommandTester;
  */
 final class GamesCleanupMigrationTest extends CatalogAdminTestCase
 {
+    use GamesBeforeT118;
+
     private const string MIGRATION = 'DoctrineMigrations\Version20261214120000';
 
     private const string OLD = '2026-12-11 09:28:15';
@@ -31,6 +33,7 @@ final class GamesCleanupMigrationTest extends CatalogAdminTestCase
     {
         parent::setUp();
 
+        $this->createGamesBeforeT118();
         $tester = new CommandTester((new Application($this->client->getKernel()))->find('app:import:games'));
         $tester->execute(['--execute' => true]);
         self::assertSame(0, $tester->getStatusCode(), $tester->getDisplay());
@@ -76,9 +79,8 @@ final class GamesCleanupMigrationTest extends CatalogAdminTestCase
 
     public function testPromoGroupOfPoe2IsSwitchedOffAndBackOn(): void
     {
-        $poe = $this->connection()->fetchOne(
-            "INSERT INTO games (slug, name, position, is_active, created_at, updated_at) VALUES ('poe2', '{\"ru\": \"Path of Exile 2\"}', 2, true, NOW(), NOW()) RETURNING id",
-        );
+        $poe = $this->connection()->fetchOne("SELECT id FROM games WHERE slug = 'poe2'");
+
         self::assertIsInt($poe);
         $this->admin('POST', '/api/v1/admin/server-groups', ['game_id' => $poe, 'code' => 'poe2_new_league', 'title' => ['ru' => 'Path of Exile 2'], 'display_mode' => 'cards']);
         self::assertResponseStatusCodeSame(201);
