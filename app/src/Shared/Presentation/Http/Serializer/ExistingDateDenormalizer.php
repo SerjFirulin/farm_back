@@ -12,8 +12,9 @@ use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
 /**
  * Accepts the same date strings as the Symfony DateTimeNormalizer, but rejects a date that does not exist
  * (2026-13-01, 2026-02-31): PHP silently moves it to another date and only reports a parse warning.
- * Also rejects a time zone offset with hours above 23 or minutes above 59 (+03:60, +25:00): PHP parses it
- * without any warning and shifts the date by the whole value.
+ * Also rejects a numeric time zone offset with hours above 23 or minutes above 59 in any form PHP reads
+ * (+03:60, +25:00, +3:60, " +25:00", GMT+25:00, +25:00:00): PHP parses it without any warning and shifts
+ * the date by the whole value.
  * Enabled per property: #[Context(denormalizationContext: [ExistingDateDenormalizer::CONTEXT_KEY => true])].
  */
 final class ExistingDateDenormalizer implements DenormalizerInterface, DenormalizerAwareInterface
@@ -22,8 +23,10 @@ final class ExistingDateDenormalizer implements DenormalizerInterface, Denormali
 
     public const string CONTEXT_KEY = 'app_existing_date';
 
-    /** Numeric offset after the time of day: +03:00, +0300, +03. */
-    private const string OFFSET_PATTERN = '/:\d{2}(?:\.\d+)?[+-](?<hours>\d{2})(?::?(?<minutes>\d{2}))?$/';
+    /** Name of a time zone given as a numeric offset (+04:00), not as Z, an abbreviation or a region. */
+    private const string NUMERIC_TIME_ZONE_PATTERN = '/^[+-]\d/';
+
+    private const string OFFSET_PATTERN = '/(?<sign>[+-])(?<offset>[\d:]+)/';
 
     private const int MAX_OFFSET_HOURS = 23;
 
@@ -41,7 +44,7 @@ final class ExistingDateDenormalizer implements DenormalizerInterface, Denormali
             throw $this->rejected('The date "%s" does not exist.', $data, $context);
         }
 
-        if (\is_string($data) && !$this->hasExistingOffset($data)) {
+        if ($date instanceof \DateTimeImmutable && \is_string($data) && !$this->hasExistingOffset($data, $date)) {
             throw $this->rejected('The time zone offset of the date "%s" does not exist.', $data, $context);
         }
 
@@ -58,16 +61,62 @@ final class ExistingDateDenormalizer implements DenormalizerInterface, Denormali
         return [\DateTimeImmutable::class => false];
     }
 
-    private function hasExistingOffset(string $date): bool
+    /**
+     * PHP keeps only the total of a numeric offset (+03:60 becomes +04:00), so its hours and minutes are read
+     * from the text. The reading counts only when its total equals the offset PHP applied; otherwise the offset
+     * cannot be confirmed and the date is rejected.
+     */
+    private function hasExistingOffset(string $data, \DateTimeImmutable $date): bool
     {
-        if (1 !== preg_match(self::OFFSET_PATTERN, $date, $offset)) {
+        if (1 !== preg_match(self::NUMERIC_TIME_ZONE_PATTERN, $date->getTimezone()->getName())) {
             return true;
         }
 
-        $hours = (int) $offset['hours'];
-        $minutes = (int) ($offset['minutes'] ?? 0);
+        $offset = $this->writtenOffset($data);
+
+        if (null === $offset) {
+            return false;
+        }
+
+        [$sign, $hours, $minutes, $seconds] = $offset;
+
+        if ($sign * ($hours * 3600 + $minutes * 60 + $seconds) !== $date->getOffset()) {
+            return false;
+        }
 
         return $hours <= self::MAX_OFFSET_HOURS && $minutes <= self::MAX_OFFSET_MINUTES;
+    }
+
+    /**
+     * The last numeric offset of the text in the forms PHP reads: +3, +03, +300, +0300, +030000, +3:00, +03:00:00.
+     *
+     * @return array{int, int, int, int}|null sign, hours, minutes, seconds
+     */
+    private function writtenOffset(string $data): ?array
+    {
+        preg_match_all(self::OFFSET_PATTERN, $data, $matches, \PREG_SET_ORDER);
+        $last = array_pop($matches);
+
+        if (null === $last) {
+            return null;
+        }
+
+        $text = $last['offset'];
+        $fields = match (true) {
+            str_contains($text, ':') => explode(':', $text),
+            \strlen($text) <= 2 => [$text],
+            3 === \strlen($text) => [substr($text, 0, 1), substr($text, 1)],
+            4 === \strlen($text), 6 === \strlen($text) => str_split($text, 2),
+            default => [],
+        };
+
+        if ([] === $fields || \count($fields) > 3 || \in_array('', $fields, true)) {
+            return null;
+        }
+
+        $sign = '-' === $last['sign'] ? -1 : 1;
+
+        return [$sign, (int) $fields[0], (int) ($fields[1] ?? 0), (int) ($fields[2] ?? 0)];
     }
 
     /**
