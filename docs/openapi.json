@@ -4418,7 +4418,7 @@
                 "operationId": "get_app_seo_presentation_http_public_seo_sitemap",
                 "responses": {
                     "200": {
-                        "description": "sitemap.xml; 404 until the site URL is set in the settings.",
+                        "description": "sitemap.xml; 404 until the site URL is set in the settings. lastmod of a game page is the latest change of the game, its news or its visible servers; of a chronicle page the latest change of its visible servers or its manual SEO.",
                         "content": {
                             "application/xml": {
                                 "schema": {
@@ -4438,7 +4438,7 @@
                 "operationId": "get_app_seo_presentation_http_public_seo_robots",
                 "responses": {
                     "200": {
-                        "description": "robots.txt",
+                        "description": "robots.txt from the settings, otherwise generated: Disallow of /admin and /api/, Clean-param lines for /{locale}/games/ (search, sort, order, filter keys of active games, utm tags; not page) and Sitemap when the site URL is set.",
                         "content": {
                             "text/plain": {
                                 "schema": {

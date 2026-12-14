@@ -8,6 +8,9 @@ use App\Tests\Functional\Catalog\CatalogAdminTestCase;
 
 final class SeoTest extends CatalogAdminTestCase
 {
+    private const string CLEAN_PARAM_WITHOUT_FILTERS = "Clean-param: search&sort&order&utm_source&utm_medium&utm_campaign&utm_term&utm_content /ru/games/\n"
+        ."Clean-param: search&sort&order&utm_source&utm_medium&utm_campaign&utm_term&utm_content /en/games/\n";
+
     private string $administrator;
 
     protected function setUp(): void
@@ -169,7 +172,6 @@ final class SeoTest extends CatalogAdminTestCase
         $logo = $this->createMediaFile('image/png', 256, 256);
         $pageImage = $this->createMediaFile('image/jpeg', 800, 420);
         $siteImageUrl = $this->mediaUrl($siteImage);
-        $logoUrl = $this->mediaUrl($logo);
         $pageImageUrl = $this->mediaUrl($pageImage);
         $this->configureSite();
         $this->admin('POST', '/api/v1/admin/games', ['slug' => 'with-logo', 'name' => ['ru' => 'С логотипом'], 'logo_id' => $logo]);
@@ -177,7 +179,7 @@ final class SeoTest extends CatalogAdminTestCase
         $this->createGame();
         $news = $this->createNews([]);
         $newsWithImage = $this->createNews(['image_id' => $pageImage]);
-        $pagesWithoutImage = ['home', 'news', 'game&slug=lineage-2', 'news_item&id='.$news];
+        $pagesWithoutImage = ['home', 'news', 'game&slug=lineage-2', 'game&slug=with-logo', 'news_item&id='.$news];
 
         foreach ($pagesWithoutImage as $page) {
             $this->request('GET', '/api/v1/seo?page='.$page);
@@ -190,7 +192,8 @@ final class SeoTest extends CatalogAdminTestCase
             'home' => [$siteImageUrl, 1200, 630],
             'news' => [$siteImageUrl, 1200, 630],
             'game&slug=lineage-2' => [$siteImageUrl, 1200, 630],
-            'game&slug=with-logo' => [$logoUrl, 256, 256],
+            // T-124: the game logo is a small square and never becomes the Open Graph image.
+            'game&slug=with-logo' => [$siteImageUrl, 1200, 630],
             'news_item&id='.$news => [$siteImageUrl, 1200, 630],
             'news_item&id='.$newsWithImage => [$pageImageUrl, 800, 420],
         ];
@@ -637,7 +640,7 @@ final class SeoTest extends CatalogAdminTestCase
         self::assertResponseStatusCodeSame(404, 'Site URL is not configured yet.');
 
         $this->request('GET', '/api/v1/seo/robots.txt');
-        self::assertSame("User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\n", $this->client->getResponse()->getContent());
+        self::assertSame("User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\n".self::CLEAN_PARAM_WITHOUT_FILTERS, $this->client->getResponse()->getContent());
 
         $this->configureSite();
         $this->withVisibleServer($this->createGame());
@@ -658,7 +661,7 @@ final class SeoTest extends CatalogAdminTestCase
 
         $this->request('GET', '/api/v1/seo/robots.txt');
         $robots = (string) $this->client->getResponse()->getContent();
-        self::assertSame("User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\n\nSitemap: https://example.com/sitemap.xml\n", $robots);
+        self::assertSame("User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\n".self::CLEAN_PARAM_WITHOUT_FILTERS."\nSitemap: https://example.com/sitemap.xml\n", $robots);
         foreach (['/login', '/register', '/account'] as $path) {
             self::assertStringNotContainsString('Disallow: '.$path, $robots);
         }
@@ -666,6 +669,55 @@ final class SeoTest extends CatalogAdminTestCase
         $this->request('PUT', '/api/v1/admin/settings', ['site_url' => 'https://example.com', 'robots_txt' => "User-agent: *\nDisallow: /"], $this->administrator);
         $this->request('GET', '/api/v1/seo/robots.txt');
         self::assertSame("User-agent: *\nDisallow: /", $this->client->getResponse()->getContent());
+    }
+
+    public function testCleanParamListsFiltersOfActiveGames(): void
+    {
+        $this->configureSite();
+        $this->createTemplate($this->createGame());
+        $cs2 = $this->createGame('cs2');
+        $this->admin('POST', '/api/v1/admin/games', ['slug' => 'hidden', 'name' => ['ru' => 'Hidden'], 'is_active' => false]);
+        $this->booleanTemplate($this->intAt($this->data(), 'id'), ['hidden_filter' => true]);
+        $cs2Template = $this->booleanTemplate($cs2, ['mode' => true, 'country' => true, 'page' => true, 'ip' => false]);
+
+        $params = 'search&sort&order&chronicles&country&mode&modes&utm_source&utm_medium&utm_campaign&utm_term&utm_content';
+        self::assertSame(
+            "Clean-param: $params /ru/games/\nClean-param: $params /en/games/\n",
+            $this->cleanParamLines(),
+            'Filters of active games only, each once, without the list page number and fields that are not filters.',
+        );
+
+        $this->admin('PUT', '/api/v1/admin/attribute-templates/'.$cs2Template, [
+            'name' => 'Template',
+            'fields' => [['key' => 'region', 'type' => 'boolean', 'label' => ['ru' => 'Регион'], 'filterable' => true]],
+        ]);
+        self::assertResponseIsSuccessful();
+        self::assertStringStartsWith(
+            'Clean-param: search&sort&order&chronicles&modes&region&utm_source&',
+            $this->cleanParamLines(),
+            'Cache was reset by the template change.',
+        );
+
+        $long = [];
+
+        for ($i = 0; $i < 20; ++$i) {
+            $long[\sprintf('f%02d_%s', $i, str_repeat('x', 60))] = true;
+        }
+
+        $this->booleanTemplate($cs2, $long);
+        $lines = explode("\n", rtrim($this->cleanParamLines(), "\n"));
+        self::assertGreaterThan(2, \count($lines));
+        $byPath = [];
+
+        foreach ($lines as $line) {
+            self::assertLessThanOrEqual(500, \strlen($line), $line);
+            self::assertMatchesRegularExpression('#^Clean-param: [a-z0-9_&]+ /(ru|en)/games/$#', $line);
+            [, $lineParams, $path] = explode(' ', $line);
+            $byPath[$path] = [...($byPath[$path] ?? []), ...explode('&', $lineParams)];
+        }
+
+        $expected = ['search', 'sort', 'order', 'chronicles', ...array_keys($long), 'modes', 'region', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'];
+        self::assertSame(['/ru/games/' => $expected, '/en/games/' => $expected], $byPath, 'A long list is split into lines without losing parameters.');
     }
 
     public function testAccountPagesHaveFixedNoindexSeo(): void
@@ -780,6 +832,37 @@ final class SeoTest extends CatalogAdminTestCase
     {
         $this->admin('POST', '/api/v1/admin/placements', $this->placementBody($this->createServer($gameId), $this->createGroup($gameId)));
         self::assertResponseStatusCodeSame(201);
+    }
+
+    /**
+     * @param array<string, bool> $fields boolean field key => filterable
+     */
+    private function booleanTemplate(int $gameId, array $fields): int
+    {
+        $definitions = [];
+
+        foreach ($fields as $key => $filterable) {
+            $definitions[] = ['key' => $key, 'type' => 'boolean', 'label' => ['ru' => $key], 'filterable' => $filterable];
+        }
+
+        $this->admin('POST', '/api/v1/admin/attribute-templates', ['game_id' => $gameId, 'name' => 'Template', 'fields' => $definitions]);
+        self::assertResponseStatusCodeSame(201);
+
+        return $this->intAt($this->data(), 'id');
+    }
+
+    private function cleanParamLines(): string
+    {
+        $this->request('GET', '/api/v1/seo/robots.txt');
+        self::assertResponseIsSuccessful();
+        $robots = (string) $this->client->getResponse()->getContent();
+        self::assertStringStartsWith("User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\nClean-param: ", $robots);
+        self::assertStringEndsWith("\n\nSitemap: https://example.com/sitemap.xml\n", $robots);
+
+        return implode('', array_map(
+            static fn (string $line): string => $line."\n",
+            array_values(array_filter(explode("\n", $robots), static fn (string $line): bool => str_starts_with($line, 'Clean-param: '))),
+        ));
     }
 
     private function description(): string

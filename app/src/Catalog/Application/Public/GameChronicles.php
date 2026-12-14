@@ -51,10 +51,19 @@ final readonly class GameChronicles
 
     public function countVisibleServers(Game $game, Chronicle $chronicle, \DateTimeImmutable $now): int
     {
-        return $this->queries->countVisibleServers(
-            $game,
-            $now,
-            new AttributeFilter(Chronicle::ATTRIBUTE_KEY, $chronicle->attributeType, [$chronicle->code]),
-        );
+        return $this->queries->countVisibleServers($game, $now, self::filter($chronicle));
+    }
+
+    /**
+     * @see PublicCatalogQueries::lastVisibleServerChange()
+     */
+    public function lastVisibleServerChange(Game $game, Chronicle $chronicle, \DateTimeImmutable $now): ?\DateTimeImmutable
+    {
+        return $this->queries->lastVisibleServerChange($game, $now, self::filter($chronicle));
+    }
+
+    private static function filter(Chronicle $chronicle): AttributeFilter
+    {
+        return new AttributeFilter(Chronicle::ATTRIBUTE_KEY, $chronicle->attributeType, [$chronicle->code]);
     }
 }
