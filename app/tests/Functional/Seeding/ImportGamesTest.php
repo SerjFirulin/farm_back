@@ -31,6 +31,9 @@ final class ImportGamesTest extends CatalogAdminTestCase
     /** T-138: games removed from the site. */
     private const array REMOVED_SLUGS = ['minecraft', 'gta-v-rp', 'rust', 'world-of-warcraft', 'aion-2', 'black-desert', 'albion-online'];
 
+    /** T-135: games with the card of the current season, T-137: their texts speak about the season. */
+    private const array SEASON_CARD_SLUGS = ['diablo-4', 'last-epoch'];
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -196,12 +199,13 @@ final class ImportGamesTest extends CatalogAdminTestCase
 
     /**
      * T-136: pages of the games with servers and of the league card do not speak about news.
+     * T-137: nor do the pages of Diablo IV and Last Epoch with the card of the current season.
      */
     public function testServerSectionTextsDoNotMentionNews(): void
     {
         $this->import(['--execute' => true]);
 
-        foreach (['poe2', ...self::SLUGS] as $slug) {
+        foreach (['poe2', ...self::SLUGS, ...self::SEASON_CARD_SLUGS] as $slug) {
             foreach (['ru' => 'новост', 'en' => 'news'] as $language => $word) {
                 $this->request('GET', '/api/v1/seo?page=game&slug='.$slug, headers: ['Accept-Language' => $language]);
                 self::assertResponseIsSuccessful();
@@ -216,6 +220,34 @@ final class ImportGamesTest extends CatalogAdminTestCase
                     self::assertStringNotContainsStringIgnoringCase($word, $text, $slug.' '.$language);
                 }
             }
+        }
+    }
+
+    /**
+     * T-137: the shipped games with the card of the current season are indexed by the card, without news.
+     */
+    public function testSeasonCardGamesAreIndexedWithoutNews(): void
+    {
+        $this->import(['--execute' => true]);
+        $tester = new CommandTester((new Application($this->client->getKernel()))->find('app:import:season-cards'));
+        $tester->execute(['--execute' => true]);
+        self::assertSame(0, $tester->getStatusCode(), $tester->getDisplay());
+        self::assertSame(0, $this->rows('news'));
+
+        $this->request('PUT', '/api/v1/admin/settings', ['site_url' => 'https://example.com'], $this->administratorToken());
+        self::assertResponseIsSuccessful();
+        $this->request('GET', '/api/v1/seo/sitemap.xml');
+        $xml = (string) $this->client->getResponse()->getContent();
+
+        foreach (['diablo-4' => 'Diablo IV', 'last-epoch' => 'Last Epoch'] as $slug => $name) {
+            foreach (['ru' => 'текущий сезон', 'en' => 'Current Season'] as $language => $season) {
+                $this->request('GET', '/api/v1/seo?page=game&slug='.$slug, headers: ['Accept-Language' => $language]);
+                self::assertResponseIsSuccessful();
+                self::assertSame([$name.': '.$season, 'index,follow'], [$this->data()['h1'], $this->data()['robots']], $slug.' '.$language);
+                self::assertStringContainsString('<loc>https://example.com/'.$language.'/games/'.$slug.'</loc>', $xml);
+            }
+            $this->request('GET', '/api/v1/games/'.$slug.'/catalog');
+            self::assertSame(1, $this->data()['servers_total'], $slug);
         }
     }
 
