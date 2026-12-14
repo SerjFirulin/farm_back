@@ -13,6 +13,15 @@ use App\Shared\Domain\Exception\DomainRuleViolation;
  */
 class AttributeTemplate
 {
+    /** Key of the attribute whose options are chronicles: each one has a page /games/{game}/{option}. */
+    public const string CHRONICLES_KEY = 'chronicles';
+
+    /**
+     * Words taken by other pages at the chronicle level of the address (/games/{game}/rates/..., /games/{game}/new-servers),
+     * so a chronicle with such a code could not be opened (T-122).
+     */
+    public const array RESERVED_CHRONICLE_CODES = ['rates', 'new-servers'];
+
     private ?int $id = null;
 
     private string $name;
@@ -114,10 +123,39 @@ class AttributeTemplate
             throw new DomainRuleViolation('duplicate_attribute_key', 'Template fields must have unique keys.');
         }
 
+        self::assertNoReservedChronicle($fields);
+
         usort($fields, static fn (AttributeField $a, AttributeField $b): int => [$a->position, $a->key] <=> [$b->position, $b->key]);
 
         $this->name = $name;
         $this->description = $description;
         $this->fields = array_map(static fn (AttributeField $field): array => $field->toArray(), $fields);
+    }
+
+    /**
+     * @param list<AttributeField> $fields in the order of the request
+     */
+    private static function assertNoReservedChronicle(array $fields): void
+    {
+        $violations = [];
+
+        foreach ($fields as $fieldIndex => $field) {
+            if (self::CHRONICLES_KEY !== $field->key) {
+                continue;
+            }
+
+            foreach ($field->options as $optionIndex => $option) {
+                if (\in_array($option->value, self::RESERVED_CHRONICLE_CODES, true)) {
+                    $violations[] = [
+                        'field' => \sprintf('fields[%d].options[%d].value', $fieldIndex, $optionIndex),
+                        'message' => \sprintf('"%s" is the address of another page and cannot be a chronicle code.', $option->value),
+                    ];
+                }
+            }
+        }
+
+        if ([] !== $violations) {
+            throw new DomainRuleViolation('reserved_chronicle_code', \sprintf('Chronicle codes cannot be: %s.', implode(', ', self::RESERVED_CHRONICLE_CODES)), $violations);
+        }
     }
 }

@@ -11,12 +11,14 @@ use App\Catalog\Application\Public\View\PublicChronicle;
 use App\Catalog\Application\Public\View\PublicFilter;
 use App\Catalog\Application\Public\View\PublicFilterOption;
 use App\Catalog\Application\Public\View\PublicGame;
+use App\Catalog\Application\Public\View\PublicRateGroup;
 use App\Catalog\Application\Public\View\PublicServer;
 use App\Catalog\Domain\Attribute\ServerAttributeResolver;
 use App\Catalog\Domain\Model\AttributeField;
 use App\Catalog\Domain\Model\AttributeTemplate;
 use App\Catalog\Domain\Model\AttributeType;
 use App\Catalog\Domain\Model\Game;
+use App\Catalog\Domain\Model\RateGroup;
 use App\Catalog\Domain\Model\Server;
 use App\Catalog\Domain\Model\ServerGroup;
 use App\Media\Application\MediaUrls;
@@ -49,6 +51,11 @@ final readonly class PublicViewFactory
     public function chronicle(Chronicle $chronicle, int $serversCount, Locale $locale): PublicChronicle
     {
         return new PublicChronicle($chronicle->code, $chronicle->name->resolve($locale, $this->mainLocale), $serversCount);
+    }
+
+    public function rateGroup(RateGroup $group, int $serversCount, Locale $locale): PublicRateGroup
+    {
+        return new PublicRateGroup($group->value, $group->name()->resolve($locale, $this->mainLocale), $serversCount);
     }
 
     /**

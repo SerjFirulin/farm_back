@@ -19,8 +19,9 @@ final readonly class SeoEntryView
      * @param array<string, string>|null $metaDescription
      * @param array<string, string>|null $metaKeywords
      * @param array<string, string>|null $h1
-     * @param array<string, string>|null $textTitle       only for chronicle pages
-     * @param array<string, string>|null $text            only for chronicle pages; plain text, not HTML
+     * @param string|null                $rateGroup       only for rate group pages
+     * @param array<string, string>|null $textTitle       only for chronicle, rate group and openings pages
+     * @param array<string, string>|null $text            only for chronicle, rate group and openings pages; plain text, not HTML
      * @param array<string, string>|null $ogTitle
      * @param array<string, string>|null $ogDescription
      */
@@ -29,6 +30,7 @@ final readonly class SeoEntryView
         public SeoPageType $page,
         public ?int $gameId,
         public ?string $chronicle,
+        public ?string $rateGroup,
         public ?array $metaTitle,
         public ?array $metaDescription,
         public ?array $metaKeywords,
@@ -53,6 +55,7 @@ final readonly class SeoEntryView
             $entry->pageType(),
             $entry->game()?->id(),
             $entry->chronicle(),
+            $entry->rateGroup(),
             $fields->metaTitle?->toArray(),
             $fields->metaDescription?->toArray(),
             $fields->metaKeywords?->toArray(),

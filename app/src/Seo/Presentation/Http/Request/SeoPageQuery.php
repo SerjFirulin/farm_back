@@ -11,7 +11,7 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
 
 /**
  * ?page=home | news | game&slug=lineage-2 | chronicle&slug=lineage-2&chronicle=interlude&list_page=2 | news_item&id=5 | page&slug=about
- * | forgot_password | reset_password.
+ * | forgot_password | reset_password | rate_group&slug=lineage-2&rate_group=x1&list_page=2 | new_servers&slug=lineage-2.
  * news&list_page=2 is the second page of the news list.
  * "page" is the page type, so the page number of the chronicle server list or the news list is "list_page".
  */
@@ -40,6 +40,8 @@ final readonly class SeoPageQuery
 
         #[Assert\Range(min: 1, max: self::MAX_ID)]
         public int $listPage = 1,
+
+        public ?string $rateGroup = null,
     ) {
     }
 

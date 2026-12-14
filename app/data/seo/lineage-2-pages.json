@@ -1,0 +1,98 @@
+{
+  "rates/x1": {
+    "ru": {
+      "title": "Лоурейт серверы Л2 x1 — топ Lineage 2 по лайкам",
+      "description": "Серверы Lineage 2 с рейтами x1: классическая прокачка без множителей. Хроники, даты открытия и лайки игроков в одном списке.",
+      "h1": "Лоурейт серверы Lineage 2 x1",
+      "text_title": "Что значит x1 в Lineage 2",
+      "text": "Рейт x1 означает, что опыт, адена и дроп начисляются без множителей, поэтому прокачка занимает месяцы, а не дни. На первый план выходят клан, экономика и осады, а не быстрая экипировка. Перед выбором сравните хронику и дату открытия: на свежем сервере все начинают в равных условиях. Список отсортирован по лайкам игроков."
+    },
+    "en": {
+      "title": "Low Rate x1 Lineage 2 Servers — Top L2 by Likes",
+      "description": "Lineage 2 servers with x1 rates: classic progression with no multipliers. Chronicles, opening dates and player likes in one list.",
+      "h1": "Low Rate x1 Lineage 2 Servers",
+      "text_title": "What x1 means in Lineage 2",
+      "text": "At x1, experience, adena and drops come with no multipliers, so leveling takes months rather than days. Clans, the in-game economy and sieges matter more than fast gear. Compare the chronicle and the opening date before you join: on a fresh server everyone starts on equal terms. The list is sorted by player likes."
+    }
+  },
+  "rates/x2-x10": {
+    "ru": {
+      "title": "Серверы Л2 x2–x10 — топ Lineage 2 с низкими рейтами",
+      "description": "Серверы Lineage 2 с рейтами от x2 до x10: прокачка в несколько раз быстрее классической. Хроники, даты открытия и лайки игроков в одном списке.",
+      "h1": "Серверы Lineage 2 с рейтами x2–x10",
+      "text_title": "Кому подходят рейты x2–x10",
+      "text": "Рейты от x2 до x10 ускоряют получение опыта и адены в несколько раз, но персонаж всё равно растёт неделями. Такие серверы выбирают те, кто хочет играть в классическую Lineage 2 без многомесячного фарма. Сравните хронику и дату открытия, а порядок в списке задают лайки игроков."
+    },
+    "en": {
+      "title": "Lineage 2 x2–x10 Servers — Top Low Rate L2 by Likes",
+      "description": "Lineage 2 servers with x2 to x10 rates: leveling several times faster than classic. Chronicles, opening dates and player likes in one list.",
+      "h1": "Lineage 2 Servers with x2–x10 Rates",
+      "text_title": "Who x2–x10 rates are for",
+      "text": "Rates from x2 to x10 multiply experience and adena several times, yet a character still takes weeks to grow. These servers suit players who want classic Lineage 2 without months of farming. Compare the chronicle and the opening date; the order of the list is set by player likes."
+    }
+  },
+  "rates/x11-x100": {
+    "ru": {
+      "title": "Серверы Л2 x11–x100 — средние рейты Lineage 2",
+      "description": "Серверы Lineage 2 с рейтами от x11 до x100: основной уровень за дни, а не за месяцы. Сравните хроники, даты открытия и лайки игроков.",
+      "h1": "Серверы Lineage 2 с рейтами x11–x100",
+      "text_title": "Чем хороши средние рейты",
+      "text": "На рейтах от x11 до x100 персонаж набирает основной уровень за несколько дней, и игра быстро переходит к PvP, осадам и олимпиаде. Некоторые серверы этой группы добавляют свои правила, например автобафф или магазин экипировки, поэтому подробности проверьте на сайте сервера. Для сравнения используйте хронику, дату открытия и лайки в списке."
+    },
+    "en": {
+      "title": "Lineage 2 x11–x100 Servers — Mid Rate L2 Top",
+      "description": "Lineage 2 servers with x11 to x100 rates: reach your main level in days, not months. Compare chronicles, opening dates and player likes.",
+      "h1": "Lineage 2 Servers with x11–x100 Rates",
+      "text_title": "Why choose mid rates",
+      "text": "With rates from x11 to x100 a character reaches its main level within days, and the game soon moves on to PvP, sieges and the Olympiad. Some servers in this group add their own rules, such as auto-buffs or a gear shop, so check the details on the server's website. Use the chronicle, opening date and likes in the list to compare them."
+    }
+  },
+  "rates/x101-x9999": {
+    "ru": {
+      "title": "Хай-рейт серверы Л2 x101–x9999 — топ Lineage 2",
+      "description": "Хай-рейт серверы Lineage 2 с рейтами от x101 до x9999, например x300 или x1200: быстрая прокачка и PvP с первых дней. Хроники, даты открытия, лайки.",
+      "h1": "Хай-рейт серверы Lineage 2 x101–x9999",
+      "text_title": "Чего ждать от хай-рейта",
+      "text": "На рейтах от x101 до x9999 высокий уровень берётся за часы, а основное время уходит на экипировку и PvP. Многое зависит от того, когда вы начинаете: на только что открытом сервере проще догнать остальных, поэтому смотрите на дату открытия. Порядок в списке задают лайки игроков."
+    },
+    "en": {
+      "title": "High Rate Lineage 2 Servers x101–x9999 — L2 Top",
+      "description": "High rate Lineage 2 servers with x101 to x9999 rates, such as x300 or x1200: fast leveling and PvP from the first days. Chronicles, opening dates, likes.",
+      "h1": "High Rate Lineage 2 Servers x101–x9999",
+      "text_title": "What to expect from high rates",
+      "text": "With rates from x101 to x9999 a character gets a high level within hours, and most of the time goes into gear and PvP. When you start matters: on a freshly opened server it is easier to keep up with everyone else, so check the opening date. The order of the list is set by player likes."
+    }
+  },
+  "rates/x10k-plus": {
+    "ru": {
+      "title": "Серверы Л2 x10k и выше — сверхвысокие рейты Lineage 2",
+      "description": "Серверы Lineage 2 с рейтами от x10k (x10 000) и выше: персонаж готов почти сразу после входа. Хроники, даты открытия и лайки игроков.",
+      "h1": "Серверы Lineage 2 с рейтами x10k+",
+      "text_title": "Рейты x10k и выше",
+      "text": "На рейтах от x10k (10 000) уровень и базовая экипировка достаются почти сразу после входа в игру. Поэтому такие серверы обычно выбирают ради сражений, а не ради прокачки. Сравните хронику и дату открытия, а выше в списке стоят серверы с большим числом лайков."
+    },
+    "en": {
+      "title": "Lineage 2 x10k+ Servers — Super High Rate L2",
+      "description": "Lineage 2 servers with x10k (x10,000) rates and higher: your character is ready almost right after login. Chronicles, opening dates and player likes.",
+      "h1": "Lineage 2 Servers with x10k+ Rates",
+      "text_title": "x10k rates and higher",
+      "text": "At x10k (10,000) and higher, levels and basic gear come almost right after you log in. That is why players usually pick these servers for fights rather than for leveling. Compare the chronicle and the opening date; servers with more likes are higher in the list."
+    }
+  },
+  "new-servers": {
+    "ru": {
+      "title": "Новые серверы Л2: открытия сегодня и на неделе — Lineage 2",
+      "description": "Новые серверы Lineage 2 по дате открытия: старт сегодня, в ближайшие 7 дней и позже, а также открывшиеся за неделю. Рейты и хроники в карточках.",
+      "h1": "Новые серверы Lineage 2: открытия сегодня и на неделе",
+      "text_title": "Как устроен список открытий",
+      "text": "Серверы разложены по дате открытия по московскому времени: сегодня, ближайшие 7 дней, позже и открывшиеся за последнюю неделю. Список обновляется сам в полночь по Москве, и сервер переходит из анонса в недавно открывшиеся без ручных правок. Перед стартом сверьте рейт и хронику в карточке, а точное время открытия уточните на сайте сервера."
+    },
+    "en": {
+      "title": "New Lineage 2 Servers: Opening Today and This Week",
+      "description": "New Lineage 2 servers by opening date: starting today, in the next 7 days and later, plus servers opened in the past week. Rates and chronicles on every card.",
+      "h1": "New Lineage 2 Servers: Opening Today and This Week",
+      "text_title": "How the openings list works",
+      "text": "Servers are grouped by opening date in Moscow time (UTC+3): today, the next 7 days, later, and opened in the past week. The list updates itself at midnight Moscow time, so a server moves from upcoming to recently opened on its own. Before the launch, check the rate and chronicle on the card and the exact start time on the server's website."
+    }
+  }
+}

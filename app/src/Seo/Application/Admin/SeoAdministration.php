@@ -6,6 +6,8 @@ namespace App\Seo\Application\Admin;
 
 use App\Catalog\Application\Admin\GameAdministration;
 use App\Catalog\Application\Public\GameChronicles;
+use App\Catalog\Application\Public\GameLandingPages;
+use App\Catalog\Domain\Model\RateGroup;
 use App\Media\Application\MediaLibrary;
 use App\Seo\Application\SeoCacheTags;
 use App\Seo\Domain\Model\SeoEntry;
@@ -25,6 +27,7 @@ final readonly class SeoAdministration
         private SeoEntryRepository $entries,
         private GameAdministration $games,
         private GameChronicles $chronicles,
+        private GameLandingPages $landing,
         private MediaLibrary $media,
         private Cache $cache,
         private ClockInterface $clock,
@@ -34,17 +37,30 @@ final readonly class SeoAdministration
     /**
      * Creates or replaces the manual SEO of a page.
      *
-     * @throws DomainRuleViolation when the game or the chronicle does not match the page, or the game has no such chronicle
+     * @throws DomainRuleViolation when the game, the chronicle or the rate group does not match the page, the game has
+     *                             no such chronicle, there is no such rate group, or the game has no rate group and openings pages
      */
-    public function save(SeoPageType $pageType, ?int $gameId, ?string $chronicle, SeoFieldsData $data): SeoEntry
+    public function save(SeoPageType $pageType, ?int $gameId, ?string $chronicle, SeoFieldsData $data, ?string $rateGroup = null): SeoEntry
     {
         $game = null === $gameId ? null : $this->games->get($gameId);
-        $pageKey = SeoEntry::key($pageType, $game, $chronicle);
+        $pageKey = SeoEntry::key($pageType, $game, $chronicle, $rateGroup);
 
         if (null !== $game && null !== $chronicle && null === $this->chronicles->find($game, $chronicle)) {
             $message = \sprintf('The game has no chronicle "%s".', $chronicle);
 
             throw new DomainRuleViolation('unknown_chronicle', $message, [['field' => 'chronicle', 'message' => $message]]);
+        }
+
+        if (null !== $game && \in_array($pageType, [SeoPageType::RateGroup, SeoPageType::NewServers], true) && !$this->landing->supports($game)) {
+            $message = \sprintf('Rate group and openings pages exist only for the game "%s".', GameLandingPages::GAME_SLUG);
+
+            throw new DomainRuleViolation('invalid_seo_page', $message, [['field' => 'game_id', 'message' => $message]]);
+        }
+
+        if (null !== $rateGroup && null === RateGroup::tryFrom($rateGroup)) {
+            $message = \sprintf('There is no rate group "%s".', $rateGroup);
+
+            throw new DomainRuleViolation('unknown_rate_group', $message, [['field' => 'rate_group', 'message' => $message]]);
         }
 
         $fields = new SeoFields(
@@ -65,7 +81,7 @@ final readonly class SeoAdministration
         $entry = $this->entries->findByPageKey($pageKey);
 
         if (null === $entry) {
-            $entry = new SeoEntry($pageType, $game, $chronicle, $fields, $now);
+            $entry = new SeoEntry($pageType, $game, $chronicle, $fields, $now, $rateGroup);
         } else {
             $entry->change($fields, $now);
         }

@@ -66,6 +66,8 @@ docker compose exec php php bin/console app:admin:create admin@example.com --rol
 | Новость | `/{locale}/news/{id}` → `/ru/news/5` |
 | Страница игры | `/{locale}/games/{slug}` → `/ru/games/lineage-2` |
 | Страница хроники | `/{locale}/games/{slug}/{chronicle}` → `/ru/games/lineage-2/interlude`, дальше `?page=2` |
+| Страница группы рейтов (только Lineage 2) | `/{locale}/games/lineage-2/rates/{group}` → `/ru/games/lineage-2/rates/x1`, дальше `?page=2` |
+| Страница открытий (только Lineage 2) | `/{locale}/games/lineage-2/new-servers` |
 
 На эти адреса бэкенд строит canonical, hreflang и sitemap. Отдельных страниц серверов нет. Фильтры каталога — GET-параметры страницы игры.
 
@@ -389,6 +391,27 @@ const { data, error } = await apiClient('ru').GET('/api/v1/games/{slug}/catalog'
 3. Номер страницы из адреса — целое от 1 до 100000, иначе считайте его первой страницей (`/servers` отвечает `422 validation_failed` с полем `page` на номер больше 100000). Передавайте его в `/servers` как `page`, в `/seo` как `list_page`.
 4. `servers_count: 0` — хроника пустая: покажите сообщение. `robots` из `/seo` будет `noindex,follow`.
 
+### Страницы групп рейтов и открытий Lineage 2 (T-122)
+
+Есть только у игры `lineage-2`; у другой, выключенной или несуществующей игры все адреса ниже отвечают `404 not_found`.
+
+| Что | Запрос |
+|---|---|
+| Ссылки на страницы | `GET /api/v1/games/{slug}/landing-pages` → `{rate_groups: [{code, name, servers_count}], new_servers: {servers_count} \| null}` |
+| Данные страницы группы | `GET /api/v1/games/{slug}/rates/{group}` → `game`, `code`, `name`, `servers_count`, `text_title`, `text` |
+| Серверы страницы группы | `GET /api/v1/games/{slug}/rates/{group}/servers?page=N` |
+| SEO страницы группы | `GET /api/v1/seo?page=rate_group&slug={slug}&rate_group={group}&list_page=N` |
+| Страница открытий | `GET /api/v1/games/{slug}/new-servers` → `game`, `today`, `servers_count`, `sections`, `text_title`, `text` |
+| SEO страницы открытий | `GET /api/v1/seo?page=new_servers&slug={slug}` |
+
+Группы (порядок постоянный, регистр кода важен): `x1` — Лоурейт x1 / Low Rate x1; `x2-x10` — Рейты x2–x10 / Rates x2–x10; `x11-x100` — Рейты x11–x100 / Rates x11–x100; `x101-x9999` — Хай-рейт x101–x9999 / High Rate x101–x9999; `x10k-plus` — Сверхвысокие рейты x10k+ / Super High Rate x10k+. Сервер попадает в группу по значению поля `rates` (`x{N}` или `x{N}k`, `k` = ×1000; границы 1 / 2–10 / 11–100 / 101–9999 / от 10000); нестандартные значения (`gve` и т. п.) — ни в одной группе. Фильтр `?rates=` страницы игры не меняется.
+
+1. `landing-pages`: `rate_groups` — всегда все пять групп, в том числе пустые; ссылку ставьте только при `servers_count > 0`. `new_servers.servers_count` — серверов на странице открытий, ссылку ставьте при `> 0`. У игры без этих страниц — `{"rate_groups": [], "new_servers": null}`.
+2. Страница группы: `name` — короткое название для крошек. Серверы — 30 на странице (`per_page` не принимается), по лайкам, при равных — позже добавленный выше, Premium не поднимается. `page` — от 1 до 100000, иначе `422 validation_failed`; номер из адреса, не подходящий под правило, считайте первой страницей. `page ≥ 2` за последней страницей — `404` (первая страница пустой группы — `200` с пустым списком). `servers_count: 0` — группа пуста: покажите сообщение, `robots` из `/seo` будет `noindex,follow`.
+3. Страница открытий: `sections` — всегда четыре раздела в порядке `today`, `next_7_days`, `later`, `recently_opened`, пустой раздел — `servers: []` (заголовки и строки пустых разделов — тексты сайта). `today` — дата по Москве (`Y-m-d`), по которой посчитаны разделы; день меняется в 00:00 МСК. Пагинации нет, GET-параметры игнорируются. `servers_count: 0` — все разделы пусты, `robots` будет `noindex,follow`.
+4. `text_title` и `text` — как у хроник: обычный текст из `/admin/seo`, под списком, у группы только на первой странице; `null` — блока нет.
+5. Серверы во всех списках — тот же объект, что в `/servers`, с `liked` текущего пользователя (передавайте cookie посетителя при SSR).
+
 ### Лайки
 
 `POST /api/v1/servers/{id}/like` и `POST /api/v1/news/{id}/like` — только вошедшему пользователю (cookie с `X-CSRF-Protection: 1` или Bearer). Ответ: `{ "likes_count": 251, "liked": true }`. Повторный лайк — `409 already_liked`, гостю — `401` (покажите «войдите, чтобы поставить лайк»). Снять лайк нельзя.
@@ -413,7 +436,7 @@ HTML, который слишком дорого разбирать или ко�
 
 ### SEO
 
-`GET /api/v1/seo?page=home|news|game|chronicle|news_item` (для `game` добавьте `&slug=...`, для `chronicle` — `&slug=...&chronicle=...&list_page=...`, для `news` — по желанию `&list_page=...`, для `news_item` — `&id=...`; со `list_page` ≥ 2 у `chronicle` и `news` `meta_title` и `og_title` получают « — страница N» / « — page N», `canonical_url` ведёт на саму страницу (`/{язык}/news?page=N`, даже при ручном canonical), `alternates` и `og_locale_alternates` пустые; `list_page` 1 или без него — прежний ответ) → `meta_title`, `meta_description`, `meta_keywords`, `h1`, `canonical_url`, `robots`, `og_title`, `og_description`, `og_image_url`, `og_image_width`, `og_image_height`, `site_name`, `og_locale`, `og_locale_alternates`, `alternates`.
+`GET /api/v1/seo?page=home|news|game|chronicle|news_item` (для `game` добавьте `&slug=...`, для `chronicle` — `&slug=...&chronicle=...&list_page=...`, для `news` — по желанию `&list_page=...`, для `news_item` — `&id=...`; со `list_page` ≥ 2 у `chronicle` и `news` `meta_title` и `og_title` получают « — страница N» / « — page N», `canonical_url` ведёт на саму страницу (`/{язык}/news?page=N`, даже при ручном canonical), `alternates` и `og_locale_alternates` пустые; `list_page` 1 или без него — прежний ответ; для `rate_group` — `&slug=...&rate_group=...&list_page=...` с теми же правилами страниц 2+, для `new_servers` — `&slug=...`, см. «Страницы групп рейтов и открытий») → `meta_title`, `meta_description`, `meta_keywords`, `h1`, `canonical_url`, `robots`, `og_title`, `og_description`, `og_image_url`, `og_image_width`, `og_image_height`, `site_name`, `og_locale`, `og_locale_alternates`, `alternates`.
 
 ```html
 <title>{meta_title}</title>
@@ -446,7 +469,9 @@ HTML, который слишком дорого разбирать или ко�
 
 Страница игры индексируется (`robots` — ручное значение или `index,follow`, обе языковые версии в sitemap), если у игры есть видимые серверы или одновременно описание `seo_game_…` на всех языках и хотя бы одна опубликованная новость. Иначе `robots` всегда `noindex,follow` и страницы нет в sitemap (T-118).
 
-`sitemap.xml` и `robots.txt` сайта отдаёт бэкенд (`/api/v1/seo/sitemap.xml`, `/api/v1/seo/robots.txt`) — проксируйте их на корень домена (примеры в разделе 3) и отдавайте как есть. В стандартном `robots.txt` есть строки `Clean-param` для `/{язык}/games/`: `search`, `sort`, `order`, ключи фильтров активных игр и `utm_*`, без `page` (T-124). Если страница игры начнёт читать новый GET-параметр, не являющийся фильтром шаблона, сообщите бэкенду. `lastmod` в sitemap у игры — последнее изменение игры, её новостей или видимых серверов, у хроники — видимых серверов хроники или её ручного SEO.
+`sitemap.xml` и `robots.txt` сайта отдаёт бэкенд (`/api/v1/seo/sitemap.xml`, `/api/v1/seo/robots.txt`) — проксируйте их на корень домена (примеры в разделе 3) и отдавайте как есть. В стандартном `robots.txt` есть строки `Clean-param` для `/{язык}/games/`: `search`, `sort`, `order`, ключи фильтров активных игр и `utm_*`, без `page` (T-124). Если страница игры начнёт читать новый GET-параметр, не являющийся фильтром шаблона, сообщите бэкенду. `lastmod` в sitemap у игры — последнее изменение игры, её новостей или видимых серверов, у хроники и группы рейтов — видимых серверов страницы или её ручного SEO, у страницы открытий — ещё и начало текущих суток по Москве. Пустые страницы групп и открытий в sitemap не попадают.
+
+У страниц групп рейтов и открытий `meta_title`, `meta_description` и `h1` всегда заполнены: ручное значение из админки, иначе текст по умолчанию. `meta_keywords` по умолчанию `null`. Пустая страница — всегда `robots: noindex,follow`.
 
 ### Регистрация и вход пользователя
 
@@ -537,6 +562,14 @@ HTML, который слишком дорого разбирать или ко�
 `PUT seo` с `page: "chronicle"`, `game_id` и `chronicle` (код хроники, до 43 символов). Кроме обычных SEO-полей принимает `text_title` и `text`: `{"ru": "...", "en": "..."}` или `null`, обычный текст, не HTML. Для других страниц `chronicle`, `text_title` и `text` не передавайте или передавайте `null`, иначе `422 invalid_seo_page`. `PUT` заменяет запись целиком.
 
 Коды хроник для формы берите из `GET attribute-templates?game_id=`: варианты поля `chronicles` с `filterable: true`. Если у игры нет такой хроники — `422 unknown_chronicle`. Если хронику убрали из шаблона, её запись остаётся в списке, и её можно удалить. Фильтр списка: `GET seo?page_type=chronicle`.
+
+Варианты `rates` и `new-servers` поля `chronicles` в шаблоне сохранить нельзя: это адреса других страниц (`422 reserved_chronicle_code`, `violations[].field` = `fields[i].options[j].value`).
+
+### SEO страниц групп рейтов и открытий (T-122)
+
+`PUT seo` с `page: "rate_group"`, `game_id` и `rate_group` (код группы: `x1`, `x2-x10`, `x11-x100`, `x101-x9999`, `x10k-plus`) или `page: "new_servers"` и `game_id`. Игра — только Lineage 2 (`lineage-2`). Как у хроник, принимаются `text_title` и `text`; `PUT` заменяет запись целиком. Пустые `meta_title`, `meta_description`, `h1` на сайте заменяются текстами по умолчанию; `text_title` и `text` не генерируются.
+
+Ошибки: `422 invalid_seo_page` — нет `game_id`, игра не Lineage 2, `rate_group` не передан для `rate_group` или передан для другой страницы; `422 unknown_rate_group` — нет такой группы; `422 validation_failed` — `rate_group` не по формату или длиннее 16. В ответах всех записей есть поле `rate_group` (у других страниц `null`). Фильтр списка: `GET seo?page_type=rate_group` или `new_servers`. Коды групп для формы — список выше или `GET /api/v1/games/lineage-2/landing-pages`.
 
 ### SEO новости
 

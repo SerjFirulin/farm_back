@@ -5,12 +5,15 @@ declare(strict_types=1);
 namespace App\Catalog\Presentation\Http\Public;
 
 use App\Catalog\Application\Public\PublicCatalog;
+use App\Catalog\Application\Public\PublicLandingCatalog;
 use App\Catalog\Application\Public\ServerSort;
 use App\Catalog\Application\Public\View\Catalog;
 use App\Catalog\Application\Public\View\PublicChronicle;
 use App\Catalog\Application\Public\View\PublicFilter;
 use App\Catalog\Application\Public\View\PublicGame;
+use App\Catalog\Application\Public\View\PublicLandingPages;
 use App\Catalog\Application\Public\View\PublicServer;
+use App\Catalog\Presentation\Http\Request\RateGroupServersQuery;
 use App\Catalog\Presentation\Http\Request\ServerSearchQuery;
 use App\Shared\Presentation\Http\ApiController;
 use App\Shared\Presentation\Http\ApiProblemException;
@@ -38,6 +41,7 @@ final class GameCatalogController extends ApiController
 
     public function __construct(
         private readonly PublicCatalog $catalog,
+        private readonly PublicLandingCatalog $landing,
         private readonly RequestLocale $locale,
     ) {
     }
@@ -85,6 +89,33 @@ final class GameCatalogController extends ApiController
     public function chronicles(string $slug): JsonResponse
     {
         return $this->data($this->catalog->chronicles($slug, $this->locale->current()));
+    }
+
+    /**
+     * Rate group pages and the openings page of the game, for links to them (T-122). Only Lineage 2 has them.
+     */
+    #[DataResponse(PublicLandingPages::class, description: 'rate_groups: all five groups in page order, empty ones too; link only to those with servers_count > 0. new_servers: servers on the openings page; link when servers_count > 0. A game without these pages: rate_groups [] and new_servers null. 404 when the game is missing or inactive.')]
+    #[Route('/{slug}/landing-pages', requirements: ['slug' => self::SLUG], methods: ['GET'])]
+    public function landingPages(string $slug): JsonResponse
+    {
+        return $this->data($this->landing->landingPages($slug, $this->locale->current()));
+    }
+
+    /**
+     * Servers of a rate group page, 30 per page: by likes, the most liked first, with equal likes the later added first.
+     */
+    #[ListResponse(PublicServer::class, 'Other GET parameters are ignored. Send a user token or the site_session cookie (optional) to get the liked flag of each server; guests get false. 404 when the game is not Lineage 2 or is inactive, the group is unknown (case-sensitive), or page >= 2 is after the last page; 422 validation_failed for page outside 1-100000.')]
+    #[Route('/{slug}/rates/{code}/servers', requirements: ['slug' => self::SLUG, 'code' => self::SLUG], methods: ['GET'])]
+    public function rateGroupServers(
+        string $slug,
+        string $code,
+        #[CurrentUser] ?AuthenticatedUser $identity = null,
+        #[MapQueryString] RateGroupServersQuery $query = new RateGroupServersQuery(),
+    ): JsonResponse {
+        return $this->paginated(
+            $this->landing->rateGroupServers($slug, $code, $query->page, $this->locale->current(), $identity?->userId),
+            static fn (mixed $server): mixed => $server,
+        );
     }
 
     /**

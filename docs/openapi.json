@@ -2239,6 +2239,133 @@
                 }
             }
         },
+        "/api/v1/games/{slug}/landing-pages": {
+            "get": {
+                "tags": [
+                    "Catalog"
+                ],
+                "summary": "Rate group pages and the openings page of the game, for links to them (T-122). Only Lineage 2 has them.",
+                "operationId": "get_app_catalog_presentation_http_public_gamecatalog_landingpages",
+                "parameters": [
+                    {
+                        "name": "slug",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "[a-z0-9]+(?:-[a-z0-9]+)*"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "rate_groups: all five groups in page order, empty ones too; link only to those with servers_count > 0. new_servers: servers on the openings page; link when servers_count > 0. A game without these pages: rate_groups [] and new_servers null. 404 when the game is missing or inactive.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/PublicLandingPages"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/games/{slug}/rates/{code}/servers": {
+            "get": {
+                "tags": [
+                    "Catalog"
+                ],
+                "summary": "Servers of a rate group page, 30 per page: by likes, the most liked first, with equal likes the later added first.",
+                "operationId": "get_app_catalog_presentation_http_public_gamecatalog_rategroupservers",
+                "parameters": [
+                    {
+                        "name": "slug",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "[a-z0-9]+(?:-[a-z0-9]+)*"
+                        }
+                    },
+                    {
+                        "name": "code",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "[a-z0-9]+(?:-[a-z0-9]+)*"
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "default": 1,
+                            "maximum": 100000,
+                            "minimum": 0,
+                            "exclusiveMinimum": true
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Other GET parameters are ignored. Send a user token or the site_session cookie (optional) to get the liked flag of each server; guests get false. 404 when the game is not Lineage 2 or is inactive, the group is unknown (case-sensitive), or page >= 2 is after the last page; 422 validation_failed for page outside 1-100000.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "required": [
+                                        "data",
+                                        "meta"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/PublicServer"
+                                            }
+                                        },
+                                        "meta": {
+                                            "required": [
+                                                "page",
+                                                "per_page",
+                                                "total"
+                                            ],
+                                            "properties": {
+                                                "page": {
+                                                    "type": "integer",
+                                                    "example": 1
+                                                },
+                                                "per_page": {
+                                                    "type": "integer",
+                                                    "example": 20
+                                                },
+                                                "total": {
+                                                    "type": "integer",
+                                                    "example": 135
+                                                }
+                                            },
+                                            "type": "object"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/games/{slug}/servers": {
             "get": {
                 "tags": [
@@ -4085,7 +4212,9 @@
                                 "home",
                                 "news",
                                 "game",
-                                "chronicle"
+                                "chronicle",
+                                "rate_group",
+                                "new_servers"
                             ]
                         }
                     }
@@ -4163,7 +4292,7 @@
                 },
                 "responses": {
                     "200": {
-                        "description": "422 invalid_seo_page when game_id, chronicle or the text does not match the page; 422 unknown_chronicle when the game has no such chronicle.",
+                        "description": "422 invalid_seo_page when game_id, chronicle, rate_group or the text does not match the page, or the rate group or openings page is for a game other than lineage-2; 422 unknown_chronicle when the game has no such chronicle; 422 unknown_rate_group when there is no such rate group.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -4318,6 +4447,95 @@
                 }
             }
         },
+        "/api/v1/games/{slug}/rates/{code}": {
+            "get": {
+                "tags": [
+                    "Catalog"
+                ],
+                "summary": "Rate group page. Its servers: GET /games/{slug}/rates/{code}/servers?page=N.",
+                "operationId": "get_app_seo_presentation_http_public_landingpage_rategroup",
+                "parameters": [
+                    {
+                        "name": "slug",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "[a-z0-9]+(?:-[a-z0-9]+)*"
+                        }
+                    },
+                    {
+                        "name": "code",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "[a-z0-9]+(?:-[a-z0-9]+)*"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "name is the short group name for breadcrumbs. The text is plain, not HTML; show it under the list on the first page only. servers_count 0: the group is empty. 404 when the game is not lineage-2, is missing or inactive, or the group is unknown (case-sensitive).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/PublicRateGroupPage"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/games/{slug}/new-servers": {
+            "get": {
+                "tags": [
+                    "Catalog"
+                ],
+                "summary": "Openings page: visible servers by opening date relative to the Moscow date \"today\", in four sections in page order\n(today, next_7_days, later, recently_opened). Sections 1-3 go by opening date and time ascending, recently opened\nones descending; a server without time goes after those with it on the same date; then the later added first.",
+                "operationId": "get_app_seo_presentation_http_public_landingpage_newservers",
+                "parameters": [
+                    {
+                        "name": "slug",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "[a-z0-9]+(?:-[a-z0-9]+)*"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "All four sections are always present, an empty one has servers []. servers_count 0: the page is empty. No pagination, GET parameters are ignored. The text is plain, not HTML. Send a user token or the site_session cookie (optional) to get the liked flag of each server; guests get false. 404 when the game is not lineage-2, is missing or inactive.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/PublicNewServersPage"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/seo": {
             "get": {
                 "tags": [
@@ -4337,6 +4555,8 @@
                                 "news",
                                 "game",
                                 "chronicle",
+                                "rate_group",
+                                "new_servers",
                                 "news_item",
                                 "page",
                                 "forgot_password",
@@ -4387,11 +4607,21 @@
                             "maximum": 2147483647,
                             "minimum": 1
                         }
+                    },
+                    {
+                        "name": "rate_group",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "nullable": true,
+                            "default": null
+                        }
                     }
                 ],
                 "responses": {
                     "200": {
-                        "description": "A game page is indexed (robots from the manual SEO or index,follow) when the game has visible servers, or a description block seo_game_{slug} in every language and a published news; otherwise robots is noindex,follow and the page is not in the sitemap. 404 when the game is missing or inactive, the game has no such chronicle, the news is missing or not published, or the static page is missing, a draft or has an invalid slug; 422 when page=page has no slug.",
+                        "description": "A game page is indexed (robots from the manual SEO or index,follow) when the game has visible servers, or a description block seo_game_{slug} in every language and a published news; otherwise robots is noindex,follow and the page is not in the sitemap. 404 when the game is missing or inactive, the game has no such chronicle, the news is missing or not published, or the static page is missing, a draft or has an invalid slug, the game of page=rate_group or new_servers is not lineage-2 or the rate group is unknown; 422 when page=page has no slug. rate_group and new_servers take empty manual fields from the default texts; an empty one is always noindex,follow.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -4419,7 +4649,7 @@
                 "operationId": "get_app_seo_presentation_http_public_seo_sitemap",
                 "responses": {
                     "200": {
-                        "description": "sitemap.xml; 404 until the site URL is set in the settings. lastmod of a game page is the latest change of the game, its news or its visible servers; of a chronicle page the latest change of its visible servers or its manual SEO.",
+                        "description": "sitemap.xml; 404 until the site URL is set in the settings. lastmod of a game page is the latest change of the game, its news or its visible servers; of a chronicle or rate group page the latest change of its visible servers or its manual SEO; of the openings page also the start of the Moscow day. Empty rate group and openings pages are left out.",
                         "content": {
                             "application/xml": {
                                 "schema": {
@@ -5720,6 +5950,18 @@
                 },
                 "type": "object"
             },
+            "RateGroupServersQuery": {
+                "properties": {
+                    "page": {
+                        "type": "integer",
+                        "default": 1,
+                        "maximum": 100000,
+                        "minimum": 0,
+                        "exclusiveMinimum": true
+                    }
+                },
+                "type": "object"
+            },
             "ServerSearchQuery": {
                 "properties": {
                     "search": {
@@ -6134,7 +6376,9 @@
                             "home",
                             "news",
                             "game",
-                            "chronicle"
+                            "chronicle",
+                            "rate_group",
+                            "new_servers"
                         ]
                     }
                 },
@@ -6169,7 +6413,9 @@
                             "home",
                             "news",
                             "game",
-                            "chronicle"
+                            "chronicle",
+                            "rate_group",
+                            "new_servers"
                         ]
                     },
                     "game_id": {
@@ -6329,6 +6575,13 @@
                             }
                         ],
                         "default": null
+                    },
+                    "rate_group": {
+                        "type": "string",
+                        "pattern": "[a-z0-9]+(?:-[a-z0-9]+)*",
+                        "nullable": true,
+                        "default": null,
+                        "maxLength": 16
                     }
                 },
                 "type": "object"
@@ -6343,6 +6596,8 @@
                             "news",
                             "game",
                             "chronicle",
+                            "rate_group",
+                            "new_servers",
                             "news_item",
                             "page",
                             "forgot_password",
@@ -6372,6 +6627,11 @@
                         "default": 1,
                         "maximum": 2147483647,
                         "minimum": 1
+                    },
+                    "rate_group": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null
                     }
                 },
                 "type": "object"
@@ -7365,6 +7625,64 @@
                 },
                 "type": "object"
             },
+            "PublicRateGroup": {
+                "required": [
+                    "code",
+                    "name",
+                    "servers_count"
+                ],
+                "properties": {
+                    "code": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "servers_count": {
+                        "type": "integer"
+                    }
+                },
+                "type": "object"
+            },
+            "PublicNewServersLink": {
+                "required": [
+                    "servers_count"
+                ],
+                "properties": {
+                    "servers_count": {
+                        "type": "integer"
+                    }
+                },
+                "type": "object"
+            },
+            "PublicLandingPages": {
+                "required": [
+                    "rate_groups"
+                ],
+                "properties": {
+                    "rate_groups": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/PublicRateGroup"
+                        }
+                    },
+                    "new_servers": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/PublicNewServersLink"
+                            },
+                            {
+                                "type": "object",
+                                "nullable": true,
+                                "enum": [
+                                    null
+                                ]
+                            }
+                        ]
+                    }
+                },
+                "type": "object"
+            },
             "PageStatus": {
                 "type": "string",
                 "enum": [
@@ -7921,7 +8239,9 @@
                     "home",
                     "news",
                     "game",
-                    "chronicle"
+                    "chronicle",
+                    "rate_group",
+                    "new_servers"
                 ]
             },
             "SeoEntryView": {
@@ -7942,6 +8262,10 @@
                         "nullable": true
                     },
                     "chronicle": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "rate_group": {
                         "type": "string",
                         "nullable": true
                     },
@@ -8049,6 +8373,89 @@
                     },
                     "servers_count": {
                         "type": "integer"
+                    },
+                    "text_title": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "text": {
+                        "type": "string",
+                        "nullable": true
+                    }
+                },
+                "type": "object"
+            },
+            "PublicRateGroupPage": {
+                "required": [
+                    "game",
+                    "code",
+                    "name",
+                    "servers_count"
+                ],
+                "properties": {
+                    "game": {
+                        "$ref": "#/components/schemas/PublicGame"
+                    },
+                    "code": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "servers_count": {
+                        "type": "integer"
+                    },
+                    "text_title": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "text": {
+                        "type": "string",
+                        "nullable": true
+                    }
+                },
+                "type": "object"
+            },
+            "PublicOpeningSection": {
+                "required": [
+                    "code",
+                    "servers"
+                ],
+                "properties": {
+                    "code": {
+                        "type": "string"
+                    },
+                    "servers": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/PublicServer"
+                        }
+                    }
+                },
+                "type": "object"
+            },
+            "PublicNewServersPage": {
+                "required": [
+                    "game",
+                    "today",
+                    "servers_count",
+                    "sections"
+                ],
+                "properties": {
+                    "game": {
+                        "$ref": "#/components/schemas/PublicGame"
+                    },
+                    "today": {
+                        "type": "string"
+                    },
+                    "servers_count": {
+                        "type": "integer"
+                    },
+                    "sections": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/PublicOpeningSection"
+                        }
                     },
                     "text_title": {
                         "type": "string",

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Catalog\Application\Public;
 
+use App\Catalog\Domain\Model\AttributeTemplate;
 use App\Catalog\Domain\Model\AttributeType;
 use App\Shared\Domain\LocalizedText;
 
@@ -12,7 +13,7 @@ use App\Shared\Domain\LocalizedText;
  */
 final readonly class Chronicle
 {
-    public const string ATTRIBUTE_KEY = 'chronicles';
+    public const string ATTRIBUTE_KEY = AttributeTemplate::CHRONICLES_KEY;
 
     public function __construct(
         public string $code,
