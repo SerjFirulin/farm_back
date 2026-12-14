@@ -14,7 +14,8 @@ use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
  * (2026-13-01, 2026-02-31): PHP silently moves it to another date and only reports a parse warning.
  * Also rejects a numeric time zone offset with hours above 23 or minutes above 59 in any form PHP reads
  * (+03:60, +25:00, +3:60, " +25:00", GMT+25:00, +25:00:00): PHP parses it without any warning and shifts
- * the date by the whole value.
+ * the date by the whole value. A numeric offset with seconds (+03:00:60, +03:00:00, +030000) is rejected too:
+ * it is outside the RFC 3339 grammar ±hh:mm, and PHP adds the seconds to the offset silently (T-147).
  * Enabled per property: #[Context(denormalizationContext: [ExistingDateDenormalizer::CONTEXT_KEY => true])].
  */
 final class ExistingDateDenormalizer implements DenormalizerInterface, DenormalizerAwareInterface
@@ -79,7 +80,7 @@ final class ExistingDateDenormalizer implements DenormalizerInterface, Denormali
     /**
      * PHP keeps only the total of a numeric offset (+03:60 becomes +04:00), so its hours and minutes are read
      * from the text. The reading counts only when its total equals the offset PHP applied; otherwise the offset
-     * cannot be confirmed and the date is rejected.
+     * cannot be confirmed and the date is rejected. An offset with written seconds, even zero ones, is rejected.
      */
     private function hasExistingOffset(string $data, \DateTimeImmutable $date): bool
     {
@@ -95,7 +96,7 @@ final class ExistingDateDenormalizer implements DenormalizerInterface, Denormali
 
         [$sign, $hours, $minutes, $seconds] = $offset;
 
-        if ($sign * ($hours * 3600 + $minutes * 60 + $seconds) !== $date->getOffset()) {
+        if (null !== $seconds || $sign * ($hours * 3600 + $minutes * 60) !== $date->getOffset()) {
             return false;
         }
 
@@ -105,7 +106,7 @@ final class ExistingDateDenormalizer implements DenormalizerInterface, Denormali
     /**
      * The last numeric offset of the text in the forms PHP reads: +3, +03, +300, +0300, +030000, +3:00, +03:00:00.
      *
-     * @return array{int, int, int, int}|null sign, hours, minutes, seconds
+     * @return array{int, int, int, int|null}|null sign, hours, minutes, seconds (null when not written)
      */
     private function writtenOffset(string $data): ?array
     {
@@ -131,7 +132,7 @@ final class ExistingDateDenormalizer implements DenormalizerInterface, Denormali
 
         $sign = '-' === $last['sign'] ? -1 : 1;
 
-        return [$sign, (int) $fields[0], (int) ($fields[1] ?? 0), (int) ($fields[2] ?? 0)];
+        return [$sign, (int) $fields[0], (int) ($fields[1] ?? 0), isset($fields[2]) ? (int) $fields[2] : null];
     }
 
     /**
