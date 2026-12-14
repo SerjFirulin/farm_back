@@ -139,6 +139,19 @@ final class ImportMonitoringCs2Test extends CatalogAdminTestCase
         self::assertSame(['Hide&Seek', 'Hide&Seek'], $this->option('mode', 'hide-seek'));
     }
 
+    public function testSourceTextIsNotReadAsConsoleFormatting(): void
+    {
+        $this->body = $this->servers([
+            $this->server(1, ['name' => '<info>Tag</info> server', 'mode' => '<error>X</error>', 'country' => 'zz']),
+        ]);
+
+        $output = $this->import([]);
+
+        self::assertStringContainsString('<info>Tag</info> server', $output, 'Shown as it is in the table.');
+        self::assertStringContainsString('New options of "mode": error-x-error', $output);
+        self::assertStringContainsString('Server "<info>Tag</info> server": unknown country code', preg_replace('/\s+/', ' ', $output) ?? '', 'And in the warning.');
+    }
+
     public function testNewCountryGetsItsNameAndNewOptionsAreLimited(): void
     {
         $servers = [$this->server(1, ['country' => 'fr'])];

@@ -30,6 +30,9 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  */
 final readonly class PublicNews
 {
+    /** Upper bound of the ?game= parameter (contract T-118 §2.4). */
+    public const int GAME_SLUG_MAX_LENGTH = 100;
+
     private Locale $mainLocale;
 
     public function __construct(
@@ -58,8 +61,8 @@ final readonly class PublicNews
      */
     public function list(Locale $locale, PageRequest $request, ?int $userId, ?string $gameSlug = null): Page
     {
-        // The slug goes into the cache key, which forbids characters such as ":" and "/"; such a game cannot exist.
-        if (null !== $gameSlug && 1 !== preg_match(Game::SLUG_PATTERN, $gameSlug)) {
+        // The slug goes into the cache key, which forbids characters such as ":" and "/" and limits its length; such a game cannot exist.
+        if (null !== $gameSlug && (\strlen($gameSlug) > self::GAME_SLUG_MAX_LENGTH || 1 !== preg_match(Game::SLUG_PATTERN, $gameSlug))) {
             throw new NotFound('Game', $gameSlug);
         }
 

@@ -11,6 +11,7 @@ use App\Catalog\Application\Import\MonitoringCs2\Cs2SourceException;
 use App\Catalog\Application\Import\MonitoringCs2\MonitoringCs2Import;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Formatter\OutputFormatter;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
@@ -78,7 +79,11 @@ final class ImportMonitoringCs2Command extends Command
         $verb = $report->executed ? 'Added' : 'Would be added';
         $io->section($verb.': '.\count($report->added));
         $io->table(['Name', 'Address', 'Mode', 'Country', 'Slots'], array_map(
-            static fn (Cs2ImportItem $item): array => [$item->record->name, $item->record->address, implode(', ', $item->modes), $item->country ?? '', $item->record->slots ?? ''],
+            // Names come from the source: "<...>" in them must not be read as console formatting tags.
+            static fn (Cs2ImportItem $item): array => array_map(
+                static fn (string $value): string => OutputFormatter::escape($value),
+                [$item->record->name, $item->record->address, implode(', ', $item->modes), $item->country ?? '', (string) ($item->record->slots ?? '')],
+            ),
             $report->added,
         ));
 
@@ -89,9 +94,10 @@ final class ImportMonitoringCs2Command extends Command
             $io->writeln(\sprintf('  %s: %d (%s)', $code, $count, Cs2SkipReason::from($code)->description()));
         }
         foreach ($report->newOptions as $field => $values) {
-            $io->writeln(\sprintf('New options of "%s": %s', $field, implode(', ', $values)));
+            $io->writeln(OutputFormatter::escape(\sprintf('New options of "%s": %s', $field, implode(', ', $values))));
         }
         foreach ($report->warnings as $warning) {
+            // SymfonyStyle::warning() escapes the message itself.
             $io->warning($warning);
         }
     }

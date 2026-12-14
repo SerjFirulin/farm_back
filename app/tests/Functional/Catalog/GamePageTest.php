@@ -113,7 +113,7 @@ final class GamePageTest extends CatalogAdminTestCase
         $this->request('GET', '/api/v1/news');
         self::assertSame(4, $this->total(), 'Without the parameter the list is unchanged.');
 
-        foreach (['missing', 'Lineage-2', 'a:b', str_repeat('a', 101)] as $slug) {
+        foreach (['missing', 'Lineage-2', 'a:b', str_repeat('a', 101), str_repeat('a-', 3000).'a'] as $slug) {
             $this->request('GET', '/api/v1/news?game='.rawurlencode($slug));
             self::assertResponseStatusCodeSame(404, $slug);
             self::assertSame('not_found', $this->errorCode());
