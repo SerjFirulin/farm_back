@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Catalog\Application\Import\Games;
 
+use App\Catalog\Application\Import\LogoSpec;
 use App\Catalog\Domain\Model\AttributeField;
 use App\Shared\Domain\LocalizedText;
 

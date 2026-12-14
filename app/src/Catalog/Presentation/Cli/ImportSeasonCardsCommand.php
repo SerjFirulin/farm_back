@@ -16,8 +16,9 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 
 /**
  * Creates the season cards of app/data/games/season-cards.json. Without --execute nothing is written: the command shows what would be done.
+ * With --update-image the existing cards get the picture of the data file as their logo; their other fields stay as they are.
  */
-#[AsCommand(name: 'app:import:season-cards', description: 'Creates the card of the current season (group, server, placement) for the games of the data file (preview without --execute).')]
+#[AsCommand(name: 'app:import:season-cards', description: 'Creates the card of the current season (group, server with the picture, placement) for the games of the data file; --update-image sets the picture of existing cards (preview without --execute).')]
 final class ImportSeasonCardsCommand extends Command
 {
     public function __construct(
@@ -32,6 +33,7 @@ final class ImportSeasonCardsCommand extends Command
     {
         $this
             ->addOption('execute', null, InputOption::VALUE_NONE, 'Write the cards to the catalog. Without it the command only shows the result.')
+            ->addOption('update-image', null, InputOption::VALUE_NONE, 'Set the picture of the data file as the logo of the existing cards whose logo differs. Name, date, text, group and placement are not touched.')
             ->addOption('placement-days', null, InputOption::VALUE_REQUIRED, 'Term of the placement of a new card in days.', '365')
             ->addOption('file', null, InputOption::VALUE_REQUIRED, 'Data file of the season cards.', $this->defaultDataFile);
     }
@@ -55,28 +57,43 @@ final class ImportSeasonCardsCommand extends Command
         }
 
         try {
-            $report = $this->import->run($file, (bool) $input->getOption('execute'), $days);
+            $updateImage = (bool) $input->getOption('update-image');
+            $report = $this->import->run($file, (bool) $input->getOption('execute'), $days, $updateImage);
         } catch (SeasonCardsDataException $e) {
             $io->error($e->getMessage());
 
             return Command::FAILURE;
         }
 
-        $io->section(\sprintf('%s: %d card(s)%s', $report->executed ? 'Created' : 'Would be created', \count($report->created), [] === $report->created ? '' : ' ('.implode(', ', $report->created).')'));
+        $io->section(\sprintf('%s: %d card(s)%s', $report->executed ? 'Created' : 'Would be created', \count($report->created), self::slugs($report->created)));
         if ([] !== $report->created) {
             $io->writeln('Placement until: '.$report->expiresAt->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i').' UTC');
         }
-        $io->writeln(\sprintf('Group exists, not touched: %d%s', \count($report->unchanged), [] === $report->unchanged ? '' : ' ('.implode(', ', $report->unchanged).')'));
+        if ($updateImage) {
+            $io->writeln(\sprintf('%s: %d card(s)%s', $report->executed ? 'Image updated' : 'Image would be updated', \count($report->imageUpdated), self::slugs($report->imageUpdated)));
+        }
+        $io->writeln(\sprintf('Group exists, not touched: %d%s', \count($report->unchanged), self::slugs($report->unchanged)));
+        if ([] !== $report->withoutCard) {
+            $io->warning(\sprintf('The group has no single card with an active placement, the image is not set: %s', implode(', ', $report->withoutCard)));
+        }
 
-        if ($report->executed && [] !== $report->created) {
+        if ($report->executed && $report->changed()) {
             $io->writeln('Report file: '.$this->save($report));
         } elseif ($report->executed) {
-            $io->writeln('Nothing was created, the report file is not written.');
+            $io->writeln('Nothing was created or updated, the report file is not written.');
         } else {
-            $io->note('Preview: nothing was written. Run with --execute to create the cards.');
+            $io->note('Preview: nothing was written. Run with --execute to write the changes.');
         }
 
         return Command::SUCCESS;
+    }
+
+    /**
+     * @param list<string> $slugs
+     */
+    private static function slugs(array $slugs): string
+    {
+        return [] === $slugs ? '' : ' ('.implode(', ', $slugs).')';
     }
 
     private function save(SeasonCardsImportReport $report): string

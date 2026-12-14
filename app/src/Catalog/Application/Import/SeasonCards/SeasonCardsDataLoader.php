@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Catalog\Application\Import\SeasonCards;
 
+use App\Catalog\Application\Import\LogoFileException;
+use App\Catalog\Application\Import\LogoFileReader;
+use App\Catalog\Application\Import\LogoSpec;
 use App\Catalog\Domain\Model\Game;
 use App\Catalog\Domain\Model\ServerGroup;
 use App\Catalog\Domain\Model\ServerProfile;
@@ -14,13 +17,23 @@ use App\Shared\Domain\LocalizedText;
  * Reads the data file of the season cards (app/data/games/season-cards.json). Texts are pairs [ru, en]; opening_date
  * (Y-m-d) and opening_time (H:i) are in Moscow time, as everywhere in the catalog.
  *
- * @phpstan-type CardData array{game: string, group: array{code: string, title: mixed}, name: string, url: string, description: mixed, opening_date: string, opening_time: string}
+ * The optional "logo" is the picture of the card: a plain file name in the "season-cards" directory next to the file,
+ * checked as a game logo.
+ *
+ * @phpstan-type CardData array{game: string, group: array{code: string, title: mixed}, name: string, url: string, description: mixed, opening_date: string, opening_time: string, logo?: mixed}
  */
 final readonly class SeasonCardsDataLoader
 {
+    private const string LOGO_DIRECTORY = 'season-cards';
+
     private const int NAME_MAX_LENGTH = 255;
     private const int URL_MAX_LENGTH = 2048;
     private const int DESCRIPTION_MAX_LENGTH = 10000;
+
+    public function __construct(
+        private LogoFileReader $logos,
+    ) {
+    }
 
     /**
      * @return list<SeasonCardSpec>
@@ -36,7 +49,8 @@ final readonly class SeasonCardsDataLoader
         try {
             /** @var array{cards: list<CardData>} $data */
             $data = json_decode((string) file_get_contents($file), true, 512, \JSON_THROW_ON_ERROR);
-            $specs = array_map($this->card(...), $data['cards']);
+            $logoDirectory = \dirname($file).'/'.self::LOGO_DIRECTORY;
+            $specs = array_map(fn (array $card): SeasonCardSpec => $this->card($card, $logoDirectory), $data['cards']);
         } catch (\JsonException|\InvalidArgumentException|\TypeError|\ErrorException|DomainRuleViolation $e) {
             throw new SeasonCardsDataException('The data file is wrong: '.$e->getMessage(), 0, $e);
         }
@@ -52,7 +66,7 @@ final readonly class SeasonCardsDataLoader
     /**
      * @param CardData $card
      */
-    private function card(array $card): SeasonCardSpec
+    private function card(array $card, string $logoDirectory): SeasonCardSpec
     {
         $slug = $card['game'];
         if (1 !== preg_match(Game::SLUG_PATTERN, $slug)) {
@@ -88,7 +102,17 @@ final readonly class SeasonCardsDataLoader
                 $this->moment('!Y-m-d', $card['opening_date'], 'opening_date of '.$slug),
                 $this->moment('!H:i', $card['opening_time'], 'opening_time of '.$slug),
             ),
+            \array_key_exists('logo', $card) ? $this->logo($card['logo'], $slug, $logoDirectory) : null,
         );
+    }
+
+    private function logo(mixed $name, string $slug, string $directory): LogoSpec
+    {
+        try {
+            return $this->logos->read($directory, $name, \sprintf('the season card of "%s"', $slug), $slug.'-season.png');
+        } catch (LogoFileException $e) {
+            throw new SeasonCardsDataException($e->getMessage(), 0, $e);
+        }
     }
 
     private function moment(string $format, string $value, string $what): \DateTimeImmutable
