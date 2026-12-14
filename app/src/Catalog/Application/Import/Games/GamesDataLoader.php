@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Catalog\Application\Import\Games;
 
+use App\Catalog\Application\Import\LogoFileException;
+use App\Catalog\Application\Import\LogoFileReader;
+use App\Catalog\Application\Import\LogoSpec;
 use App\Catalog\Domain\Model\AttributeField;
 use App\Catalog\Domain\Model\AttributeOption;
 use App\Catalog\Domain\Model\AttributeType;
@@ -31,17 +34,13 @@ final readonly class GamesDataLoader
     public const int DESCRIPTION_MIN_LENGTH = 400;
     public const int DESCRIPTION_MAX_LENGTH = 1000;
 
-    private const string LOGO_NAME_PATTERN = '/^[a-z0-9][a-z0-9-]*\.(png|jpg|jpeg|webp)$/D';
-    private const array LOGO_TYPES = [
-        \IMAGETYPE_PNG => ['image/png', ['png']],
-        \IMAGETYPE_JPEG => ['image/jpeg', ['jpg', 'jpeg']],
-        \IMAGETYPE_WEBP => ['image/webp', ['webp']],
-    ];
-    private const int LOGO_MAX_BYTES = 5 * 1024 * 1024;
-    private const int LOGO_MIN_SIDE = 128;
-    private const int LOGO_MAX_SIDE = 1024;
     private const int SHORT_TEXT_MAX_LENGTH = 255;
     private const int LONG_TEXT_MAX_LENGTH = 500;
+
+    public function __construct(
+        private LogoFileReader $logos,
+    ) {
+    }
 
     /**
      * @return list<GameSpec>
@@ -171,32 +170,11 @@ final readonly class GamesDataLoader
 
     private function logo(mixed $name, string $slug, string $directory): LogoSpec
     {
-        if (!\is_string($name) || 1 !== preg_match(self::LOGO_NAME_PATTERN, $name)) {
-            throw new GamesDataException(\sprintf('Game "%s": logo must be a file name like "%s.png" (png, jpg, jpeg or webp), without directories.', $slug, $slug));
+        try {
+            return $this->logos->read($directory, $name, \sprintf('the game "%s"', $slug), $slug.'.png');
+        } catch (LogoFileException $e) {
+            throw new GamesDataException($e->getMessage(), 0, $e);
         }
-
-        $path = $directory.'/'.$name;
-        if (!is_file($path)) {
-            throw new GamesDataException(\sprintf('Logo file "%s" of the game "%s" does not exist.', $path, $slug));
-        }
-
-        $size = filesize($path);
-        $image = @getimagesize($path);
-        if (false === $size || false === $image || !\array_key_exists($image[2], self::LOGO_TYPES)) {
-            throw new GamesDataException(\sprintf('Logo "%s" of the game "%s" is not a PNG, JPEG or WebP image.', $name, $slug));
-        }
-
-        [$mimeType, $extensions] = self::LOGO_TYPES[$image[2]];
-        if (!\in_array(pathinfo($name, \PATHINFO_EXTENSION), $extensions, true)) {
-            throw new GamesDataException(\sprintf('Logo "%s" of the game "%s": the extension does not match the image type %s.', $name, $slug, $mimeType));
-        }
-
-        [$width, $height] = $image;
-        if ($size > self::LOGO_MAX_BYTES || $width !== $height || $width < self::LOGO_MIN_SIDE || $width > self::LOGO_MAX_SIDE) {
-            throw new GamesDataException(\sprintf('Logo "%s" of the game "%s" must be a square of %d-%d px and up to 5 MB; it is %dx%d px, %d bytes.', $name, $slug, self::LOGO_MIN_SIDE, self::LOGO_MAX_SIDE, $width, $height, $size));
-        }
-
-        return new LogoSpec($path, $mimeType, $size, $width, $height);
     }
 
     private function seo(mixed $seo, string $slug): GameSeoSpec

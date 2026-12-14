@@ -1,6 +1,25 @@
 {
     "cards": [
         {
+            "game": "poe2",
+            "group": {
+                "code": "poe2_new_league",
+                "title": [
+                    "Path of Exile 2",
+                    "Path of Exile 2"
+                ]
+            },
+            "name": "Path of Exile 2",
+            "url": "https://pathofexile2.com/ru/about",
+            "description": [
+                "🔥 Новая лига Path of Exile 2 уже на пороге!\n\nВремя оставить старые билды позади, подготовиться к новым испытаниям и отправиться покорять мир Рэкласта с самого начала!\n\nНовая лига — это отличная возможность начать всё с чистого листа: исследовать новые механики, экспериментировать с билдами, открывать неизведанные возможности и, конечно же, побороться за место среди лучших.\n\n⚔️ Готовьтесь к новым приключениям, собирайте друзей и выбирайте свой путь к вершине!\n\n📚 Не знаете, с чего начать или какой билд выбрать?\n\nНа ExilesBase https://exilesbase.com/ru/blog вы найдёте полезные гайды, советы, актуальную информацию и материалы, которые помогут разобраться в игре и подготовиться к старту новой лиги.\n\n🌐 Официальный сайт игры: https://pathofexile2.com/\n\nНовая лига — новые возможности. Увидимся в Рэкласте! 🔥",
+                "🔥 A New Path of Exile 2 League Is Coming!\n\nIt's time to leave your old builds behind, prepare for new challenges, and set off to conquer Wraeclast all over again!\n\nA new league means a fresh start: explore new mechanics, experiment with builds, discover new possibilities, and, of course, compete for a place among the best.\n\n⚔️ Get ready for new adventures, gather your friends, and choose your path to the top!\n\n📚 Not sure where to start or which build to choose?\n\nVisit ExilesBase https://exilesbase.com/ru/blog for useful guides, tips, the latest game information, and everything you need to prepare for the new league.\n\n🌐 Official game website: https://pathofexile2.com/\n\nNew league, new opportunities. See you in Wraeclast! 🔥"
+            ],
+            "opening_date": "2026-12-11",
+            "opening_time": "21:00",
+            "logo": "poe2-league.png"
+        },
+        {
             "game": "diablo-4",
             "group": {
                 "code": "diablo_4_season",
@@ -16,7 +35,8 @@
                 "🔥 Diablo IV Season 16, Season of Tyrael's Gambit, Is Live!\n\nSince December 1, 2026, Tyrael has been rallying the heroes of Sanctuary against the Úllo Sar death cult once again. The seasonal questline pits you against two Reapers at once, the Corrupted Reaper and the Fractured Reaper, and after the story you can challenge the pair again in their lair in Zarbinzet. New Horadric Legendary items boost Talisman set bonuses, while the seasonal Tyrael's Boons tree lets you earn more gold, experience, materials and seasonal reputation. Helltides no longer leave you waiting: one is always active in the original zones, and the Aberrant Cinders you collect no longer vanish when it ends.\n\n⚔️ A new season is the perfect time to roll a fresh hero and try a new build!\n\n🌐 Official game website: https://diablo4.blizzard.com/\n\nSee you in Sanctuary! 🔥"
             ],
             "opening_date": "2026-12-01",
-            "opening_time": "20:30"
+            "opening_time": "20:30",
+            "logo": "diablo-4-season.png"
         },
         {
             "game": "last-epoch",
@@ -34,7 +54,8 @@
                 "🔥 Last Epoch Season 5, Rage of the Frostborn, Is in Full Swing!\n\nThe fifth season launched on October 1, 2026, and its headline mechanic is Rage of Morditas. Blood Crystals appear throughout the Campaign and the Monolith: touch one and an enraged demigod throws you into a race to slay as many enemies as you can, then lets you pick and reroll your own rewards with the Bloodrage you earned. Morditas is also a new endgame boss, with an even tougher Pinnacle version to chase. The season also brings three new skills (Radiant Lance for Paladin, Summon Tide Elemental for Shaman and Dreamslash for Bladedancer), new Unique items and updates to the Merchant's Guild and Circle of Fortune factions.\n\n⚔️ It's the perfect time to return to Eterra, try the new skills and put together a fresh build!\n\n🌐 Official game website: https://lastepoch.com/\n\nSee you in Eterra! 🔥"
             ],
             "opening_date": "2026-10-01",
-            "opening_time": "19:00"
+            "opening_time": "19:00",
+            "logo": "last-epoch-season.png"
         }
     ]
 }
