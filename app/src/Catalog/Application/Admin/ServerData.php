@@ -21,6 +21,8 @@ final readonly class ServerData
         public array $customAttributes,
         public bool $active,
         public ?int $logoId,
+        /** VIP mark of a server placed by the administration; null keeps the current value (true for a new server). */
+        public ?bool $vip = null,
     ) {
     }
 }

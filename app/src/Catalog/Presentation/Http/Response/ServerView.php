@@ -37,6 +37,8 @@ final readonly class ServerView
         public array $attributes,
         public array $customAttributes,
         public bool $isActive,
+        /** VIP mark on the site: false for servers added by the CS2 import from monitoringcs2 (T-136). */
+        public bool $isVip,
         public ?MediaReference $logo,
         public \DateTimeImmutable $createdAt,
         public \DateTimeImmutable $updatedAt,
@@ -67,6 +69,7 @@ final readonly class ServerView
             $values,
             $attributes->custom,
             $server->isActive(),
+            $server->isVip(),
             MediaReference::of($server->logo(), $media),
             $server->createdAt(),
             $server->updatedAt(),

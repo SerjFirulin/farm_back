@@ -82,6 +82,7 @@ final class ImportL2oopsTest extends ApiTestCase
 
         self::assertStringContainsString('Added: 2', $output);
         self::assertSame(2, $this->rows('servers', 'is_active = true'));
+        self::assertSame(2, $this->rows('servers', 'is_vip = true'), 'T-136: servers of l2oops.com are placed by the administration and get the VIP mark.');
         self::assertSame(1, $this->rows('attribute_templates'));
         self::assertSame(2, $this->rows('placements', "status = 'active' AND type = 'standard' AND position IS NULL"));
         self::assertSame(1, $this->rows('placements p JOIN server_groups g ON g.id = p.group_id', "g.code = 'upcoming'"));

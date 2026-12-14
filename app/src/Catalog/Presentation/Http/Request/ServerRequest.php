@@ -65,6 +65,9 @@ final readonly class ServerRequest
         /** Uploaded image id; null removes the logo. */
         #[Assert\Positive]
         public ?int $logoId = null,
+
+        /** VIP mark on the site: true for a server placed by the administration, false for an imported one (T-136). Omitted or null: true for a new server, unchanged on update. */
+        public ?bool $isVip = null,
     ) {
     }
 
@@ -158,6 +161,7 @@ final readonly class ServerRequest
             array_map(static fn (CustomAttributeRequest $value): CustomAttributeInput => $value->toInput(), $this->customAttributes),
             $this->isActive,
             $this->logoId,
+            $this->isVip,
         );
     }
 

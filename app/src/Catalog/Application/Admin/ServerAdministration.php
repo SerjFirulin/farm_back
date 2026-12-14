@@ -40,6 +40,9 @@ final readonly class ServerAdministration
         $now = $this->clock->now();
         $server = new Server($game, $template, $data->profile, $attributes, $data->active, $now);
         $server->changeLogo($this->media->find($data->logoId), $now);
+        if (null !== $data->vip) {
+            $server->changeVip($data->vip, $now);
+        }
         $this->servers->save($server);
         $this->cache->invalidateTags([CatalogCacheTags::game($gameId)]);
 
@@ -55,6 +58,9 @@ final readonly class ServerAdministration
         $now = $this->clock->now();
         $server->update($template, $data->profile, $attributes, $data->active, $now);
         $server->changeLogo($this->media->find($data->logoId), $now);
+        if (null !== $data->vip) {
+            $server->changeVip($data->vip, $now);
+        }
         $this->servers->save($server);
         $this->cache->invalidateTags([CatalogCacheTags::game($server->game()->id())]);
 
