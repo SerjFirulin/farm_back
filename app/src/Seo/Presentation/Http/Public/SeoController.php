@@ -31,7 +31,7 @@ final class SeoController extends ApiController
     ) {
     }
 
-    #[DataResponse(PublicSeo::class, description: 'A game page is indexed (robots from the manual SEO or index,follow) when the game has visible servers, or a description block seo_game_{slug} in every language and a published news; otherwise robots is noindex,follow and the page is not in the sitemap. 404 when the game is missing or inactive, the game has no such chronicle, the news is missing or not published, or the static page is missing, a draft or has an invalid slug; 422 when page=page has no slug.')]
+    #[DataResponse(PublicSeo::class, description: 'A game page is indexed (robots from the manual SEO or index,follow) when the game has visible servers, or a description block seo_game_{slug} in every language and a published news; otherwise robots is noindex,follow and the page is not in the sitemap. 404 when the game is missing or inactive, the game has no such chronicle, the news is missing or not published, or the static page is missing, a draft or has an invalid slug, the game of page=rate_group or new_servers is not lineage-2 or the rate group is unknown; 422 when page=page has no slug. rate_group and new_servers take empty manual fields from the default texts; an empty one is always noindex,follow.')]
     #[Route('', methods: ['GET'], format: 'json')]
     public function page(#[MapQueryString] SeoPageQuery $query): JsonResponse
     {
@@ -55,10 +55,18 @@ final class SeoController extends ApiController
             return $this->data($this->seo->chronicleSeo($query->slug ?? '', $query->chronicle ?? '', $query->listPage, $this->locale->current()));
         }
 
+        if (SeoPageType::RateGroup === $query->pageType()) {
+            return $this->data($this->seo->rateGroupSeo($query->slug ?? '', $query->rateGroup ?? '', $query->listPage, $this->locale->current()));
+        }
+
+        if (SeoPageType::NewServers === $query->pageType()) {
+            return $this->data($this->seo->newServersSeo($query->slug ?? '', $this->locale->current()));
+        }
+
         return $this->data($this->seo->seo($query->pageType(), $query->slug, $this->locale->current(), $query->listPage));
     }
 
-    #[OA\Response(response: 200, description: 'sitemap.xml; 404 until the site URL is set in the settings. lastmod of a game page is the latest change of the game, its news or its visible servers; of a chronicle page the latest change of its visible servers or its manual SEO.', content: new OA\MediaType(mediaType: 'application/xml', schema: new OA\Schema(type: 'string')))]
+    #[OA\Response(response: 200, description: 'sitemap.xml; 404 until the site URL is set in the settings. lastmod of a game page is the latest change of the game, its news or its visible servers; of a chronicle or rate group page the latest change of its visible servers or its manual SEO; of the openings page also the start of the Moscow day. Empty rate group and openings pages are left out.', content: new OA\MediaType(mediaType: 'application/xml', schema: new OA\Schema(type: 'string')))]
     #[Route('/sitemap.xml', methods: ['GET'], format: 'xml')]
     public function sitemap(): Response
     {

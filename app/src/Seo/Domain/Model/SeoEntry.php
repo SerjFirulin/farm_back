@@ -19,8 +19,16 @@ class SeoEntry
 
     private ?int $id = null;
 
-    /** "home", "news", "game:{id}" or "chronicle:{game id}:{code}"; unique. */
+    /** Length of the rate group code column. */
+    public const int MAX_RATE_GROUP_LENGTH = 16;
+
+    /**
+     * "home", "news", "game:{id}", "chronicle:{game id}:{code}", "rate_group:{game id}:{code}" or "new_servers:{game id}";
+     * unique.
+     */
     private string $pageKey;
+
+    private ?string $rateGroup;
 
     private ?LocalizedText $metaTitle = null;
 
@@ -52,24 +60,31 @@ class SeoEntry
         private ?string $chronicle,
         SeoFields $fields,
         \DateTimeImmutable $now,
+        ?string $rateGroup = null,
     ) {
-        $this->pageKey = self::key($pageType, $game, $chronicle);
+        $this->pageKey = self::key($pageType, $game, $chronicle, $rateGroup);
+        $this->rateGroup = $rateGroup;
         $this->change($fields, $now);
     }
 
     /**
-     * @throws DomainRuleViolation when the game or the chronicle does not match the page type
+     * @throws DomainRuleViolation when the game, the chronicle or the rate group does not match the page type
      */
-    public static function key(SeoPageType $pageType, ?Game $game, ?string $chronicle): string
+    public static function key(SeoPageType $pageType, ?Game $game, ?string $chronicle, ?string $rateGroup = null): string
     {
         $isChronicle = SeoPageType::Chronicle === $pageType;
+        $isRateGroup = SeoPageType::RateGroup === $pageType;
 
-        if (($isChronicle || SeoPageType::Game === $pageType) !== (null !== $game)) {
-            throw new DomainRuleViolation('invalid_seo_page', 'A game is required for the game and chronicle pages and not allowed for other pages.');
+        if ($pageType->hasGame() !== (null !== $game)) {
+            throw new DomainRuleViolation('invalid_seo_page', 'A game is required for the game, chronicle, rate group and openings pages and not allowed for other pages.');
         }
 
         if ($isChronicle !== (null !== $chronicle)) {
             throw new DomainRuleViolation('invalid_seo_page', 'A chronicle is required for the chronicle page and not allowed for other pages.');
+        }
+
+        if ($isRateGroup !== (null !== $rateGroup)) {
+            throw new DomainRuleViolation('invalid_seo_page', 'A rate group is required for the rate group page and not allowed for other pages.');
         }
 
         $key = $pageType->value;
@@ -82,13 +97,17 @@ class SeoEntry
             $key .= ':'.$chronicle;
         }
 
+        if (null !== $rateGroup) {
+            $key .= ':'.$rateGroup;
+        }
+
         return $key;
     }
 
     public function change(SeoFields $fields, \DateTimeImmutable $now): void
     {
-        if (SeoPageType::Chronicle !== $this->pageType && (null !== $fields->textTitle || null !== $fields->text)) {
-            throw new DomainRuleViolation('invalid_seo_page', 'A heading and a text are allowed only for the chronicle page.');
+        if (!$this->pageType->hasText() && (null !== $fields->textTitle || null !== $fields->text)) {
+            throw new DomainRuleViolation('invalid_seo_page', 'A heading and a text are allowed only for the chronicle, rate group and openings pages.');
         }
 
         $this->metaTitle = $fields->metaTitle;
@@ -127,6 +146,11 @@ class SeoEntry
     public function chronicle(): ?string
     {
         return $this->chronicle;
+    }
+
+    public function rateGroup(): ?string
+    {
+        return $this->rateGroup;
     }
 
     public function fields(): SeoFields

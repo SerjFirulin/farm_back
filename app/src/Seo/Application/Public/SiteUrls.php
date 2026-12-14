@@ -10,7 +10,8 @@ use App\Shared\Domain\Locale;
 /**
  * Frontend page addresses (agreed scheme: language in the path):
  * {site}/{locale}, {site}/{locale}/news, {site}/{locale}/news/{id}, {site}/{locale}/games/{slug},
- * {site}/{locale}/games/{slug}/{chronicle}, {site}/{locale}/pages/{slug},
+ * {site}/{locale}/games/{slug}/{chronicle}, {site}/{locale}/games/{slug}/rates/{group}, {site}/{locale}/games/{slug}/new-servers,
+ * {site}/{locale}/pages/{slug},
  * {site}/{locale}/forgot-password, {site}/{locale}/reset-password.
  */
 final class SiteUrls
@@ -37,7 +38,24 @@ final class SiteUrls
             SeoPageType::News => 1 === $listPage ? '/news' : '/news?page='.$listPage,
             SeoPageType::Game => '/games/'.($gameSlug ?? throw new \LogicException('Game page needs a slug.')),
             SeoPageType::Chronicle => throw new \LogicException('Use chroniclePath().'),
+            SeoPageType::RateGroup => throw new \LogicException('Use rateGroupPath().'),
+            SeoPageType::NewServers => throw new \LogicException('Use newServersPath().'),
         };
+    }
+
+    /**
+     * @param int $listPage page of the server list; the first one has no number in the address
+     */
+    public static function rateGroupPath(string $gameSlug, string $rateGroup, int $listPage = 1): string
+    {
+        $path = '/games/'.$gameSlug.'/rates/'.$rateGroup;
+
+        return 1 === $listPage ? $path : $path.'?page='.$listPage;
+    }
+
+    public static function newServersPath(string $gameSlug): string
+    {
+        return '/games/'.$gameSlug.'/new-servers';
     }
 
     /**

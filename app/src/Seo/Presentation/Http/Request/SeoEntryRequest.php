@@ -15,12 +15,17 @@ use App\Shared\Presentation\Http\Request\SummaryLocalizedTextRequest;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
- * Manual SEO of a page: {"page": "home" | "news" | "game" | "chronicle", "game_id": 1 (for "game" and "chronicle"),
- * "chronicle": "interlude" (for "chronicle"), ...fields}. Omitted fields are generated automatically.
- * "text_title" and "text" are only for "chronicle": a heading and a plain text (not HTML), never generated.
+ * Manual SEO of a page: {"page": "home" | "news" | "game" | "chronicle" | "rate_group" | "new_servers",
+ * "game_id": 1 (for "game", "chronicle", "rate_group" and "new_servers"), "chronicle": "interlude" (for "chronicle"),
+ * "rate_group": "x1" (for "rate_group"), ...fields}. Omitted fields are generated automatically.
+ * "text_title" and "text" are only for "chronicle", "rate_group" and "new_servers": a heading and a plain text (not HTML),
+ * never generated. The rate group and openings pages exist only for Lineage 2.
  */
 final readonly class SeoEntryRequest
 {
+    private const string RATE_GROUP_FORMAT = '[a-z0-9]+(?:-[a-z0-9]+)*';
+    private const string RATE_GROUP_PATTERN = '/^'.self::RATE_GROUP_FORMAT.'$/D';
+
     public function __construct(
         #[Assert\NotBlank]
         #[Assert\Choice(callback: [SeoPageType::class, 'values'])]
@@ -67,6 +72,10 @@ final readonly class SeoEntryRequest
 
         #[Assert\Valid]
         public ?LocalizedTextRequest $text = null,
+
+        #[Assert\Length(max: SeoEntry::MAX_RATE_GROUP_LENGTH)]
+        #[Assert\Regex(self::RATE_GROUP_PATTERN, htmlPattern: self::RATE_GROUP_FORMAT)]
+        public ?string $rateGroup = null,
     ) {
     }
 

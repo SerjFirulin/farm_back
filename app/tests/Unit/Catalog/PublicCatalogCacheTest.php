@@ -88,6 +88,11 @@ final class PublicCatalogCacheTest extends TestCase
                 return new Page([], 0, $request);
             }
 
+            public function visibleServersOpeningFrom(Game $game, \DateTimeImmutable $now, \DateTimeImmutable $fromDate): array
+            {
+                return [];
+            }
+
             public function countVisibleServers(Game $game, \DateTimeImmutable $now, ?AttributeFilter $filter = null): int
             {
                 return 0;

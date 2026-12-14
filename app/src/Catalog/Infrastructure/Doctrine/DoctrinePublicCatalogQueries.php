@@ -176,10 +176,31 @@ final readonly class DoctrinePublicCatalogQueries implements PublicCatalogQuerie
             ->executeQuery()
             ->fetchFirstColumn();
 
-        $ids = array_map(self::toInt(...), $ids);
+        return new Page($this->serversInOrder(array_map(self::toInt(...), $ids)), $total, $request);
+    }
 
+    public function visibleServersOpeningFrom(Game $game, \DateTimeImmutable $now, \DateTimeImmutable $fromDate): array
+    {
+        $ids = $this->visibleServersQuery($game, $now, new ServerCriteria(null, ServerSort::CreatedAt, true, []))
+            ->select('s.id')
+            ->andWhere('s.opening_date >= :fromDate')
+            ->setParameter('fromDate', $fromDate->format('Y-m-d'))
+            ->orderBy('s.id', 'ASC')
+            ->executeQuery()
+            ->fetchFirstColumn();
+
+        return $this->serversInOrder(array_map(self::toInt(...), $ids));
+    }
+
+    /**
+     * @param list<int> $ids
+     *
+     * @return list<Server> in the order of the ids, with templates and logos
+     */
+    private function serversInOrder(array $ids): array
+    {
         if ([] === $ids) {
-            return new Page([], $total, $request);
+            return [];
         }
 
         $byId = [];
@@ -204,7 +225,7 @@ final readonly class DoctrinePublicCatalogQueries implements PublicCatalogQuerie
             }
         }
 
-        return new Page($servers, $total, $request);
+        return $servers;
     }
 
     public function countVisibleServers(Game $game, \DateTimeImmutable $now, ?AttributeFilter $filter = null): int

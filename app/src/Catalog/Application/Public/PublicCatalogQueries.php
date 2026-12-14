@@ -49,6 +49,15 @@ interface PublicCatalogQueries
     public function searchVisibleServers(Game $game, \DateTimeImmutable $now, ServerCriteria $criteria, PageRequest $request): Page;
 
     /**
+     * Visible servers of the game with an opening date on or after the date, in no particular order.
+     *
+     * @param \DateTimeImmutable $fromDate a date value; its time and time zone are ignored
+     *
+     * @return list<Server>
+     */
+    public function visibleServersOpeningFrom(Game $game, \DateTimeImmutable $now, \DateTimeImmutable $fromDate): array;
+
+    /**
      * @param AttributeFilter|null $filter null counts all visible servers of the game
      */
     public function countVisibleServers(Game $game, \DateTimeImmutable $now, ?AttributeFilter $filter = null): int;
