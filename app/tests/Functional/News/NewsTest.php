@@ -862,6 +862,50 @@ final class NewsTest extends CatalogAdminTestCase
         self::assertSame('draft', $this->data()['status']);
     }
 
+    /**
+     * T-151: a rejected published_at is reported as a date problem in the request language, not as a type of the value.
+     */
+    public function testRejectedPublishedAtMessageNamesTheDate(): void
+    {
+        $id = $this->news(['status' => 'draft', 'published_at' => '2026-01-01T00:00:00+00:00']);
+        $messages = [
+            'ru' => 'Укажите существующую дату и время в формате ISO 8601.',
+            'en' => 'Enter an existing date and time in ISO 8601 format.',
+        ];
+        $dates = [
+            '2031-02-31T07:00:00+00:00', '2026-13-01T10:00:00+03:00', '2026-12-01T10:00:00+25:00', '2026-12-01T10:00:00+03:60',
+            '2026-12-01T10:00:00+03:00:00', 'abc', '2026-13-01',
+        ];
+
+        foreach ([['POST', '/api/v1/admin/news'], ['PUT', '/api/v1/admin/news/'.$id]] as [$method, $uri]) {
+            foreach ($messages as $language => $message) {
+                foreach ($dates as $date) {
+                    $this->request($method, $uri, $this->body(['status' => 'draft', 'published_at' => $date]), $this->adminToken, ['Accept-Language' => $language]);
+                    self::assertResponseStatusCodeSame(422, $method.' '.$date);
+                    self::assertSame('validation_failed', $this->errorCode());
+                    self::assertSame([['published_at', $message]], $this->violationMessages(), $method.' '.$language.' '.$date);
+                }
+            }
+
+            // An empty string or a value that is not a string keeps the type error of the value.
+            foreach (['', ' ', 20261201] as $value) {
+                $this->request($method, $uri, $this->body(['status' => 'draft', 'published_at' => $value]), $this->adminToken, ['Accept-Language' => 'ru']);
+                self::assertResponseStatusCodeSame(422, $method.' '.var_export($value, true));
+                self::assertSame('validation_failed', $this->errorCode());
+                [[$typeField, $typeMessage]] = $this->violationMessages();
+                self::assertSame('published_at', $typeField);
+                self::assertStringStartsWith('Тип значения должен быть ', $typeMessage);
+            }
+        }
+
+        $this->admin('GET', '/api/v1/admin/news/'.$id);
+        self::assertSame('2026-01-01T00:00:00+00:00', $this->data()['published_at'], 'Rejected dates change nothing.');
+
+        $this->admin('PUT', '/api/v1/admin/news/'.$id, $this->body(['status' => 'draft', 'published_at' => null]));
+        self::assertResponseIsSuccessful('published_at is optional: null removes the date as before.');
+        self::assertNull($this->data()['published_at']);
+    }
+
     public function testGameAndSourceRequireAdministrationAccess(): void
     {
         $game = $this->createGame('poe2');

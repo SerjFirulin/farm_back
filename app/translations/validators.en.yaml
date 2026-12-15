@@ -1,1 +1,2 @@
+date.not_existing: 'Enter an existing date and time in ISO 8601 format.'
 user.password.too_simple: 'This password is too easy to guess. Avoid repeats, sequences (12345678, abcdefgh) and common passwords.'

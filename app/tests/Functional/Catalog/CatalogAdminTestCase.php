@@ -107,6 +107,26 @@ abstract class CatalogAdminTestCase extends ApiTestCase
     }
 
     /**
+     * @return list<array{string, string}> field and message of each violation
+     */
+    protected function violationMessages(): array
+    {
+        $json = $this->json();
+        self::assertIsArray($json['error'] ?? null);
+        self::assertIsList($json['error']['violations'] ?? null);
+        $result = [];
+
+        foreach ($json['error']['violations'] as $violation) {
+            self::assertIsArray($violation);
+            self::assertIsString($violation['field'] ?? null);
+            self::assertIsString($violation['message'] ?? null);
+            $result[] = [$violation['field'], $violation['message']];
+        }
+
+        return $result;
+    }
+
+    /**
      * Deprecations of the loose date parser of symfony/serializer raised while the requests run (T-144).
      *
      * @param callable(): void $requests
