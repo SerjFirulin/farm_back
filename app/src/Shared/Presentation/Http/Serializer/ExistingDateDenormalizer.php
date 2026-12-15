@@ -17,8 +17,9 @@ use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
  * the date by the whole value. A numeric offset with seconds (+03:00:60, +03:00:00, +030000) is rejected too:
  * it is outside the RFC 3339 grammar ±hh:mm, and PHP adds the seconds to the offset silently (T-147).
  * Enabled per property: #[Context(denormalizationContext: [ExistingDateDenormalizer::CONTEXT_KEY => true])].
- * A rejected date is reported with the expected type EXPECTED_TYPE, so the API error names the date problem
- * instead of the type of the value (T-151, see ApiExceptionSubscriber).
+ * A rejected date, and a filled string that cannot be read as a date at all (abc, 2026-13-01), is reported with
+ * the expected type EXPECTED_TYPE, so the API error names the date problem instead of the type of the value
+ * (T-151, see ApiExceptionSubscriber).
  */
 final class ExistingDateDenormalizer implements DenormalizerInterface, DenormalizerAwareInterface
 {
@@ -40,7 +41,16 @@ final class ExistingDateDenormalizer implements DenormalizerInterface, Denormali
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
         unset($context[self::CONTEXT_KEY]);
-        $date = $this->denormalizer->denormalize($data, $type, $format, $context);
+
+        try {
+            $date = $this->denormalizer->denormalize($data, $type, $format, $context);
+        } catch (NotNormalizableValueException $exception) {
+            if ($this->isFilledString($data)) {
+                throw $this->rejected('The text "%s" cannot be read as a date.', $data, $context, $exception);
+            }
+
+            throw $exception;
+        }
 
         if ($this->hasParseWarnings($data)) {
             throw $this->rejected('The date "%s" does not exist.', $data, $context);
@@ -140,9 +150,18 @@ final class ExistingDateDenormalizer implements DenormalizerInterface, Denormali
     }
 
     /**
+     * Null, an empty or blank string and a value that is not a string keep the type error of the serializer:
+     * the administration form shows its own hint for an empty date (T-151).
+     */
+    private function isFilledString(mixed $data): bool
+    {
+        return \is_string($data) && '' !== trim($data);
+    }
+
+    /**
      * @param array<string, mixed> $context
      */
-    private function rejected(string $message, mixed $data, array $context): NotNormalizableValueException
+    private function rejected(string $message, mixed $data, array $context, ?\Throwable $previous = null): NotNormalizableValueException
     {
         $path = $context['deserialization_path'] ?? null;
 
@@ -152,6 +171,8 @@ final class ExistingDateDenormalizer implements DenormalizerInterface, Denormali
             [self::EXPECTED_TYPE],
             \is_string($path) ? $path : null,
             true,
+            0,
+            $previous,
         );
     }
 }

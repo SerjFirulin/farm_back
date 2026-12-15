@@ -23,7 +23,8 @@ final readonly class PlacementTermsRequest
          *
          * Rejected with 422 validation_failed (field starts_at): a date that does not exist, such as 2031-02-31
          * or month 13; a time zone offset that does not exist, with hours above 23 or minutes above 59, such as
-         * +25:00 or +03:60; a time zone offset with seconds, such as +03:00:00.
+         * +25:00 or +03:60; a time zone offset with seconds, such as +03:00:00; a text that cannot be read as a date,
+         * such as abc or 2026-13-01. An empty value (null or "") gives the type error of the value.
          */
         // A null format opts in to the loose parser explicitly: the form sends milliseconds (.000Z), and a date
         // without an offset is accepted as UTC. Without it Symfony 8.1 deprecates them and 9.0 rejects them (T-144).
@@ -35,7 +36,8 @@ final readonly class PlacementTermsRequest
          *
          * Rejected with 422 validation_failed (field expires_at): a date that does not exist, such as 2031-02-31
          * or month 13; a time zone offset that does not exist, with hours above 23 or minutes above 59, such as
-         * +25:00 or +03:60; a time zone offset with seconds, such as +03:00:00.
+         * +25:00 or +03:60; a time zone offset with seconds, such as +03:00:00; a text that cannot be read as a date,
+         * such as abc or 2026-13-01. An empty value (null or "") gives the type error of the value.
          */
         #[Context(denormalizationContext: [ExistingDateDenormalizer::CONTEXT_KEY => true, DateTimeNormalizer::FORMAT_KEY => null])]
         public \DateTimeImmutable $expiresAt,

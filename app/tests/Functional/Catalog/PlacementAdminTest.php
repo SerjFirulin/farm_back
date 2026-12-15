@@ -218,7 +218,10 @@ final class PlacementAdminTest extends CatalogAdminTestCase
             'ru' => 'Укажите существующую дату и время в формате ISO 8601.',
             'en' => 'Enter an existing date and time in ISO 8601 format.',
         ];
-        $dates = ['2031-02-31T07:00:00+00:00', '2031-06-01T10:00:00+25:00', '2031-06-01T10:00:00+03:60', '2031-06-01T10:00:00+03:00:00'];
+        $dates = [
+            '2031-02-31T07:00:00+00:00', '2031-06-01T10:00:00+25:00', '2031-06-01T10:00:00+03:60', '2031-06-01T10:00:00+03:00:00',
+            'abc', '2026-13-01',
+        ];
 
         foreach ([['POST', '/api/v1/admin/placements', $popular], ['PUT', '/api/v1/admin/placements/'.$id, $this->groupId]] as [$method, $uri, $groupId]) {
             foreach (['starts_at', 'expires_at'] as $field) {
@@ -232,11 +235,14 @@ final class PlacementAdminTest extends CatalogAdminTestCase
                     }
                 }
 
-                $this->request($method, $uri, $this->placementBody($this->serverId, $groupId, [$field => null] + $terms), $this->adminToken, ['Accept-Language' => 'ru']);
-                self::assertResponseStatusCodeSame(422);
-                [[$nullField, $nullMessage]] = $this->violationMessages();
-                self::assertSame($field, $nullField);
-                self::assertStringStartsWith('Тип значения должен быть ', $nullMessage, 'The form replaces this text with its own hint.');
+                foreach ([null, '', ' ', 20310601] as $value) {
+                    $this->request($method, $uri, $this->placementBody($this->serverId, $groupId, [$field => $value] + $terms), $this->adminToken, ['Accept-Language' => 'ru']);
+                    self::assertResponseStatusCodeSame(422, $method.' '.$field.' '.var_export($value, true));
+                    self::assertSame('validation_failed', $this->errorCode());
+                    [[$typeField, $typeMessage]] = $this->violationMessages();
+                    self::assertSame($field, $typeField);
+                    self::assertStringStartsWith('Тип значения должен быть ', $typeMessage, 'The form replaces this text with its own hint.');
+                }
             }
         }
     }
