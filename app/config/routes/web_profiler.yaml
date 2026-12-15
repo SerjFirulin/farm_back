@@ -6,3 +6,15 @@ when@dev:
     web_profiler_profiler:
         resource: '@WebProfilerBundle/Resources/config/routing/profiler.php'
         prefix: /_profiler
+
+    # T-169: phpinfo() prints $_SERVER, i.e. every environment variable and every value from app/.env.local
+    # (the AI key among them), without a login and whether profiles are collected or not. The route keeps its name
+    # (the profiler's configuration panel links to it), but phpinfo() is never called: a route redefined here goes
+    # after the imported ones, so /_profiler/phpinfo is caught by /_profiler/{token} ("profile not found"); if the
+    # order ever changes, this controller only sends the browser back to the profiler.
+    _profiler_phpinfo:
+        path: /_profiler/phpinfo
+        controller: Symfony\Bundle\FrameworkBundle\Controller\RedirectController::redirectAction
+        defaults:
+            route: _profiler_home
+            permanent: false
