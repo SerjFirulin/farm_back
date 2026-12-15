@@ -73,7 +73,7 @@ final class GamePageTest extends CatalogAdminTestCase
             'key' => 'chronicles',
             'type' => 'select',
             'label' => 'Chronicles',
-            'options' => [['value' => 'high-five', 'label' => 'High Five'], ['value' => 'interlude', 'label' => 'Interlude']],
+            'options' => [['value' => 'high-five', 'label' => 'High Five', 'rate_group' => null], ['value' => 'interlude', 'label' => 'Interlude', 'rate_group' => null]],
         ]], $this->data(), 'One value and yes-only are not filters; options without visible servers are left out.');
 
         $this->place($this->server($gameId, 'C', ['template_id' => $templateId, 'attributes' => [

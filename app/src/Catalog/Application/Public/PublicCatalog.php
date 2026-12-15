@@ -38,6 +38,7 @@ final readonly class PublicCatalog
         private PublicViewFactory $views,
         private ServerLikesLookup $likes,
         private GameChronicles $chronicles,
+        private GameLandingPages $landing,
         private Cache $cache,
         private ClockInterface $clock,
         #[Autowire(param: 'app.catalog_cache_ttl')]
@@ -141,12 +142,13 @@ final readonly class PublicCatalog
     /**
      * Filters that tell the visible servers of the game apart, see {@see VisibleFilters}. Server search still accepts
      * every option of the templates, so links to an option that has lost its servers keep working.
+     * Options of the "rates" filter of a game with rate group pages carry their group (T-160).
      *
      * @return list<PublicFilter>
      */
     public function filters(string $slug, Locale $locale): array
     {
-        return $this->cache->get('catalog.filters.v2.'.$slug.'.'.$locale->value, function (CacheEntry $entry) use ($slug, $locale): array {
+        return $this->cache->get('catalog.filters.v3.'.$slug.'.'.$locale->value, function (CacheEntry $entry) use ($slug, $locale): array {
             $game = $this->activeGame($slug);
             $now = $this->clock->now();
             $this->configureGameEntry($entry, $game, $now);
@@ -156,7 +158,7 @@ final readonly class PublicCatalog
                 $this->queries->visibleAttributeValues($game, $now),
             );
 
-            return $this->views->filters($definitions, $locale);
+            return $this->views->filters($definitions, $locale, $this->landing->supports($game));
         });
     }
 

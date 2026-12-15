@@ -61,6 +61,80 @@ final class LandingPagesTest extends CatalogAdminTestCase
         self::assertSame(['Rate x1'], array_column($this->data(), 'name'));
     }
 
+    /**
+     * T-160: each option of the "rates" filter names the group page its servers are on, by the same rule.
+     */
+    public function testRatesFilterOptionsCarryTheirGroup(): void
+    {
+        foreach (self::RATES as $rate) {
+            $this->placedServer('Rate '.$rate, $rate);
+        }
+
+        $expected = [
+            ['x1', 'x1'],
+            ['x2', 'x2-x10'],
+            ['x10', 'x2-x10'],
+            ['x11', 'x11-x100'],
+            ['x100', 'x11-x100'],
+            ['x101', 'x101-x9999'],
+            ['x1k', 'x101-x9999'],
+            ['x9999', 'x101-x9999'],
+            ['x10k', 'x10k-plus'],
+            ['gve', null],
+        ];
+
+        foreach (['ru', 'en'] as $language) {
+            $this->request('GET', '/api/v1/games/lineage-2/filters', headers: ['Accept-Language' => $language]);
+            self::assertResponseIsSuccessful();
+            self::assertSame(['rates'], array_column($this->data(), 'key'), 'One chronicle is not a filter.');
+            self::assertSame($expected, $this->optionGroups('rates'), $language);
+        }
+
+        foreach ($expected as [$value, $group]) {
+            if (null !== $group) {
+                self::assertContains('Rate '.$value, $this->groupServerNames($group), 'The option leads to the page with its servers.');
+            }
+        }
+    }
+
+    /**
+     * T-160: without rate group pages the "rates" filter has no groups, other filters never have them.
+     */
+    public function testFilterOptionsWithoutRateGroupPagesHaveNoGroup(): void
+    {
+        $otherId = $this->createGame('cs2');
+        $this->admin('POST', '/api/v1/admin/attribute-templates', ['game_id' => $otherId] + $this->templateBody([
+            ['value' => 'interlude', 'label' => ['ru' => 'Interlude']],
+            ['value' => 'high-five', 'label' => ['ru' => 'High Five']],
+        ]));
+        self::assertResponseStatusCodeSame(201);
+        $templateId = $this->intAt($this->data(), 'id');
+        $groupId = $this->createGroup($otherId);
+
+        foreach ([['x1', 'interlude'], ['x11', 'high-five'], ['x10k', 'interlude']] as [$rate, $chronicle]) {
+            $this->admin('POST', '/api/v1/admin/servers', [
+                'game_id' => $otherId,
+                'is_active' => true,
+                'template_id' => $templateId,
+                'name' => 'Other '.$rate,
+                'url' => 'https://example.com',
+                'likes_count' => 0,
+                'opening_date' => null,
+                'opening_time' => null,
+                'attributes' => [['key' => 'rates', 'value' => $rate], ['key' => 'chronicles', 'value' => $chronicle]],
+            ]);
+            self::assertResponseStatusCodeSame(201, (string) $this->client->getResponse()->getContent());
+            $this->admin('POST', '/api/v1/admin/placements', $this->placementBody($this->intAt($this->data(), 'id'), $groupId));
+            self::assertResponseStatusCodeSame(201);
+        }
+
+        $this->request('GET', '/api/v1/games/cs2/filters');
+        self::assertResponseIsSuccessful();
+        self::assertEqualsCanonicalizing(['rates', 'chronicles'], array_column($this->data(), 'key'));
+        self::assertSame([['x1', null], ['x11', null], ['x10k', null]], $this->optionGroups('rates'), 'The game has no rate group pages.');
+        self::assertSame([['interlude', null], ['high-five', null]], $this->optionGroups('chronicles'), 'Not the rates filter.');
+    }
+
     public function testServerWithSeveralRatesIsInEachGroupOnce(): void
     {
         $this->changeRatesField('multi_select');
@@ -548,6 +622,22 @@ final class LandingPagesTest extends CatalogAdminTestCase
     private function pick(mixed $list, string ...$keys): array
     {
         return array_map(static fn (array $item): array => array_map(static fn (string $key): mixed => $item[$key] ?? null, array_values($keys)), $this->items($list));
+    }
+
+    /**
+     * Value and rate_group of each option of a filter in the last /filters response.
+     *
+     * @return list<list<mixed>>
+     */
+    private function optionGroups(string $key): array
+    {
+        foreach ($this->items($this->data()) as $filter) {
+            if ($key === ($filter['key'] ?? null)) {
+                return $this->pick($filter['options'] ?? null, 'value', 'rate_group');
+            }
+        }
+
+        self::fail('No filter '.$key);
     }
 
     /**

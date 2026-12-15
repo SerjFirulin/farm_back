@@ -146,20 +146,28 @@ final readonly class PublicViewFactory
     }
 
     /**
+     * With $rateGroups (the game has rate group pages) options of the "rates" filter get their group (T-160).
+     *
      * @param array<string, array{field: AttributeField, options: array<string, LocalizedText>}> $definitions
      *
      * @return list<PublicFilter>
      */
-    public function filters(array $definitions, Locale $locale): array
+    public function filters(array $definitions, Locale $locale, bool $rateGroups): array
     {
         $filters = [];
 
         foreach ($definitions as $key => $definition) {
             $options = [];
+            $withRateGroup = $rateGroups && RateGroup::ATTRIBUTE_KEY === $key;
 
             foreach ($definition['options'] as $value => $label) {
                 // PHP turns array keys made of digits into integers.
-                $options[] = new PublicFilterOption((string) $value, $label->resolve($locale, $this->mainLocale));
+                $value = (string) $value;
+                $options[] = new PublicFilterOption(
+                    $value,
+                    $label->resolve($locale, $this->mainLocale),
+                    $withRateGroup ? RateGroup::ofValue($value)?->value : null,
+                );
             }
 
             $filters[] = new PublicFilter(
