@@ -1,6 +1,9 @@
+# Every service restarts on its own after a Docker restart; a manual `docker compose stop` keeps it stopped (T-150).
+# The site (frontend/compose.yaml) does the same and reconnects to this network once nginx is up.
 services:
   php:
     build: ./docker/php
+    restart: unless-stopped
     volumes:
       - ./app:/var/www/app
       - ./docker/php/uploads.ini:/usr/local/etc/php/conf.d/uploads.ini:ro
@@ -32,6 +35,7 @@ services:
 
   nginx:
     image: nginx:1.30-alpine
+    restart: unless-stopped
     ports:
       - "127.0.0.1:8080:80"
     volumes:
@@ -42,6 +46,7 @@ services:
 
   database:
     image: postgres:17.11-alpine
+    restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-app}
       POSTGRES_USER: ${POSTGRES_USER:-app}
@@ -58,6 +63,7 @@ services:
 
   redis:
     image: redis:7.4-alpine
+    restart: unless-stopped
     ports:
       - "127.0.0.1:6379:6379"
     volumes:
@@ -70,6 +76,7 @@ services:
 
   mailpit:
     image: axllent/mailpit:v1.21
+    restart: unless-stopped
     ports:
       - "127.0.0.1:8025:8025"
 
