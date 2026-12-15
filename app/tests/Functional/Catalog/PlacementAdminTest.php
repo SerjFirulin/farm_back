@@ -164,6 +164,68 @@ final class PlacementAdminTest extends CatalogAdminTestCase
         self::assertSame([], $deprecations);
     }
 
+    /**
+     * T-149: PHP moves a date that does not exist to another one (2031-02-31 to 2031-03-03) instead of failing,
+     * so the placement started or expired on another day than the one entered. Such a date gives 422 by its field.
+     */
+    public function testRejectsTermDatesThatDoNotExist(): void
+    {
+        $terms = ['starts_at' => '2030-12-01T07:00:00+00:00', 'expires_at' => '2031-12-01T07:00:00+00:00'];
+        $this->admin('POST', '/api/v1/admin/placements', $this->placementBody($this->serverId, $this->groupId, $terms));
+        self::assertResponseStatusCodeSame(201);
+        $id = $this->intAt($this->data(), 'id');
+        // Moved by PHP, each date still keeps starts_at before expires_at, so only the check of the date can fail.
+        $dates = [
+            '2031-02-31T07:00:00+00:00', '2031-02-29T07:00:00.000Z', '2031-04-31T10:00:00+03:00', '2031-02-30T10:00:00',
+            '2030-13-01T10:00:00+03:00', '2031-06-01T10:00:00+25:00', '2031-06-01T10:00:00+03:60',
+        ];
+
+        // A new placement goes to another group: in this one the server already has an active placement.
+        $popular = $this->createGroup($this->gameId, 'popular');
+
+        $deprecations = $this->looseDateParseDeprecations(function () use ($id, $dates, $terms, $popular): void {
+            foreach ([['POST', '/api/v1/admin/placements', $popular], ['PUT', '/api/v1/admin/placements/'.$id, $this->groupId]] as [$method, $uri, $groupId]) {
+                foreach (['starts_at', 'expires_at'] as $field) {
+                    foreach ($dates as $date) {
+                        $this->admin($method, $uri, $this->placementBody($this->serverId, $groupId, [$field => $date] + $terms));
+                        self::assertResponseStatusCodeSame(422, $method.' '.$field.' '.$date);
+                        self::assertSame('validation_failed', $this->errorCode());
+                        self::assertSame([$field], $this->violationFields());
+                    }
+                }
+            }
+        });
+
+        self::assertSame([], $deprecations);
+        $this->admin('GET', '/api/v1/admin/placements?server_id='.$this->serverId);
+        self::assertSame([$id], array_column($this->data(), 'id'), 'Rejected requests create nothing.');
+        self::assertSame('2030-12-01T07:00:00+00:00', $this->first()['starts_at'], 'Rejected dates change nothing.');
+        self::assertSame('2031-12-01T07:00:00+00:00', $this->first()['expires_at'], 'Rejected dates change nothing.');
+    }
+
+    /**
+     * T-149: dates that exist are accepted as before, including a leap day and a time zone offset.
+     */
+    public function testAcceptsExistingTermDatesAsBefore(): void
+    {
+        $this->admin('POST', '/api/v1/admin/placements', $this->placementBody($this->serverId, $this->groupId, [
+            'starts_at' => '2028-02-29T10:00:00+03:00',
+            'expires_at' => '2032-02-29T07:00:00.000Z',
+        ]));
+        self::assertResponseStatusCodeSame(201);
+        self::assertSame('2028-02-29T10:00:00+03:00', $this->data()['starts_at']);
+        self::assertSame('2032-02-29T07:00:00+00:00', $this->data()['expires_at']);
+        $id = $this->intAt($this->data(), 'id');
+
+        $this->admin('PUT', '/api/v1/admin/placements/'.$id, $this->placementBody($this->serverId, $this->groupId, [
+            'starts_at' => '2030-12-31T23:59:59',
+            'expires_at' => '2031-01-31T10:00:00+03:00',
+        ]));
+        self::assertResponseIsSuccessful();
+        self::assertSame('2030-12-31T23:59:59+00:00', $this->data()['starts_at']);
+        self::assertSame('2031-01-31T10:00:00+03:00', $this->data()['expires_at']);
+    }
+
     public function testListFiltersByStatus(): void
     {
         $popular = $this->createGroup($this->gameId, 'popular');

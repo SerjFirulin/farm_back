@@ -6,6 +6,7 @@ namespace App\Catalog\Presentation\Http\Request;
 
 use App\Catalog\Domain\Model\PlacementTerms;
 use App\Catalog\Domain\Model\PlacementType;
+use App\Shared\Presentation\Http\Serializer\ExistingDateDenormalizer;
 use Symfony\Component\Serializer\Attribute\Context;
 use Symfony\Component\Serializer\Normalizer\DateTimeNormalizer;
 use Symfony\Component\Validator\Constraints as Assert;
@@ -17,12 +18,20 @@ final readonly class PlacementTermsRequest
         #[Assert\Choice(callback: [PlacementType::class, 'values'])]
         public string $type,
 
+        /**
+         * A date that does not exist, such as 2031-02-31 or month 13, or a time zone offset with hours above 23
+         * or minutes above 59, such as +25:00 or +03:60, gives 422 validation_failed (field starts_at).
+         */
         // A null format opts in to the loose parser explicitly: the form sends milliseconds (.000Z), and a date
         // without an offset is accepted as UTC. Without it Symfony 8.1 deprecates them and 9.0 rejects them (T-144).
-        #[Context(denormalizationContext: [DateTimeNormalizer::FORMAT_KEY => null])]
+        #[Context(denormalizationContext: [ExistingDateDenormalizer::CONTEXT_KEY => true, DateTimeNormalizer::FORMAT_KEY => null])]
         public \DateTimeImmutable $startsAt,
 
-        #[Context(denormalizationContext: [DateTimeNormalizer::FORMAT_KEY => null])]
+        /**
+         * A date that does not exist, such as 2031-02-31 or month 13, or a time zone offset with hours above 23
+         * or minutes above 59, such as +25:00 or +03:60, gives 422 validation_failed (field expires_at).
+         */
+        #[Context(denormalizationContext: [ExistingDateDenormalizer::CONTEXT_KEY => true, DateTimeNormalizer::FORMAT_KEY => null])]
         public \DateTimeImmutable $expiresAt,
 
         #[Assert\Positive]
