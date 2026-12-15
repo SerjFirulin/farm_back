@@ -3,7 +3,13 @@ when@dev:
         toolbar: true
 
     framework:
-        profiler: true
+        profiler:
+            # T-169: a profile stores $_SERVER, i.e. every environment variable and every value from app/.env.local
+            # (the AI key among them), and /_profiler shows it without a login. Profiles are therefore not collected
+            # by default. To debug one request, add ?_profile=1 to it (project/COMMANDS.md: not after the AI key is set
+            # on dev, unless the profiles are deleted right after).
+            collect: false
+            collect_parameter: _profile
 
 when@test:
     framework:
