@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace App\Tests\Functional\Feedback;
 
 use App\Tests\Functional\Catalog\CatalogAdminTestCase;
+use Monolog\Handler\HandlerInterface;
+use Monolog\Handler\TestHandler;
+use Monolog\Level;
 use Symfony\Component\Mime\Email;
 
 final class FeedbackTest extends CatalogAdminTestCase
@@ -34,6 +37,49 @@ final class FeedbackTest extends CatalogAdminTestCase
 
         self::assertResponseStatusCodeSame(202);
         self::assertQueuedEmailCount(0);
+    }
+
+    public function testWithoutRecipientsEachMessageLeavesWarningWithItsIdOnly(): void
+    {
+        $ids = [];
+
+        foreach (['Первое обращение', 'Второе обращение'] as $text) {
+            $this->feedbackLog()->clear();
+            $this->request('POST', '/api/v1/feedback', ['email' => 'player@example.com', 'subject' => 'Вопрос', 'message' => $text]);
+            self::assertResponseStatusCodeSame(202);
+            self::assertSame(['accepted' => true], $this->data());
+
+            $records = $this->feedbackLog()->getRecords();
+            self::assertCount(1, $records, 'Each message leaves its own warning.');
+            $record = $records[0];
+            self::assertSame(Level::Warning, $record->level);
+            self::assertSame('feedback', $record->channel);
+            self::assertSame(['feedback_id'], array_keys($record->context));
+            $ids[] = $record->context['feedback_id'];
+
+            $logged = $record->message.json_encode($record->context, \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_UNICODE);
+            self::assertStringNotContainsString('player@example.com', $logged);
+            self::assertStringNotContainsString($text, $logged);
+            self::assertStringNotContainsString('Вопрос', $logged);
+        }
+
+        $this->admin('GET', '/api/v1/admin/feedback');
+        $stored = array_column($this->data(), 'id');
+        sort($stored);
+        self::assertSame($stored, $ids);
+        self::assertQueuedEmailCount(0);
+    }
+
+    public function testWithRecipientsNoWarningIsLogged(): void
+    {
+        $this->request('PUT', '/api/v1/admin/settings', ['feedback_emails' => ['owner@example.com']], $this->administratorToken());
+
+        $this->feedbackLog()->clear();
+        $this->request('POST', '/api/v1/feedback', ['email' => 'player@example.com', 'subject' => 'Вопрос', 'message' => 'Текст']);
+
+        self::assertResponseStatusCodeSame(202);
+        self::assertQueuedEmailCount(1);
+        self::assertSame([], $this->feedbackLog()->getRecords());
     }
 
     public function testHoneypotSubmissionsAreDroppedSilently(): void
@@ -167,6 +213,17 @@ final class FeedbackTest extends CatalogAdminTestCase
 
         $this->admin('PUT', '/api/v1/admin/feedback/'.$id.'/status', ['status' => 'archived']);
         self::assertResponseStatusCodeSame(422);
+    }
+
+    private function feedbackLog(): TestHandler
+    {
+        $handlers = array_values(array_filter(
+            self::getContainer()->get('monolog.logger.feedback')->getHandlers(),
+            static fn (HandlerInterface $handler): bool => $handler instanceof TestHandler,
+        ));
+        self::assertCount(1, $handlers, 'The test environment keeps feedback log records in memory.');
+
+        return $handlers[0];
     }
 
     private function submitFrom(string $ip): void

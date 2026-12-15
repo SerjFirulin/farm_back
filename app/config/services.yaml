@@ -78,6 +78,11 @@ services:
             $defaultDataFile: '%kernel.project_dir%/data/games/season-cards.json'
             $reportDirectory: '%app.import_report_directory%'
 
+    # Own channel: on prod its warnings are written at once, not only together with an error of the request (T-156).
+    App\Feedback\Application\SubmitFeedback:
+        arguments:
+            $logger: '@monolog.logger.feedback'
+
     # add more service definitions when explicit configuration is needed
     # please note that last definitions always *replace* previous ones
 
