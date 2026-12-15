@@ -1,9 +1,23 @@
 # Every service restarts on its own after a Docker restart; a manual `docker compose stop` keeps it stopped (T-150).
 # The site (frontend/compose.yaml) does the same and reconnects to this network once nginx is up.
+#
+# Docker Desktop starts containers before the WSL file system is shared, so a container started at that moment
+# gets EMPTY bind mounts and keeps them for its whole life. php and nginx would run "healthy" without code and
+# config. Their command therefore checks the mounted files first and exits if they are empty; the restart policy
+# starts the same container again a moment later, now with the files (T-150). The scheduler needs no check:
+# without the code `php bin/console` exits by itself. Named volumes (database, redis) are not affected.
+# Dev only: prod images carry their own code and config (docker-compose.prod.yml).
 services:
   php:
     build: ./docker/php
     restart: unless-stopped
+    command:
+      - sh
+      - -c
+      - >-
+        test -s /var/www/app/public/index.php && test -s /usr/local/etc/php/conf.d/uploads.ini
+        || { echo 'bind mounts are empty (WSL is not ready yet), exiting to be restarted' >&2; sleep 1; exit 1; };
+        exec php-fpm
     volumes:
       - ./app:/var/www/app
       - ./docker/php/uploads.ini:/usr/local/etc/php/conf.d/uploads.ini:ro
@@ -36,6 +50,14 @@ services:
   nginx:
     image: nginx:1.30-alpine
     restart: unless-stopped
+    # See the note at the top. The image entrypoint is called explicitly to keep its start-up scripts.
+    command:
+      - sh
+      - -c
+      - >-
+        test -s /etc/nginx/conf.d/default.conf && test -s /var/www/app/public/index.php
+        || { echo 'bind mounts are empty (WSL is not ready yet), exiting to be restarted' >&2; sleep 1; exit 1; };
+        exec /docker-entrypoint.sh nginx -g 'daemon off;'
     ports:
       - "127.0.0.1:8080:80"
     volumes:
