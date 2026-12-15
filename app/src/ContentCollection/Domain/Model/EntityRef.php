@@ -34,4 +34,12 @@ final readonly class EntityRef
     {
         return new self('server', $id, '/admin/servers?id='.$id);
     }
+
+    /**
+     * A news with its pages on the site (T-166, contract, 3.3).
+     */
+    public static function news(int $id): self
+    {
+        return new self('news', $id, '/admin/news?id='.$id, ['ru' => '/ru/news/'.$id, 'en' => '/en/news/'.$id]);
+    }
 }

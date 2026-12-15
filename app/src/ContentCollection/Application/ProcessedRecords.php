@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\ContentCollection\Application;
 
 use App\ContentCollection\Application\Section\SectionContext;
+use App\ContentCollection\Domain\Model\ItemOutcome;
 use App\ContentCollection\Domain\Model\ProcessedRecord;
 use App\ContentCollection\Domain\ProcessedRecordRepository;
 use Psr\Clock\ClockInterface;
@@ -28,6 +29,19 @@ final readonly class ProcessedRecords
     public function of(string $section, array $sourceUrls): array
     {
         return $this->records->findBySection($section, $sourceUrls);
+    }
+
+    /**
+     * Records of the section with this outcome since 00:00 Moscow time today, by game.
+     *
+     * @return array<string, int> game => number of records
+     */
+    public function countTodayByGame(string $section, ItemOutcome $outcome): array
+    {
+        $now = $this->clock->now();
+        $dayStart = $now->setTimezone(new \DateTimeZone(CollectionSchedule::TIMEZONE))->setTime(0, 0)->setTimezone($now->getTimezone());
+
+        return $this->records->countByGameSince($section, $outcome, $dayStart);
     }
 
     /**

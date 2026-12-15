@@ -46,6 +46,20 @@ enum SourceFeed: string
         };
     }
 
+    /**
+     * Name of the game of the feed, for the records on the admin screen and the request to the AI service.
+     */
+    public function gameName(): string
+    {
+        return match ($this) {
+            self::PathOfExile2 => 'Path of Exile 2',
+            self::Diablo4 => 'Diablo IV',
+            self::LastEpoch => 'Last Epoch',
+            self::CounterStrike2 => 'Counter-Strike 2',
+            self::Lineage2 => 'Lineage 2',
+        };
+    }
+
     public function steamAppId(): ?int
     {
         return match ($this) {
