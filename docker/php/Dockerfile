@@ -1,8 +1,10 @@
 FROM php:8.4-fpm
 
+# pcntl (bundled with PHP, no extra packages): lets messenger:consume in the scheduler service handle the stop signal
+# and exit after the current message instead of being killed by Docker (T-154).
 RUN apt-get update \
     && apt-get install -y --no-install-recommends git unzip libicu-dev libzip-dev libpq-dev \
-    && docker-php-ext-install intl zip pdo_pgsql opcache \
+    && docker-php-ext-install intl zip pdo_pgsql opcache pcntl \
     && pecl install redis \
     && docker-php-ext-enable redis \
     && rm -rf /var/lib/apt/lists/* /tmp/pear
