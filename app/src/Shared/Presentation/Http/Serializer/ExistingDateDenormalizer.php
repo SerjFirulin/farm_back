@@ -61,10 +61,10 @@ final class ExistingDateDenormalizer implements DenormalizerInterface, Denormali
 
     /**
      * A date matching the default format Y-m-d\TH:i:sP is read by createFromFormat, and the warnings of that parse
-     * are still the last ones. Any other date (fractions of a second, no offset) is read by the loose constructor,
-     * after which DateTimeNormalizer triggers a deprecation; outside the tests its log record creates a date of its
-     * own and resets the last warnings (T-148). The loose parser is the one of date_parse, so its warnings are read
-     * again from the text, where nothing in between can reset them.
+     * are still the last ones. Any other date (fractions of a second, no offset) is read by the loose constructor.
+     * Without an explicit datetime_format DateTimeNormalizer then triggers a deprecation, and outside the tests its
+     * log record creates a date of its own and resets the last warnings (T-148). The loose parser is the one of
+     * date_parse, so its warnings are read again from the text, where nothing in between can reset them.
      */
     private function hasParseWarnings(mixed $data): bool
     {

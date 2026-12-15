@@ -635,17 +635,20 @@ final class NewsTest extends CatalogAdminTestCase
      * T-148: outside the tests the loose parse of a date that does not match Y-m-d\TH:i:sP (fractions of a second,
      * no offset) triggers a deprecation, and its log record creates a date of its own. That resets the parse warnings
      * of the request date, so a date that does not exist was accepted and moved. Here deprecations are logged the same
-     * way, through the application logger.
+     * way, through the application logger. Since T-144 the loose parse is opted in explicitly and triggers none.
      */
     public function testAdminRejectsPublishedAtThatDoesNotExistWhenDeprecationsAreLogged(): void
     {
         $id = $this->news(['status' => 'draft', 'published_at' => '2026-01-01T00:00:00+00:00']);
         $dates = ['2026-02-29T07:00:00.000Z', '2026-02-31T07:00:00.000Z', '2026-02-30T10:00:00', '2026-02-31T10:00:00'];
         $logger = self::getContainer()->get(LoggerInterface::class);
-        $logged = 0;
-        set_error_handler(static function (int $level, string $message) use ($logger, &$logged): bool {
+        $looseParse = 0;
+        set_error_handler(static function (int $level, string $message) use ($logger, &$looseParse): bool {
             $logger->info($message);
-            ++$logged;
+
+            if (str_contains($message, 'using the loose constructor is deprecated')) {
+                ++$looseParse;
+            }
 
             return true;
         }, \E_USER_DEPRECATED);
@@ -667,7 +670,7 @@ final class NewsTest extends CatalogAdminTestCase
             restore_error_handler();
         }
 
-        self::assertGreaterThan(0, $logged, 'The loose parse triggered deprecations, and they were logged.');
+        self::assertSame(0, $looseParse, 'The loose parse is opted in explicitly and triggers no deprecation (T-144).');
         $this->admin('GET', '/api/v1/admin/news');
         self::assertSame([$id], array_column($this->data(), 'id'), 'Rejected requests create nothing.');
     }
@@ -704,6 +707,44 @@ final class NewsTest extends CatalogAdminTestCase
         $this->admin('PUT', '/api/v1/admin/news/'.$id, $this->body(['status' => 'published']));
         self::assertResponseIsSuccessful();
         self::assertNotNull($this->data()['published_at'], 'Publishing without a date publishes now.');
+    }
+
+    /**
+     * T-144: symfony/serializer 8.1 deprecates the loose parse of a date outside Y-m-d\TH:i:sP and 9.0 rejects it.
+     * published_at opts in to the loose parser explicitly: the same formats are accepted with the same result,
+     * without a deprecation, and a date that does not exist is still rejected.
+     */
+    public function testAdminParsesPublishedAtFormatsWithoutDeprecation(): void
+    {
+        $dates = [
+            '2026-12-01T07:00:00.000Z' => '2026-12-01T07:00:00+00:00',
+            '2026-12-01T10:00:00' => '2026-12-01T10:00:00+00:00',
+            '2026-12-01T07:00:00+00:00' => '2026-12-01T07:00:00+00:00',
+        ];
+        $id = $this->news(['status' => 'draft']);
+
+        $deprecations = $this->looseDateParseDeprecations(function () use ($dates, $id): void {
+            foreach ($dates as $date => $stored) {
+                $this->admin('POST', '/api/v1/admin/news', $this->body(['status' => 'published', 'published_at' => $date]));
+                self::assertResponseStatusCodeSame(201, $date);
+                self::assertSame($stored, $this->data()['published_at'], $date);
+
+                $this->admin('PUT', '/api/v1/admin/news/'.$id, $this->body(['status' => 'draft', 'published_at' => $date]));
+                self::assertResponseIsSuccessful();
+                self::assertSame($stored, $this->data()['published_at'], $date);
+            }
+
+            foreach (['2026-13-01', '2026-13-01T10:00:00+03:00', '2026-02-31T07:00:00.000Z', '2026-02-30T10:00:00'] as $date) {
+                $this->admin('PUT', '/api/v1/admin/news/'.$id, $this->body(['status' => 'draft', 'published_at' => $date]));
+                self::assertResponseStatusCodeSame(422, $date);
+                self::assertSame('validation_failed', $this->errorCode());
+                self::assertSame(['published_at'], $this->violationFields());
+            }
+        });
+
+        self::assertSame([], $deprecations);
+        $this->admin('GET', '/api/v1/admin/news/'.$id);
+        self::assertSame('2026-12-01T07:00:00+00:00', $this->data()['published_at'], 'Rejected dates change nothing.');
     }
 
     /**

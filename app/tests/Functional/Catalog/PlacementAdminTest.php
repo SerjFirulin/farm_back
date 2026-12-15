@@ -122,6 +122,48 @@ final class PlacementAdminTest extends CatalogAdminTestCase
         self::assertSame('active', $this->data()['status']);
     }
 
+    /**
+     * T-144: starts_at and expires_at opt in to the loose date parser explicitly, so the form format with
+     * milliseconds and a date without an offset (as UTC) are accepted as before, without a symfony/serializer
+     * deprecation (9.0 would reject them otherwise).
+     */
+    public function testParsesTermDateFormatsWithoutDeprecation(): void
+    {
+        $formats = [
+            ['2030-12-01T07:00:00.000Z', '2031-12-01T07:00:00.000Z'],
+            ['2030-12-01T07:00:00', '2031-12-01T07:00:00'],
+            ['2030-12-01T07:00:00+00:00', '2031-12-01T07:00:00+00:00'],
+        ];
+        $id = 0;
+
+        $deprecations = $this->looseDateParseDeprecations(function () use ($formats, &$id): void {
+            foreach ($formats as [$startsAt, $expiresAt]) {
+                $body = $this->placementBody($this->serverId, $this->groupId, ['starts_at' => $startsAt, 'expires_at' => $expiresAt]);
+
+                if (0 === $id) {
+                    $this->admin('POST', '/api/v1/admin/placements', $body);
+                    self::assertResponseStatusCodeSame(201, $startsAt);
+                    $id = $this->intAt($this->data(), 'id');
+                } else {
+                    $this->admin('PUT', '/api/v1/admin/placements/'.$id, $body);
+                    self::assertResponseIsSuccessful();
+                }
+
+                self::assertSame('2030-12-01T07:00:00+00:00', $this->data()['starts_at'], $startsAt);
+                self::assertSame('2031-12-01T07:00:00+00:00', $this->data()['expires_at'], $expiresAt);
+            }
+
+            foreach (['starts_at', 'expires_at'] as $field) {
+                $this->admin('PUT', '/api/v1/admin/placements/'.$id, $this->placementBody($this->serverId, $this->groupId, [$field => '2026-13-01']));
+                self::assertResponseStatusCodeSame(422, $field);
+                self::assertSame('validation_failed', $this->errorCode());
+                self::assertSame([$field], $this->violationFields());
+            }
+        });
+
+        self::assertSame([], $deprecations);
+    }
+
     public function testListFiltersByStatus(): void
     {
         $popular = $this->createGroup($this->gameId, 'popular');
