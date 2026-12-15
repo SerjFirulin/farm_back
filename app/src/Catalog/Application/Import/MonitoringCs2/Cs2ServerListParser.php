@@ -7,7 +7,8 @@ namespace App\Catalog\Application\Import\MonitoringCs2;
 /**
  * Checks the answer of GET /api/servers of monitoringcs2.com. The answer is foreign data: every field of every server
  * is checked for its type and length; fields other than id, name, ip, port, mode, country and maxPlayers are ignored.
- * A server with a wrong id, name, address or port is reported as invalid; a wrong mode, country or slots value is dropped.
+ * A server with a wrong id, name (empty, too long, with "<" or ">"), address or port is reported as invalid;
+ * a wrong mode, country or slots value is dropped.
  */
 final class Cs2ServerListParser
 {
@@ -27,30 +28,34 @@ final class Cs2ServerListParser
         try {
             $items = json_decode($body, true, 16, \JSON_THROW_ON_ERROR);
         } catch (\JsonException $e) {
-            throw new Cs2SourceException('The monitoringcs2.com answer is not JSON.', 0, $e);
+            throw new Cs2SourceException('The monitoringcs2.com answer is not JSON.', Cs2SourceFailure::InvalidResponse, $e);
         }
 
         if (!\is_array($items) || !array_is_list($items)) {
-            throw new Cs2SourceException('The monitoringcs2.com answer is not a list of servers.');
+            throw new Cs2SourceException('The monitoringcs2.com answer is not a list of servers.', Cs2SourceFailure::InvalidResponse);
         }
 
         if (\count($items) > $limit) {
-            throw new Cs2SourceException(\sprintf('The monitoringcs2.com answer has %d servers, more than the requested %d.', \count($items), $limit));
+            throw new Cs2SourceException(\sprintf('The monitoringcs2.com answer has %d servers, more than the requested %d.', \count($items), $limit), Cs2SourceFailure::InvalidResponse);
         }
 
         $records = [];
         $invalid = [];
+        $order = [];
         foreach ($items as $index => $item) {
             $record = \is_array($item) ? $this->record($item) : null;
             if (null === $record) {
-                $invalid[] = \is_array($item) && \is_string($item['id'] ?? null) && 1 === preg_match(self::ID_PATTERN, $item['id']) ? $item['id'] : '#'.($index + 1);
+                $id = \is_array($item) && \is_string($item['id'] ?? null) && 1 === preg_match(self::ID_PATTERN, $item['id']) ? $item['id'] : '#'.($index + 1);
+                $invalid[] = $id;
+                $order[] = $id;
 
                 continue;
             }
             $records[] = $record;
+            $order[] = $record->sourceId;
         }
 
-        return new Cs2ParseResult(\count($items), $records, $invalid);
+        return new Cs2ParseResult(\count($items), $records, $invalid, $order);
     }
 
     /**
@@ -66,7 +71,8 @@ final class Cs2ServerListParser
         if (!\is_string($id) || 1 !== preg_match(self::ID_PATTERN, $id)) {
             return null;
         }
-        if (null === $name || mb_strlen($name) > self::NAME_MAX_LENGTH) {
+        // Markup in a name is never a real server name; it is shown on the site and in the admin panel.
+        if (null === $name || mb_strlen($name) > self::NAME_MAX_LENGTH || 1 === preg_match('/[<>]/', $name)) {
             return null;
         }
         if (!\is_string($ip) || 1 !== preg_match(self::IPV4_PATTERN, $ip) || !self::isPublicIpv4($ip)) {
@@ -92,7 +98,8 @@ final class Cs2ServerListParser
         $parts = [];
         foreach (explode('+', $mode) as $part) {
             $part = trim($part);
-            if ('' !== $part && mb_strlen($part) <= self::MODE_MAX_LENGTH) {
+            // A new mode becomes an option label of the template, shown on the site: markup is dropped (T-165).
+            if ('' !== $part && mb_strlen($part) <= self::MODE_MAX_LENGTH && 1 !== preg_match('/[<>]/', $part)) {
                 $parts[] = $part;
             }
         }

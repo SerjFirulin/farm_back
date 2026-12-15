@@ -10,4 +10,11 @@ namespace App\Catalog\Application\Import\MonitoringCs2;
  */
 final class Cs2SourceException extends \RuntimeException
 {
+    public function __construct(
+        string $message,
+        public readonly Cs2SourceFailure $failure,
+        ?\Throwable $previous = null,
+    ) {
+        parent::__construct($message, 0, $previous);
+    }
 }

@@ -13,11 +13,14 @@ final readonly class Cs2ImportReport
     public const string SOURCE = 'https://monitoringcs2.com/api/servers';
 
     /**
-     * @param list<Cs2ImportItem>                                         $added
-     * @param list<array{record: Cs2ServerRecord, reason: Cs2SkipReason}> $skipped
-     * @param list<string>                                                $invalid    source ids (or "#N") of servers with wrong data
-     * @param array<string, list<string>>                                 $newOptions field key => option values added to the template
-     * @param list<string>                                                $warnings
+     * @param list<Cs2ImportItem>                                                         $added
+     * @param list<array{record: Cs2ServerRecord, reason: Cs2SkipReason, serverId: ?int}> $skipped     serverId — the catalog server found as the duplicate
+     * @param list<string>                                                                $invalid     source ids (or "#N") of servers with wrong data
+     * @param array<string, list<string>>                                                 $newOptions  field key => option values added to the template
+     * @param list<string>                                                                $warnings
+     * @param array<string, int>                                                          $serverIds   source id => id of the server created by this run
+     * @param Cs2GroupBlock|null                                                          $blocked     set when a guarded run added nothing because of the group; the source was not requested
+     * @param list<string>                                                                $sourceOrder source ids (or "#N") of the answer in the order of the rating
      */
     public function __construct(
         public bool $executed,
@@ -29,6 +32,9 @@ final readonly class Cs2ImportReport
         public array $invalid,
         public array $newOptions,
         public array $warnings,
+        public array $serverIds = [],
+        public ?Cs2GroupBlock $blocked = null,
+        public array $sourceOrder = [],
     ) {
     }
 

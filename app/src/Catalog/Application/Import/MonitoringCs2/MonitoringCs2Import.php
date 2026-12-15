@@ -22,6 +22,7 @@ use App\Catalog\Domain\Model\PlacementStatus;
 use App\Catalog\Domain\Model\PlacementTerms;
 use App\Catalog\Domain\Model\PlacementType;
 use App\Catalog\Domain\Model\ServerGroup;
+use App\Catalog\Domain\Model\ServerGroupSortMode;
 use App\Catalog\Domain\Model\ServerProfile;
 use App\Catalog\Domain\PlacementRepository;
 use App\Catalog\Domain\ServerGroupRepository;
@@ -35,7 +36,10 @@ use Symfony\Component\Intl\Countries;
 
 /**
  * Adds Counter-Strike 2 servers of the monitoringcs2.com public API to the group "new" of the game cs2 (T-118, contract §6)
- * as ordinary active servers without the VIP mark (T-136). Duplicate key: the address "ip:port" of any server of the game, added by hand or imported.
+ * as ordinary active servers without the VIP mark (T-136). Used by the manual command and by the scheduled section
+ * "servers_cs2" (T-165), so both share the checks of the source data and the duplicate rules.
+ * Duplicate keys: the address "ip:port" or the link of any server of the game (active or not, added by hand or imported)
+ * equal to the source page of the record (T-165, С2).
  * Existing servers are never changed or deleted; online, likes and descriptions of the source are not taken.
  * The write is atomic: either all new servers, placements and template options are stored or none.
  */
@@ -70,13 +74,15 @@ final readonly class MonitoringCs2Import
     }
 
     /**
-     * @param int $limit         first servers of the source rating to take, 1-500
-     * @param int $placementDays term of the standard placement, counted from the import time
+     * @param int                 $limit         first servers of the source rating to take, 1-500
+     * @param int                 $placementDays term of the standard placement, counted from the import time
+     * @param Cs2ImportRules|null $rules         null — the manual command (no limit of new servers, no group guard)
      *
      * @throws Cs2SourceException
      */
-    public function run(bool $execute, int $limit, int $placementDays): Cs2ImportReport
+    public function run(bool $execute, int $limit, int $placementDays, ?Cs2ImportRules $rules = null): Cs2ImportReport
     {
+        $rules ??= Cs2ImportRules::manual();
         if ($limit < 1 || $limit > self::MAX_LIMIT) {
             throw new \InvalidArgumentException(\sprintf('Limit must be from 1 to %d.', self::MAX_LIMIT));
         }
@@ -86,12 +92,25 @@ final readonly class MonitoringCs2Import
 
         $game = $this->game();
         $template = $this->template($game);
-        $group = $this->group($game);
-
-        $parsed = $this->parser->parse($this->fetcher->fetch($limit), $limit);
+        $group = $this->findGroup($game);
         $now = $this->clock->now();
 
-        $existing = $this->existingAddresses($game);
+        if ($rules->guardGroup) {
+            $block = $this->groupBlock($group);
+            if (null !== $block) {
+                return new Cs2ImportReport($execute, $now, $limit, 0, [], [], [], [], [], [], $block);
+            }
+        }
+        if (null === $group) {
+            throw new Cs2SourceException(\sprintf('Game "%s" has no group "%s".', self::GAME_SLUG, self::GROUP), Cs2SourceFailure::CatalogNotReady);
+        }
+
+        $parsed = $this->parser->parse($this->fetcher->fetch($limit), $limit);
+        if ($rules->rejectMostlyInvalid && 2 * \count($parsed->invalid) > $parsed->received) {
+            throw new Cs2SourceException(\sprintf('%d of %d records of the monitoringcs2.com answer are invalid.', \count($parsed->invalid), $parsed->received), Cs2SourceFailure::FormatChanged);
+        }
+
+        $existing = $this->existingServers($game);
         $options = [self::MODE => $this->optionValues($template, self::MODE), self::COUNTRY => $this->optionValues($template, self::COUNTRY)];
         $newOptions = [self::MODE => [], self::COUNTRY => []];
         $warnings = [];
@@ -99,19 +118,33 @@ final readonly class MonitoringCs2Import
         $added = [];
         $skipped = [];
         $seen = [];
+        $seenPages = [];
         foreach ($parsed->records as $record) {
             $key = self::addressKey($record->address);
-            if (isset($existing[$key])) {
-                $skipped[] = ['record' => $record, 'reason' => Cs2SkipReason::AlreadyInCatalog];
+            $page = self::pageKey($record->sourceUrl());
+            if (isset($existing['addresses'][$key])) {
+                $skipped[] = ['record' => $record, 'reason' => Cs2SkipReason::AlreadyInCatalog, 'serverId' => $existing['addresses'][$key]];
 
                 continue;
             }
-            if (isset($seen[$key])) {
-                $skipped[] = ['record' => $record, 'reason' => Cs2SkipReason::DuplicateInSource];
+            if (isset($existing['pages'][$page])) {
+                $skipped[] = ['record' => $record, 'reason' => Cs2SkipReason::AlreadyInCatalogSourceId, 'serverId' => $existing['pages'][$page]];
+
+                continue;
+            }
+            if (isset($seen[$key]) || isset($seenPages[$page])) {
+                $skipped[] = ['record' => $record, 'reason' => Cs2SkipReason::DuplicateInSource, 'serverId' => null];
 
                 continue;
             }
             $seen[$key] = true;
+            $seenPages[$page] = true;
+
+            if (null !== $rules->maxNew && \count($added) >= $rules->maxNew) {
+                $skipped[] = ['record' => $record, 'reason' => Cs2SkipReason::Limit, 'serverId' => null];
+
+                continue;
+            }
 
             $modes = [];
             foreach ($record->modes as $mode) {
@@ -135,12 +168,16 @@ final readonly class MonitoringCs2Import
 
         $warnings = [...$warnings, ...$this->groupWarnings($group, \count($added))];
 
+        $serverIds = [];
         if ($execute && [] !== $added) {
-            $this->transactions->transactional(function () use ($template, $group, $added, $newOptions, $now, $placementDays): void {
+            $serverIds = $this->transactions->transactional(function () use ($template, $group, $added, $newOptions, $now, $placementDays): array {
                 $stored = $this->extendTemplate($template, $newOptions);
+                $ids = [];
                 foreach ($added as $item) {
-                    $this->store($item, $stored, $group, $now, $placementDays);
+                    $ids[$item->record->sourceId] = $this->store($item, $stored, $group, $now, $placementDays);
                 }
+
+                return $ids;
             });
             $this->cache->invalidateTags([CatalogCacheTags::GAMES, CatalogCacheTags::game($game->id())]);
         }
@@ -155,6 +192,9 @@ final readonly class MonitoringCs2Import
             $parsed->invalid,
             array_filter(array_map(static fn (array $values): array => array_map(strval(...), array_keys($values)), $newOptions)),
             $warnings,
+            $serverIds,
+            null,
+            $parsed->order,
         );
     }
 
@@ -166,7 +206,7 @@ final readonly class MonitoringCs2Import
             }
         }
 
-        throw new Cs2SourceException(\sprintf('Game "%s" does not exist in the catalog.', self::GAME_SLUG));
+        throw new Cs2SourceException(\sprintf('Game "%s" does not exist in the catalog.', self::GAME_SLUG), Cs2SourceFailure::CatalogNotReady);
     }
 
     private function template(Game $game): AttributeTemplate
@@ -185,13 +225,13 @@ final readonly class MonitoringCs2Import
                 return $template;
             }
 
-            throw new Cs2SourceException(\sprintf('Template "%s" has no fields ip, mode, country and slots of the T-118 contract: apply the migrations first.', self::TEMPLATE_NAME));
+            throw new Cs2SourceException(\sprintf('Template "%s" has no fields ip, mode, country and slots of the T-118 contract: apply the migrations first.', self::TEMPLATE_NAME), Cs2SourceFailure::CatalogNotReady);
         }
 
-        throw new Cs2SourceException(\sprintf('Game "%s" has no template "%s".', self::GAME_SLUG, self::TEMPLATE_NAME));
+        throw new Cs2SourceException(\sprintf('Game "%s" has no template "%s".', self::GAME_SLUG, self::TEMPLATE_NAME), Cs2SourceFailure::CatalogNotReady);
     }
 
-    private function group(Game $game): ServerGroup
+    private function findGroup(Game $game): ?ServerGroup
     {
         foreach ($this->groups->paginate(new PageRequest(1, PageRequest::MAX_PER_PAGE), $game->id())->items as $group) {
             if (self::GROUP === $group->code()) {
@@ -199,17 +239,42 @@ final readonly class MonitoringCs2Import
             }
         }
 
-        throw new Cs2SourceException(\sprintf('Game "%s" has no group "%s".', self::GAME_SLUG, self::GROUP));
+        return null;
+    }
+
+    private function groupBlock(?ServerGroup $group): ?Cs2GroupBlock
+    {
+        if (null === $group) {
+            return Cs2GroupBlock::NoGroup;
+        }
+        if (!$group->isActive()) {
+            return Cs2GroupBlock::GroupInactive;
+        }
+
+        $page = 1;
+        do {
+            $result = $this->placements->paginate(new PageRequest($page, PageRequest::MAX_PER_PAGE), null, $group->id(), PlacementStatus::Active);
+            foreach ($result->items as $placement) {
+                if (PlacementType::Standard === $placement->terms()->type && $placement->server()->isVip()) {
+                    return Cs2GroupBlock::BusinessPlacements;
+                }
+            }
+            ++$page;
+        } while ([] !== $result->items && ($page - 1) * PageRequest::MAX_PER_PAGE < $result->total);
+
+        return null;
     }
 
     /**
-     * Addresses of all servers of the game, active or not, whatever their template.
+     * Both duplicate keys of all servers of the game, active or not, whatever their template:
+     * the address "ip:port" and the link of the server (the source page for imported servers).
      *
-     * @return array<string, true>
+     * @return array{addresses: array<string, int>, pages: array<string, int>} key => server id
      */
-    private function existingAddresses(Game $game): array
+    private function existingServers(Game $game): array
     {
-        $keys = [];
+        $addresses = [];
+        $pages = [];
         $page = 1;
         do {
             $result = $this->servers->paginate(new PageRequest($page, PageRequest::MAX_PER_PAGE), $game->id(), null);
@@ -217,19 +282,28 @@ final readonly class MonitoringCs2Import
                 $value = $server->attributes()->values[self::ADDRESS] ?? null;
                 foreach (\is_array($value) ? $value : [$value] as $address) {
                     if (\is_string($address)) {
-                        $keys[self::addressKey($address)] = true;
+                        $addresses[self::addressKey($address)] ??= $server->id();
                     }
                 }
+                $pages[self::pageKey($server->url())] ??= $server->id();
             }
             ++$page;
         } while ([] !== $result->items && ($page - 1) * PageRequest::MAX_PER_PAGE < $result->total);
 
-        return $keys;
+        return ['addresses' => $addresses, 'pages' => $pages];
     }
 
     private static function addressKey(string $address): string
     {
         return mb_strtolower((string) preg_replace('/\s+/u', '', $address));
+    }
+
+    /**
+     * A link compared without letter case and the trailing slash.
+     */
+    private static function pageKey(string $url): string
+    {
+        return mb_strtolower(rtrim(trim($url), '/'));
     }
 
     /**
@@ -287,11 +361,18 @@ final readonly class MonitoringCs2Import
             return [];
         }
 
-        $hidden = $this->placements->paginate(new PageRequest(1, 1), null, $group->id(), PlacementStatus::Active)->total + $count - $limit;
+        $before = $this->placements->paginate(new PageRequest(1, 1), null, $group->id(), PlacementStatus::Active)->total;
+        $over = $before + $count - $limit;
+        if ($over <= 0) {
+            return [];
+        }
 
-        return $hidden > 0
-            ? [\sprintf('Group "%s" shows %d servers: %d of the added ones stay out of its block (they are in the server list of the game).', self::GROUP, $limit, min($hidden, $count))]
-            : [];
+        // T-165 (С9): with the newest first, the added servers enter the block and push the oldest ones out of it.
+        if (ServerGroupSortMode::CreatedAt === $group->sortMode()) {
+            return [\sprintf('Group "%s" shows %d servers, newest first: the added servers push %d older one(s) out of its block (they stay in the server list of the game).', self::GROUP, $limit, min($over, $count))];
+        }
+
+        return [\sprintf('Group "%s" shows %d servers: after adding, %d server(s) of the group are out of its block (they stay in the server list of the game).', self::GROUP, $limit, $over)];
     }
 
     /**
@@ -325,7 +406,10 @@ final readonly class MonitoringCs2Import
         return new LocalizedText(['ru' => Countries::getName(strtoupper($code), 'ru'), 'en' => Countries::getName(strtoupper($code), 'en')]);
     }
 
-    private function store(Cs2ImportItem $item, AttributeTemplate $template, ServerGroup $group, \DateTimeImmutable $now, int $placementDays): void
+    /**
+     * @return int id of the created server
+     */
+    private function store(Cs2ImportItem $item, AttributeTemplate $template, ServerGroup $group, \DateTimeImmutable $now, int $placementDays): int
     {
         $attributes = [new AttributeValueInput(self::ADDRESS, ['ru' => $item->record->address])];
         if ([] !== $item->modes) {
@@ -353,5 +437,7 @@ final readonly class MonitoringCs2Import
             $group->id(),
             new PlacementTerms(PlacementType::Standard, null, $now, $now->modify(\sprintf('+%d days', $placementDays))),
         );
+
+        return $server->id();
     }
 }

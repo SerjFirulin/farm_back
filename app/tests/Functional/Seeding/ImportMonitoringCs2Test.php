@@ -117,7 +117,7 @@ final class ImportMonitoringCs2Test extends CatalogAdminTestCase
     public function testForeignDataIsChecked(): void
     {
         $this->body = $this->servers([
-            $this->server(1, ['name' => "  <b>Bad</b>\u{0007}\n  name  "]),
+            $this->server(1, ['name' => "  Bad\u{0007}\n  name  "]),
             $this->server(2, ['ip' => '10.0.0.1']),
             $this->server(3, ['ip' => '127.0.0.1']),
             $this->server(4, ['port' => 70000]),
@@ -128,15 +128,17 @@ final class ImportMonitoringCs2Test extends CatalogAdminTestCase
             'not an object',
             $this->server(10, ['mode' => ['PUBLIC'], 'country' => 'RUS', 'maxPlayers' => 100000]),
             $this->server(11, ['mode' => 'Hide&Seek', 'country' => 'zz']),
+            $this->server(12, ['name' => '<b>Bold</b> server']),
+            $this->server(13, ['name' => '<script>alert(1)</script>']),
         ]);
 
         $output = $this->import(['--execute' => true]);
 
         self::assertStringContainsString('Added: 3', $output);
-        self::assertStringContainsString('invalid_data: 8', $output);
+        self::assertStringContainsString('invalid_data: 10', $output, 'T-165: markup in a name makes the server invalid.');
         self::assertStringContainsString('unknown country code "zz"', $output);
         self::assertStringContainsString('New options of "mode": hide-seek', $output);
-        self::assertSame('<b>Bad</b> name', $this->connection()->fetchOne("SELECT name FROM servers WHERE url LIKE '%0001'"), 'Stored as text, control characters removed.');
+        self::assertSame('Bad name', $this->connection()->fetchOne("SELECT name FROM servers WHERE url LIKE '%0001'"), 'Control characters and repeated spaces removed.');
         self::assertSame('{"ip": {"ru": "91.211.0.10:27015"}}', $this->connection()->fetchOne("SELECT attribute_values FROM servers WHERE url LIKE '%0010'"), 'Wrong mode, country and slots are dropped.');
         self::assertSame(['Hide&Seek', 'Hide&Seek'], $this->option('mode', 'hide-seek'));
     }
@@ -144,14 +146,30 @@ final class ImportMonitoringCs2Test extends CatalogAdminTestCase
     public function testSourceTextIsNotReadAsConsoleFormatting(): void
     {
         $this->body = $this->servers([
-            $this->server(1, ['name' => '<info>Tag</info> server', 'mode' => '<error>X</error>', 'country' => 'zz']),
+            $this->server(1, ['name' => '<info>Tag</info> server']),
+            $this->server(2, ['mode' => '<error>X</error>+PUBLIC', 'country' => 'zz']),
         ]);
 
         $output = $this->import([]);
 
-        self::assertStringContainsString('<info>Tag</info> server', $output, 'Shown as it is in the table.');
-        self::assertStringContainsString('New options of "mode": error-x-error', $output);
-        self::assertStringContainsString('Server "<info>Tag</info> server": unknown country code', preg_replace('/\s+/', ' ', $output) ?? '', 'And in the warning.');
+        self::assertStringContainsString('Would be added: 1', $output);
+        self::assertStringContainsString('invalid_data: 1', $output, 'T-165: a name with markup is not taken at all.');
+        self::assertStringNotContainsString('New options', $output, 'T-165: a mode with markup is dropped, the known one stays.');
+        self::assertStringNotContainsString('<error>', $output);
+    }
+
+    public function testWarningNamesTheServersThatLeaveTheBlock(): void
+    {
+        $this->connection()->executeStatement("UPDATE server_groups SET servers_limit = 3, sort_mode = 'created_at' WHERE code = 'new' AND game_id = (SELECT id FROM games WHERE slug = 'cs2')");
+        static::getContainer()->get('doctrine.orm.entity_manager')->clear();
+        $this->body = $this->servers([$this->server(1), $this->server(2)]);
+        $this->import(['--execute' => true]);
+        $this->body = $this->servers([$this->server(3), $this->server(4), $this->server(5)]);
+
+        $output = preg_replace('/\s+/', ' ', $this->import([])) ?? '';
+
+        // T-165 (С9): newest first, so the added servers enter the block and the older ones leave it.
+        self::assertStringContainsString('Group "new" shows 3 servers, newest first: the added servers push 2 older one(s) out of its block', $output);
     }
 
     public function testNewCountryGetsItsNameAndNewOptionsAreLimited(): void

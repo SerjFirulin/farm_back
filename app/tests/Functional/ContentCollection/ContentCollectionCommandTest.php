@@ -12,6 +12,7 @@ use Symfony\Component\Console\Tester\CommandTester;
 
 /**
  * Console commands of content collection and the message of the schedule, with the registered sections.
+ * The test database has no game cs2, so the section "servers_cs2" fails before it requests the source (no network).
  */
 final class ContentCollectionCommandTest extends ContentCollectionTestCase
 {
@@ -22,12 +23,12 @@ final class ContentCollectionCommandTest extends ContentCollectionTestCase
         (static::getContainer()->get(CollectContentHandler::class))(new CollectContentMessage());
 
         self::assertSame(
-            [['schedule', 'ok', false]],
+            [['schedule', 'failed', false]],
             $this->connection()->fetchAllNumeric('SELECT triggered_by, status, dry_run FROM content_collection_runs'),
         );
         self::assertSame(
-            [['servers_cs2', 'Серверы CS2', 'ok']],
-            $this->connection()->fetchAllNumeric('SELECT code, name, status FROM content_collection_run_sections'),
+            [['servers_cs2', 'Серверы CS2', 'failed', 'catalog_not_ready', 'Game "cs2" does not exist in the catalog.']],
+            $this->connection()->fetchAllNumeric('SELECT code, name, status, reason_code, detail FROM content_collection_run_sections'),
         );
     }
 
@@ -36,15 +37,16 @@ final class ContentCollectionCommandTest extends ContentCollectionTestCase
         $this->switchOn('all', 'servers_cs2');
         $tester = $this->tester('app:content:collect');
 
-        self::assertSame(Command::SUCCESS, $tester->execute(['--section' => ['servers_cs2'], '--dry-run' => true, '--format' => 'json']));
+        self::assertSame(Command::FAILURE, $tester->execute(['--section' => ['servers_cs2'], '--dry-run' => true, '--format' => 'json']));
 
         $run = json_decode($tester->getDisplay(), true, flags: \JSON_THROW_ON_ERROR);
         self::assertIsArray($run);
-        self::assertSame(['manual', true, 'ok', 'servers_cs2'], [$run['trigger'], $run['dry_run'], $run['status'], $this->at($run, 'sections', 0, 'code')]);
+        self::assertSame(['manual', true, 'failed', 'servers_cs2'], [$run['trigger'], $run['dry_run'], $run['status'], $this->at($run, 'sections', 0, 'code')]);
         self::assertStringContainsString('"skipped_by_reason": {}', $tester->getDisplay());
 
-        self::assertSame(Command::SUCCESS, $tester->execute([]));
-        self::assertStringContainsString('Run 2: ok.', $tester->getDisplay());
+        self::assertSame(Command::FAILURE, $tester->execute([]));
+        self::assertStringContainsString('Run 2: failed.', $tester->getDisplay());
+        self::assertStringContainsString('В каталоге нет игры или шаблона характеристик для раздела', $tester->getDisplay());
 
         self::assertSame(Command::INVALID, $tester->execute(['--section' => ['servers_l2']]));
         self::assertSame(Command::INVALID, $tester->execute(['--format' => 'xml']));
