@@ -7,6 +7,12 @@
 # starts the same container again a moment later, now with the files (T-150). The scheduler needs no check:
 # without the code `php bin/console` exits by itself. Named volumes (database, redis) are not affected.
 # Dev only: prod images carry their own code and config (docker-compose.prod.yml).
+#
+# Config files are mounted as their FOLDERS, never one file at a time (T-157). A single-file bind mount is tied to
+# the file's inode; git replaces a file with a new one (new inode) on merge or checkout, and after that
+# `docker compose restart` or a restart by the policy fails with "error mounting ... no such file or directory".
+# A folder mount survives that and shows the new file. Every *.conf in docker/nginx is loaded by nginx and every
+# *.ini in docker/php by PHP; other files there (Dockerfile, the fpm pool file of T-155) are ignored.
 services:
   php:
     build: ./docker/php
@@ -15,14 +21,17 @@ services:
       - sh
       - -c
       - >-
-        test -s /var/www/app/public/index.php && test -s /usr/local/etc/php/conf.d/uploads.ini
+        test -s /var/www/app/public/index.php && test -s /usr/local/etc/php/conf.dev.d/uploads.ini
         || { echo 'bind mounts are empty (WSL is not ready yet), exiting to be restarted' >&2; sleep 1; exit 1; };
         exec php-fpm
     volumes:
       - ./app:/var/www/app
-      - ./docker/php/uploads.ini:/usr/local/etc/php/conf.d/uploads.ini:ro
+      # Own folder next to the image's conf.d, so the extension .ini files of the image stay in place (T-157).
+      - ./docker/php:/usr/local/etc/php/conf.dev.d:ro
     working_dir: /var/www/app
     environment:
+      # Empty first entry = the image's default conf.d, then the mounted folder (its *.ini files are read last).
+      PHP_INI_SCAN_DIR: ":/usr/local/etc/php/conf.dev.d"
       # Next (the site) is the only trusted proxy: it is pinned to this address in frontend/compose.yaml.
       # Do not widen to the whole subnet: the host reaches :8080 from the gateway 172.28.0.1.
       SYMFONY_TRUSTED_PROXIES: 172.28.0.10
@@ -62,7 +71,8 @@ services:
       - "127.0.0.1:8080:80"
     volumes:
       - ./app:/var/www/app
-      - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      # The whole folder replaces the image's conf.d (it holds only default.conf), see the note at the top (T-157).
+      - ./docker/nginx:/etc/nginx/conf.d:ro
     depends_on:
       - php
 
