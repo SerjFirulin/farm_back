@@ -9,6 +9,9 @@ use App\ContentCollection\Domain\Model\SectionStatus;
 
 final readonly class SectionSummaryView
 {
+    /**
+     * @param list<WarningView> $warnings
+     */
     public function __construct(
         public string $code,
         public string $name,
@@ -16,7 +19,10 @@ final readonly class SectionSummaryView
         public ?string $reason,
         public ?string $reasonText,
         public int $added,
+        public int $changed,
         public int $skipped,
+        public ?int $received,
+        public array $warnings,
     ) {
     }
 
@@ -29,7 +35,10 @@ final readonly class SectionSummaryView
             $section->reason()?->code,
             $section->reason()?->text,
             $section->added(),
+            $section->changed(),
             $section->skipped(),
+            $section->received(),
+            WarningView::list($section->warnings()),
         );
     }
 }

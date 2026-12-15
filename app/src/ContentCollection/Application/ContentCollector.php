@@ -9,6 +9,7 @@ use App\ContentCollection\Application\Section\CollectionSections;
 use App\ContentCollection\Application\Section\SectionContext;
 use App\ContentCollection\Domain\CollectionRunRepository;
 use App\ContentCollection\Domain\Model\CollectionRun;
+use App\ContentCollection\Domain\Model\CollectionWarning;
 use App\ContentCollection\Domain\Model\RunReason;
 use App\ContentCollection\Domain\Model\RunStatus;
 use App\ContentCollection\Domain\Model\RunTrigger;
@@ -27,6 +28,8 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  * - A run still "running" after 30 minutes is marked abandoned by the next start and no longer blocks.
  * - Enabled sections run one after another; a failed section does not stop the others.
  * - A section that did not start within 10 minutes from the run start fails with "time_budget".
+ * - A section whose limit per run was reached in 3 executed (not dry, not skipped) runs in a row switches itself off;
+ *   later runs record it as disabled with "flood_suspected" until it is switched on (T-166, Р2).
  */
 final readonly class ContentCollector
 {
@@ -67,7 +70,7 @@ final readonly class ContentCollector
 
         try {
             foreach ($selected as $section) {
-                $run = $this->runSection($run, $section, new SectionContext($dryRun, $deadline));
+                $run = $this->runSection($run, $section, new SectionContext($dryRun, $deadline, $run->id()));
             }
 
             $run->finish($this->clock->now());
@@ -120,6 +123,7 @@ final readonly class ContentCollector
             'code' => $section->code(),
             'name' => $section->name(),
             'enabled' => $this->switches->isSectionEnabled($section->code()),
+            ...(null === $this->switches->pausedSection($section->code()) ? [] : ['disabled_reason' => SectionReason::floodSuspected()]),
         ], $selected);
 
         if ([] === array_filter($sections, static fn (array $section): bool => $section['enabled'])) {
@@ -159,7 +163,15 @@ final readonly class ContentCollector
             $result = SectionResult::failed(SectionReason::internalError());
         }
 
-        $run->section($section->code())->finish($result, $this->clock->now());
+        // After a crash the run was reloaded: the section is another object than the one started above.
+        $finished = $run->section($section->code());
+        $finished->finish($result, $this->clock->now());
+        $counted = !$context->dryRun && \in_array($result->status, [SectionStatus::Ok, SectionStatus::Failed], true);
+
+        if ($counted && $this->switches->countSectionRun($section->code(), $result->exhaustedLimit(), $run->id())) {
+            $finished->addWarning(CollectionWarning::floodSuspected());
+        }
+
         $this->runs->save($run);
 
         if (SectionStatus::Failed === $result->status) {

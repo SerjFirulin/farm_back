@@ -146,6 +146,12 @@ final readonly class MonitoringCs2Import
                 continue;
             }
 
+            if (null !== $rules->maxNewModes && \count($newOptions[self::MODE]) + \count($this->newModes($record, $options, $newOptions)) > $rules->maxNewModes) {
+                $skipped[] = ['record' => $record, 'reason' => Cs2SkipReason::NewModeLimit, 'serverId' => null];
+
+                continue;
+            }
+
             $modes = [];
             foreach ($record->modes as $mode) {
                 $value = Cs2CatalogValues::modeValue($mode);
@@ -317,6 +323,29 @@ final readonly class MonitoringCs2Import
         }
 
         return $values;
+    }
+
+    /**
+     * Mode values of the record that are neither options of the template nor new options of this run.
+     *
+     * @param array<string, array<string, true>>   $options
+     * @param array<string, array<string, string>> $newOptions
+     *
+     * @return array<string, true>
+     */
+    private function newModes(Cs2ServerRecord $record, array $options, array $newOptions): array
+    {
+        $modes = [];
+
+        foreach ($record->modes as $mode) {
+            $value = Cs2CatalogValues::modeValue($mode);
+
+            if (null !== $value && !isset($options[self::MODE][$value]) && !isset($newOptions[self::MODE][$value])) {
+                $modes[$value] = true;
+            }
+        }
+
+        return $modes;
     }
 
     /**

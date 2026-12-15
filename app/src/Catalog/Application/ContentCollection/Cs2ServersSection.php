@@ -16,6 +16,7 @@ use App\ContentCollection\Application\Section\SectionContext;
 use App\ContentCollection\Domain\Model\CollectedItem;
 use App\ContentCollection\Domain\Model\EntityRef;
 use App\ContentCollection\Domain\Model\ItemReason;
+use App\ContentCollection\Domain\Model\SectionNotice;
 use App\ContentCollection\Domain\Model\SectionReason;
 use App\ContentCollection\Domain\Model\SectionResult;
 
@@ -32,6 +33,9 @@ final readonly class Cs2ServersSection implements CollectionSection
 
     /** Records of the source rating read per run (decision of the lead in T-118: the first hundred). */
     public const int SOURCE_RECORDS = 100;
+
+    /** New options of the filter "Режим" per run (T-166, Р3): more look like a flood of the source. */
+    public const int NEW_MODES_PER_RUN = 2;
 
     /** Term of the standard placement of an added server (decision of the lead in T-060, document analyst С6). */
     public const int PLACEMENT_DAYS = 365;
@@ -66,10 +70,15 @@ final readonly class Cs2ServersSection implements CollectionSection
         return self::LIMIT_PER_RUN;
     }
 
+    public function notice(): ?SectionNotice
+    {
+        return null;
+    }
+
     public function collect(SectionContext $context): SectionResult
     {
         try {
-            $report = $this->import->run(!$context->dryRun, self::SOURCE_RECORDS, self::PLACEMENT_DAYS, Cs2ImportRules::scheduled(self::LIMIT_PER_RUN));
+            $report = $this->import->run(!$context->dryRun, self::SOURCE_RECORDS, self::PLACEMENT_DAYS, Cs2ImportRules::scheduled(self::LIMIT_PER_RUN, self::NEW_MODES_PER_RUN));
         } catch (Cs2SourceException $exception) {
             return SectionResult::failed(self::failureReason($exception->failure), $exception->getMessage());
         }
@@ -78,19 +87,19 @@ final readonly class Cs2ServersSection implements CollectionSection
             return SectionResult::skipped(self::blockReason($report->blocked));
         }
 
-        return SectionResult::ok($report->received, $this->items($report));
+        return SectionResult::ok($report->received, $this->items($report, $context->dryRun));
     }
 
     /**
      * @return list<CollectedItem> in the order of the source rating
      */
-    private function items(Cs2ImportReport $report): array
+    private function items(Cs2ImportReport $report, bool $dryRun): array
     {
         $items = [];
 
         foreach ($report->added as $item) {
             $id = $report->serverIds[$item->record->sourceId] ?? null;
-            $items[] = [$item->record->sourceId, CollectedItem::added($item->record->name, $item->record->address, $item->record->sourceUrl(), null === $id ? null : EntityRef::server($id))];
+            $items[] = [$item->record->sourceId, CollectedItem::added($item->record->name, $item->record->address, $item->record->sourceUrl(), null === $id ? null : EntityRef::server($id), $dryRun ? 'Был бы добавлен' : 'Добавлен')];
         }
 
         foreach ($report->skipped as $skipped) {
@@ -101,6 +110,7 @@ final readonly class Cs2ServersSection implements CollectionSection
                 $record->address,
                 $record->sourceUrl(),
                 null === $skipped['serverId'] ? null : EntityRef::server($skipped['serverId']),
+                willRetry: Cs2SkipReason::NewModeLimit === $skipped['reason'] ? true : null,
             )];
         }
 
@@ -125,6 +135,7 @@ final readonly class Cs2ServersSection implements CollectionSection
             Cs2SkipReason::DuplicateInSource => new ItemReason('duplicate_in_source', 'Повтор в ответе источника'),
             Cs2SkipReason::InvalidData => new ItemReason('invalid_data', 'Неполные или неверные данные источника: название, адрес, порт или id'),
             Cs2SkipReason::Limit => ItemReason::limit(self::LIMIT_PER_RUN),
+            Cs2SkipReason::NewModeLimit => new ItemReason('new_mode_limit', \sprintf('Лимит новых вариантов фильтра «Режим» за запуск (%d) исчерпан, сервер будет рассмотрен в следующий запуск', self::NEW_MODES_PER_RUN)),
         };
     }
 

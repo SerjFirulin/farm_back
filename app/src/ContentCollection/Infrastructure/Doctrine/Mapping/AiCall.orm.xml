@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+    <entity name="App\ContentCollection\Domain\Model\AiCall" table="content_collection_ai_calls">
+        <indexes>
+            <!-- Requests per run and since the start of the Moscow day (limits of T-166). -->
+            <index name="idx_content_collection_ai_calls_run_id" columns="run_id"/>
+            <index name="idx_content_collection_ai_calls_created_at" columns="created_at"/>
+        </indexes>
+
+        <id name="id" type="integer">
+            <generator strategy="IDENTITY"/>
+        </id>
+
+        <field name="runId" column="run_id" type="integer"/>
+        <field name="section" type="string" length="32"/>
+        <field name="sourceUrl" column="source_url" type="string" length="2048" nullable="true"/>
+        <field name="result" type="string" length="32" enum-type="App\ContentCollection\Domain\Model\AiCallResult"/>
+        <field name="stopsCalls" column="stops_calls" type="boolean"/>
+        <field name="httpStatus" column="http_status" type="smallint" nullable="true"/>
+        <field name="inputTokens" column="input_tokens" type="integer" nullable="true"/>
+        <field name="outputTokens" column="output_tokens" type="integer" nullable="true"/>
+        <field name="durationMs" column="duration_ms" type="integer"/>
+        <field name="createdAt" column="created_at" type="datetime_immutable"/>
+    </entity>
+</doctrine-mapping>

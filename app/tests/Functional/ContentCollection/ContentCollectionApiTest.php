@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace App\Tests\Functional\ContentCollection;
 
 use App\ContentCollection\Domain\Model\CollectedItem;
+use App\ContentCollection\Domain\Model\CollectionWarning;
 use App\ContentCollection\Domain\Model\EntityRef;
+use App\ContentCollection\Domain\Model\ItemChange;
+use App\ContentCollection\Domain\Model\ItemOutcome;
 use App\ContentCollection\Domain\Model\ItemReason;
 use App\ContentCollection\Domain\Model\RunTrigger;
 use App\ContentCollection\Domain\Model\SectionReason;
@@ -59,16 +62,55 @@ final class ContentCollectionApiTest extends ContentCollectionTestCase
             'schedule' => ['times' => ['00:00', '06:00', '12:00', '18:00'], 'timezone' => 'Europe/Moscow'],
             'next_run_at' => '2026-12-15T15:00:00+00:00',
             'running_run' => null,
-            'sections' => [[
-                'code' => 'servers_cs2',
-                'name' => 'Серверы CS2',
-                'source' => 'monitoringcs2.com',
-                'position' => 1,
-                'enabled' => true,
-                'limit_per_run' => 5,
-                'next_run_at' => '2026-12-15T15:00:00+00:00',
-                'last_run' => null,
-            ]],
+            'ai' => [
+                'provider' => 'anthropic',
+                'model' => 'claude-haiku-5-5',
+                'key_configured' => false,
+                'endpoint' => 'default',
+                'config_valid' => true,
+                'calls_per_run' => 8,
+                'calls_per_day' => 30,
+                'max_output_tokens' => 4000,
+                'calls_today' => 0,
+            ],
+            'sections' => [
+                [
+                    'code' => 'servers_cs2',
+                    'name' => 'Серверы CS2',
+                    'source' => 'monitoringcs2.com',
+                    'position' => 1,
+                    'enabled' => true,
+                    'limit_per_run' => 5,
+                    'next_run_at' => '2026-12-15T15:00:00+00:00',
+                    'paused' => null,
+                    'notice' => null,
+                    'last_run' => null,
+                ],
+                [
+                    'code' => 'news',
+                    'name' => 'Новости',
+                    'source' => 'RSS Steam (PoE 2, Diablo IV, Last Epoch, CS2), t.me/s/Lineage2Russia; пересказ — ИИ-сервис',
+                    'position' => 2,
+                    'enabled' => false,
+                    'limit_per_run' => 5,
+                    'next_run_at' => null,
+                    'paused' => null,
+                    'notice' => ['reason' => 'ai_key_missing', 'reason_text' => 'Нет ключа ИИ-сервиса: раздел не работает. Ключ задаёт бизнес в настройках сервера', 'detail' => null],
+                    'last_run' => null,
+                ],
+                [
+                    'code' => 'leagues',
+                    'name' => 'Карточки лиг и сезонов',
+                    'source' => 'RSS Steam (PoE 2, Diablo IV, Last Epoch); разбор — ИИ-сервис',
+                    'position' => 3,
+                    'enabled' => false,
+                    'limit_per_run' => null,
+                    'next_run_at' => null,
+                    'paused' => null,
+                    'notice' => ['reason' => 'ai_key_missing', 'reason_text' => 'Нет ключа ИИ-сервиса: раздел не работает. Ключ задаёт бизнес в настройках сервера', 'detail' => null],
+                    'last_run' => null,
+                ],
+            ],
         ], $this->data());
     }
 
@@ -171,6 +213,7 @@ final class ContentCollectionApiTest extends ContentCollectionTestCase
             'reason_text' => null,
             'blocking_run_id' => null,
             'added' => 0,
+            'changed' => 0,
             'skipped' => 0,
             'sections' => [[
                 'code' => 'news_test',
@@ -179,7 +222,10 @@ final class ContentCollectionApiTest extends ContentCollectionTestCase
                 'reason' => 'source_http_error',
                 'reason_text' => 'Источник ответил ошибкой',
                 'added' => 0,
+                'changed' => 0,
                 'skipped' => 0,
+                'received' => null,
+                'warnings' => [],
             ]],
         ], $this->first());
 
@@ -200,36 +246,63 @@ final class ContentCollectionApiTest extends ContentCollectionTestCase
             'started_at' => '2026-12-15T09:00:00+00:00',
             'finished_at' => '2026-12-15T09:00:00+00:00',
             'received' => 3,
+            'known' => null,
             'added' => 1,
+            'changed' => 0,
             'skipped' => 2,
             'skipped_by_reason' => ['already_in_catalog' => 1, 'invalid_data' => 1],
+            'warnings' => [],
             'items' => [
                 [
                     'outcome' => 'added',
+                    'outcome_text' => 'Добавлен',
                     'reason' => null,
                     'reason_text' => null,
                     'title' => 'Example Public #1',
                     'subtitle' => '185.10.20.30:27015',
                     'source_url' => 'https://monitoringcs2.com/server/1',
-                    'entity' => ['type' => 'server', 'id' => 812, 'admin_path' => '/admin/servers?id=812'],
+                    'source_published_at' => null,
+                    'entity' => ['type' => 'server', 'id' => 812, 'admin_path' => '/admin/servers?id=812', 'site_paths' => null],
+                    'note' => null,
+                    'attempts' => null,
+                    'will_retry' => null,
+                    'check' => null,
+                    'changes' => null,
+                    'warnings' => [],
                 ],
                 [
                     'outcome' => 'skipped',
+                    'outcome_text' => 'Пропущен',
                     'reason' => 'already_in_catalog',
                     'reason_text' => 'Уже в каталоге: сервер с тем же адресом ip:port',
                     'title' => '<b>Retake</b>',
                     'subtitle' => '185.10.20.31:27015',
                     'source_url' => 'https://monitoringcs2.com/server/2',
-                    'entity' => ['type' => 'server', 'id' => 640, 'admin_path' => '/admin/servers?id=640'],
+                    'source_published_at' => null,
+                    'entity' => ['type' => 'server', 'id' => 640, 'admin_path' => '/admin/servers?id=640', 'site_paths' => null],
+                    'note' => null,
+                    'attempts' => null,
+                    'will_retry' => null,
+                    'check' => null,
+                    'changes' => null,
+                    'warnings' => [],
                 ],
                 [
                     'outcome' => 'skipped',
+                    'outcome_text' => 'Пропущен',
                     'reason' => 'invalid_data',
                     'reason_text' => 'Неполные или неверные данные источника',
                     'title' => null,
                     'subtitle' => 'not-a-uuid',
                     'source_url' => null,
+                    'source_published_at' => null,
                     'entity' => null,
+                    'note' => null,
+                    'attempts' => null,
+                    'will_retry' => null,
+                    'check' => null,
+                    'changes' => null,
+                    'warnings' => [],
                 ],
             ],
         ], $this->at($run, 'sections', 0));
@@ -247,8 +320,107 @@ final class ContentCollectionApiTest extends ContentCollectionTestCase
             'reason' => null,
             'reason_text' => null,
             'added' => 1,
+            'changed' => 0,
             'skipped' => 2,
+            'received' => 3,
+            'warnings' => [],
         ], $this->at($this->data(), 'sections', 0, 'last_run'), 'The last run of a section is the newest one where it was executed.');
+    }
+
+    public function testChangedRecordsWarningsAndKnownRecordsOfTheRun(): void
+    {
+        $this->switchOn('all', 'leagues');
+        $token = $this->administratorToken();
+        $leagues = new ScriptedCollectionSection('leagues', 1, static fn (): SectionResult => SectionResult::ok(30, [
+            new CollectedItem(
+                ItemOutcome::Changed,
+                null,
+                'Diablo IV Season 17 — What You Need to Know',
+                'Diablo IV',
+                'https://store.steampowered.com/news/app/2344520/view/519876543210987654',
+                new EntityRef('server', 172, '/admin/servers?id=172', ['ru' => '/ru/games/diablo-4', 'en' => '/en/games/diablo-4']),
+                'Изменена',
+                new \DateTimeImmutable('2026-12-15T18:02:00+00:00'),
+                "Note\u{0007}of the AI <b>service</b>",
+                0,
+                false,
+                null,
+                [
+                    new ItemChange('opening_date', 'Дата открытия (МСК)', '2026-12-01', '2027-01-21'),
+                    new ItemChange('description_ru', 'Описание RU', "🔥 Сезон 16\nСтрока бизнеса", "🔥 Сезон 17\r\nСтрока бизнеса"),
+                ],
+                [new CollectionWarning('no_news_for_league', 'Новости об этой лиге нет')],
+            ),
+            CollectedItem::skipped(new ItemReason('manual_value_differs', 'В карточке значение, введённое вручную'), 'Path of Exile 2: 0.5 League Launch Date', 'Path of Exile 2', null, willRetry: false),
+        ], 26, [new CollectionWarning('card_not_found', 'Last Epoch: нет карточки лиги', null)]));
+
+        $run = $this->collector([$leagues])->collect(RunTrigger::Schedule, false);
+
+        $this->request('GET', '/api/v1/admin/content-collection/runs/'.$run->id(), token: $token);
+        self::assertSame([1, 1], [$this->data()['changed'], $this->data()['skipped']]);
+        $section = $this->at($this->data(), 'sections', 0);
+        self::assertIsArray($section);
+        self::assertSame([30, 26, 0, 1, 1, ['manual_value_differs' => 1], [['code' => 'card_not_found', 'text' => 'Last Epoch: нет карточки лиги', 'detail' => null]]], [
+            $section['received'], $section['known'], $section['added'], $section['changed'], $section['skipped'], $section['skipped_by_reason'], $section['warnings'],
+        ]);
+        self::assertSame([
+            'outcome' => 'changed',
+            'outcome_text' => 'Изменена',
+            'reason' => null,
+            'reason_text' => null,
+            'title' => 'Diablo IV Season 17 — What You Need to Know',
+            'subtitle' => 'Diablo IV',
+            'source_url' => 'https://store.steampowered.com/news/app/2344520/view/519876543210987654',
+            'source_published_at' => '2026-12-15T18:02:00+00:00',
+            'entity' => ['type' => 'server', 'id' => 172, 'admin_path' => '/admin/servers?id=172', 'site_paths' => ['ru' => '/ru/games/diablo-4', 'en' => '/en/games/diablo-4']],
+            'note' => 'Note of the AI <b>service</b>',
+            'attempts' => 0,
+            'will_retry' => false,
+            'check' => null,
+            'changes' => [
+                ['field' => 'opening_date', 'label' => 'Дата открытия (МСК)', 'before' => '2026-12-01', 'after' => '2027-01-21'],
+                ['field' => 'description_ru', 'label' => 'Описание RU', 'before' => "🔥 Сезон 16\nСтрока бизнеса", 'after' => "🔥 Сезон 17\nСтрока бизнеса"],
+            ],
+            'warnings' => [['code' => 'no_news_for_league', 'text' => 'Новости об этой лиге нет', 'detail' => null]],
+        ], $this->at($section, 'items', 0), 'Texts stay plain: control characters are removed, markup is not interpreted.');
+        self::assertSame(['Пропущен', false], [$this->at($section, 'items', 1, 'outcome_text'), $this->at($section, 'items', 1, 'will_retry')]);
+
+        $this->request('GET', '/api/v1/admin/content-collection/runs', token: $token);
+        self::assertSame([1, 30, [['code' => 'card_not_found', 'text' => 'Last Epoch: нет карточки лиги', 'detail' => null]]], [
+            $this->at($this->first(), 'changed'), $this->at($this->first(), 'sections', 0, 'received'), $this->at($this->first(), 'sections', 0, 'warnings'),
+        ]);
+
+        $this->request('GET', '/api/v1/admin/content-collection', token: $token);
+        self::assertSame([1, 30], [$this->at($this->data(), 'sections', 2, 'last_run', 'changed'), $this->at($this->data(), 'sections', 2, 'last_run', 'received')]);
+    }
+
+    public function testResultsOfRunsBeforeT166AreReadWithDefaults(): void
+    {
+        $token = $this->administratorToken();
+        $this->connection()->executeStatement("INSERT INTO content_collection_runs (started_at, finished_at, triggered_by, dry_run, status) VALUES ('2026-12-15 08:00:00', '2026-12-15 08:00:04', 'schedule', false, 'ok')");
+        $runId = (int) $this->connection()->lastInsertId();
+        $this->connection()->insert('content_collection_run_sections', [
+            'run_id' => $runId,
+            'position' => 1,
+            'code' => 'servers_cs2',
+            'name' => 'Серверы CS2',
+            'status' => 'ok',
+            'added' => 1,
+            'skipped' => 0,
+            'received' => 1,
+            'items' => '[{"outcome": "added", "reason": null, "reason_text": null, "title": "Old", "subtitle": null, "source_url": null, "entity": {"type": "server", "id": 5, "admin_path": "/admin/servers?id=5"}}]',
+        ]);
+
+        $this->request('GET', '/api/v1/admin/content-collection/runs/'.$runId, token: $token);
+
+        self::assertResponseIsSuccessful();
+        self::assertSame([0, null, []], [$this->at($this->data(), 'sections', 0, 'changed'), $this->at($this->data(), 'sections', 0, 'known'), $this->at($this->data(), 'sections', 0, 'warnings')]);
+        self::assertSame(['Добавлен', null, null, []], [
+            $this->at($this->data(), 'sections', 0, 'items', 0, 'outcome_text'),
+            $this->at($this->data(), 'sections', 0, 'items', 0, 'entity', 'site_paths'),
+            $this->at($this->data(), 'sections', 0, 'items', 0, 'attempts'),
+            $this->at($this->data(), 'sections', 0, 'items', 0, 'warnings'),
+        ]);
     }
 
     public function testRunningAndSkippedRunsOnTheScreen(): void

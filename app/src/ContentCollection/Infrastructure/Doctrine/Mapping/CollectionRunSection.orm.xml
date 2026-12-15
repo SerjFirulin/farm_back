@@ -26,11 +26,23 @@
         <field name="startedAt" column="started_at" type="datetime_immutable" nullable="true"/>
         <field name="finishedAt" column="finished_at" type="datetime_immutable" nullable="true"/>
         <field name="received" type="integer" nullable="true"/>
+        <field name="known" type="integer" nullable="true"/>
         <field name="added" type="integer"/>
+        <field name="changed" type="integer">
+            <options>
+                <option name="default">0</option>
+            </options>
+        </field>
         <field name="skipped" type="integer"/>
         <field name="items" type="json">
             <options>
                 <option name="jsonb">true</option>
+            </options>
+        </field>
+        <field name="warnings" type="json">
+            <options>
+                <option name="jsonb">true</option>
+                <option name="default">[]</option>
             </options>
         </field>
 

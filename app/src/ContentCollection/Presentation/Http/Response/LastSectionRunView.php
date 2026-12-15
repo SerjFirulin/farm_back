@@ -12,6 +12,9 @@ use App\ContentCollection\Domain\Model\SectionStatus;
  */
 final readonly class LastSectionRunView
 {
+    /**
+     * @param list<WarningView> $warnings
+     */
     public function __construct(
         public int $runId,
         public \DateTimeImmutable $startedAt,
@@ -20,7 +23,10 @@ final readonly class LastSectionRunView
         public ?string $reason,
         public ?string $reasonText,
         public int $added,
+        public int $changed,
         public int $skipped,
+        public ?int $received,
+        public array $warnings,
     ) {
     }
 
@@ -36,7 +42,10 @@ final readonly class LastSectionRunView
             $section->reason()?->code,
             $section->reason()?->text,
             $section->added(),
+            $section->changed(),
             $section->skipped(),
+            $section->received(),
+            WarningView::list($section->warnings()),
         );
     }
 }

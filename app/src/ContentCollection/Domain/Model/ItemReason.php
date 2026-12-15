@@ -9,6 +9,8 @@ namespace App\ContentCollection\Domain\Model;
  */
 final readonly class ItemReason
 {
+    public const string LIMIT = 'limit';
+
     public function __construct(
         public string $code,
         public string $text,
@@ -20,6 +22,6 @@ final readonly class ItemReason
 
     public static function limit(int $limit): self
     {
-        return new self('limit', \sprintf('Лимит за запуск (%d) исчерпан, запись будет рассмотрена в следующий запуск', $limit));
+        return new self(self::LIMIT, \sprintf('Лимит за запуск (%d) исчерпан, запись будет рассмотрена в следующий запуск', $limit));
     }
 }
