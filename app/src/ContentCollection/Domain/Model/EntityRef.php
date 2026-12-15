@@ -36,6 +36,14 @@ final readonly class EntityRef
     }
 
     /**
+     * A league card (a server) with the pages of its game on the site (T-166, contract, 3.3).
+     */
+    public static function leagueCard(int $id, string $gameSlug): self
+    {
+        return new self('server', $id, '/admin/servers?id='.$id, ['ru' => '/ru/games/'.$gameSlug, 'en' => '/en/games/'.$gameSlug]);
+    }
+
+    /**
      * A news with its pages on the site (T-166, contract, 3.3).
      */
     public static function news(int $id): self

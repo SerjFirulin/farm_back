@@ -10,6 +10,7 @@ use App\ContentCollection\Domain\AiCallRepository;
 use App\ContentCollection\Domain\Model\AiCall;
 use App\ContentCollection\Domain\Model\AiCallResult;
 use App\ContentCollection\Domain\Model\ItemReason;
+use App\ContentCollection\Domain\Model\SectionReason;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Clock\ClockInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -45,7 +46,7 @@ final readonly class ContentAi
      */
     public function obstacle(SectionContext $context, AiSettings $settings, int $plannedInRun = 0): ?ItemReason
     {
-        if (!$context->dryRun && $this->calls->hasStopInRun($context->runId)) {
+        if (!$context->dryRun && null !== $this->calls->findStopInRun($context->runId)) {
             return AiReasons::notCalled();
         }
 
@@ -100,6 +101,17 @@ final readonly class ContentAi
         }
 
         return AiOutcome::answer($exchange);
+    }
+
+    /**
+     * The failure of the service after which no more requests are sent in this run, also when another section met it;
+     * null when requests are not stopped.
+     */
+    public function stopOfRun(SectionContext $context): ?SectionReason
+    {
+        $result = $this->calls->findStopInRun($context->runId);
+
+        return null === $result ? null : AiReasons::serviceFailure($result);
     }
 
     /**

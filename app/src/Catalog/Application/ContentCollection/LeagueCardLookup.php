@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace App\Catalog\Application\ContentCollection;
 
 use App\Catalog\Domain\GameRepository;
+use App\Catalog\Domain\Model\Placement;
+use App\Catalog\Domain\Model\PlacementStatus;
 use App\Catalog\Domain\Model\ServerGroupDisplayMode;
 use App\Catalog\Domain\PlacementRepository;
 use App\Catalog\Domain\ServerGroupRepository;
 use App\Shared\Domain\Pagination\PageRequest;
+use Psr\Clock\ClockInterface;
 
 /**
  * Finds the league or season card of a game (T-166, document analyst, 4.1; CONTENT-RULES 3.4): the only server placed
@@ -27,6 +30,7 @@ final readonly class LeagueCardLookup
         private GameRepository $games,
         private ServerGroupRepository $groups,
         private PlacementRepository $placements,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -62,9 +66,12 @@ final readonly class LeagueCardLookup
         }
 
         $servers = [];
+        $now = $this->clock->now();
+        $placed = false;
 
         foreach ($this->placements->paginate(new PageRequest(1, PageRequest::MAX_PER_PAGE), null, $group->id(), null)->items as $placement) {
             $servers[$placement->server()->id()] = $placement->server();
+            $placed = $placed || self::isCurrent($placement, $now);
         }
 
         if (1 !== \count($servers)) {
@@ -75,10 +82,23 @@ final readonly class LeagueCardLookup
 
         return new LeagueCard(
             $server->id(),
+            $game->id(),
             $gameSlug,
             $server->openingDate()?->format('Y-m-d'),
             $server->openingTime()?->format('H:i'),
             $server->description(),
+            $server->isActive() && $group->isActive(),
+            $placed,
         );
+    }
+
+    /**
+     * The same condition as the public catalog (and app:season-card:update): an active placement within its terms.
+     */
+    private static function isCurrent(Placement $placement, \DateTimeImmutable $now): bool
+    {
+        return PlacementStatus::Active === $placement->status()
+            && $placement->terms()->startsAt <= $now
+            && $placement->terms()->expiresAt > $now;
     }
 }

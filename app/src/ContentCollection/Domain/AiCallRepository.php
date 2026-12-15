@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\ContentCollection\Domain;
 
 use App\ContentCollection\Domain\Model\AiCall;
+use App\ContentCollection\Domain\Model\AiCallResult;
 
 interface AiCallRepository
 {
@@ -15,7 +16,7 @@ interface AiCallRepository
     public function countSince(\DateTimeImmutable $time): int;
 
     /**
-     * Whether a request of the run ended in an error after which no more requests are sent.
+     * How the first request of the run that stopped the requests ended; null when no request of the run stopped them.
      */
-    public function hasStopInRun(int $runId): bool;
+    public function findStopInRun(int $runId): ?AiCallResult;
 }

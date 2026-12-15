@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\News\Application\ContentCollection;
 
+use App\Catalog\Application\ContentCollection\LeagueSigns;
 use App\ContentCollection\Application\Feed\FeedRecord;
 use App\ContentCollection\Application\Feed\SourceFeed;
 
@@ -25,7 +26,6 @@ final class NewsRecordFilter
     /** Only for Telegram: "работы окончены" is no news, an announcement of maintenance with a date is. */
     public const array TELEGRAM_STOP_WORDS = ['окончены', 'завершена'];
 
-    private const string LEAGUE_SIGNS = '/Season|League|Now Live|is Live|What You Need to Know|Full Release|(?<![\d.])\d+\.\d+\.0(?![\d.])/iu';
     private const string PATCH_SIGNS = '/Patch|Update|(?<![\d.])\d+\.\d+(?:\.\d+)?(?![\d.])/iu';
 
     public static function isStopListed(FeedRecord $record): bool
@@ -70,11 +70,9 @@ final class NewsRecordFilter
 
     private static function group(FeedRecord $record): int
     {
-        $title = $record->title ?? '';
-
         return match (true) {
-            1 === preg_match(self::LEAGUE_SIGNS, $title) => 0,
-            1 === preg_match(self::PATCH_SIGNS, $title) => 1,
+            LeagueSigns::inTitle($record) => 0,
+            1 === preg_match(self::PATCH_SIGNS, $record->title ?? '') => 1,
             default => 2,
         };
     }

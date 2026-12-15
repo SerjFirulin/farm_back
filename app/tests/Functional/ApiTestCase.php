@@ -25,7 +25,7 @@ abstract class ApiTestCase extends WebTestCase
                 news, news_likes, media_files, site_settings, cms_pages, cms_content_blocks, seo_entries,
                 feedback_messages, feedback_comments, admin_action_log, messenger_messages,
                 content_collection_runs, content_collection_run_sections, content_collection_switches,
-                content_collection_ai_calls, content_collection_processed_records RESTART IDENTITY CASCADE',
+                content_collection_ai_calls, content_collection_processed_records, content_collection_league_card_writes RESTART IDENTITY CASCADE',
         );
     }
 

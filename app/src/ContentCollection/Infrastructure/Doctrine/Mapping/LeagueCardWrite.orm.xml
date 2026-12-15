@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+    <entity name="App\ContentCollection\Domain\Model\LeagueCardWrite" table="content_collection_league_card_writes">
+        <unique-constraints>
+            <!-- Only the last write of the section per card (T-166, document analyst, 4.5). -->
+            <unique-constraint name="uniq_content_collection_league_card_writes_server" columns="server_id"/>
+        </unique-constraints>
+
+        <id name="id" type="integer">
+            <generator strategy="IDENTITY"/>
+        </id>
+
+        <field name="serverId" column="server_id" type="integer"/>
+        <field name="openingDate" column="opening_date" type="string" length="10"/>
+        <field name="openingTime" column="opening_time" type="string" length="5"/>
+        <field name="description" type="json" nullable="true">
+            <options>
+                <option name="jsonb">true</option>
+            </options>
+        </field>
+        <field name="writtenAt" column="written_at" type="datetime_immutable"/>
+    </entity>
+</doctrine-mapping>

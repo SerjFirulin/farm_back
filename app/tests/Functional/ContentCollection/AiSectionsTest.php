@@ -137,7 +137,7 @@ final class AiSectionsTest extends ContentCollectionTestCase implements FeedFetc
             'text' => 'Лента «Lineage 2 (Telegram)» не прочитана: Источник недоступен: нет ответа или истекло время ожидания',
             'detail' => 't.me request failed: timeout after 30 s.',
         ]], $this->at($run, 'sections', 0, 'warnings'));
-        self::assertSame(['ok', 3, []], [$this->at($run, 'sections', 1, 'status'), $this->at($run, 'sections', 1, 'received'), $this->at($run, 'sections', 1, 'warnings')]);
+        self::assertSame(['skipped', 'no_cards', null], [$this->at($run, 'sections', 1, 'status'), $this->at($run, 'sections', 1, 'reason'), $this->at($run, 'sections', 1, 'received')], 'The test catalog has no league card: leagues needs no feed.');
         self::assertSame(0, $this->aiRequests, 'A dry run never asks the AI service.');
     }
 
@@ -145,10 +145,13 @@ final class AiSectionsTest extends ContentCollectionTestCase implements FeedFetc
     {
         $this->environment(['CONTENT_AI_API_KEY' => self::KEY]);
         $this->switchOn('all', 'leagues');
-
-        foreach (['2694490', '2344520', '899770'] as $appId) {
-            $this->feedFailures['https://store.steampowered.com/feeds/news/app/'.$appId.'/'] = new FeedSourceException('store.steampowered.com answered with HTTP 503.', SectionReason::sourceHttpError());
-        }
+        $gameId = $this->createGame('poe2');
+        $this->admin('POST', '/api/v1/admin/server-groups', ['game_id' => $gameId, 'code' => 'poe2_new_league', 'title' => ['ru' => 'Лига'], 'display_mode' => 'cards']);
+        $groupId = $this->intAt($this->data(), 'id');
+        $this->admin('POST', '/api/v1/admin/servers', ['game_id' => $gameId, 'name' => 'Path of Exile 2', 'url' => 'https://pathofexile2.com']);
+        $this->admin('POST', '/api/v1/admin/placements', $this->placementBody($this->intAt($this->data(), 'id'), $groupId, ['starts_at' => '2026-12-01T00:00:00+00:00']));
+        self::assertResponseStatusCodeSame(201);
+        $this->feedFailures['https://store.steampowered.com/feeds/news/app/2694490/'] = new FeedSourceException('store.steampowered.com answered with HTTP 503.', SectionReason::sourceHttpError());
 
         $run = $this->collect(['--section' => ['leagues']]);
 
@@ -157,7 +160,8 @@ final class AiSectionsTest extends ContentCollectionTestCase implements FeedFetc
         ]);
         $warnings = $this->at($run, 'sections', 0, 'warnings');
         self::assertIsArray($warnings);
-        self::assertCount(3, $warnings);
+        self::assertSame(['card_not_found', 'card_not_found', 'feed_failed'], array_column($warnings, 'code'), 'Only the feed of the game with a card is read.');
+        self::assertSame(['https://store.steampowered.com/feeds/news/app/2694490/'], $this->feedRequests);
     }
 
     public function testTheKeyIsNeverShown(): void
