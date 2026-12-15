@@ -67,6 +67,11 @@ doctrine:
                 is_bundle: false
                 dir: '%kernel.project_dir%/src/Like/Infrastructure/Doctrine/Mapping'
                 prefix: 'App\Like\Domain\Model'
+            ContentCollection:
+                type: xml
+                is_bundle: false
+                dir: '%kernel.project_dir%/src/ContentCollection/Infrastructure/Doctrine/Mapping'
+                prefix: 'App\ContentCollection\Domain\Model'
 
 when@test:
     doctrine:

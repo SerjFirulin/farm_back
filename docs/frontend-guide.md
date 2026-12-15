@@ -532,8 +532,13 @@ HTML, который слишком дорого разбирать или ко�
 | Администраторы | `admins` | Administrator |
 | Пользователи | `users`, `POST users/{id}/block`, `/unblock` | Administrator |
 | Журнал действий | `action-log` | Administrator |
+| Сбор контента (T-165) | `content-collection`, `POST content-collection/enable`, `/disable`, `POST content-collection/sections/{code}/enable`, `/disable`, `content-collection/runs`, `content-collection/runs/{id}` | Administrator |
 
 Пункты меню для Editor скрывайте по `role` из `auth/me`; бэкенд всё равно ответит `403`.
+
+### Сбор контента (T-165)
+
+Разделы сбора, их названия (`name`) и тексты причин (`reason_text`) приходят из API: экран не хранит список разделов и не переводит коды причин. Статусы запуска, раздела и записи — закрытые наборы (`running`, `ok`, `partial`, `failed`, `skipped`, `abandoned`; `pending`, `running`, `ok`, `skipped`, `failed`, `disabled`; `added`, `skipped`). Даты — UTC, показывайте по Москве. Переключатели — `POST` без тела, ответ — состояние экрана целиком. `title`, `subtitle`, `source_url` и `detail` записей приходят из внешнего источника: выводите только как текст, ссылкой делайте только `http(s)`. `entity.admin_path` — путь экрана админки (для сервера `/admin/servers?id={id}`). Полное описание — документ `contract` тикета T-165.
 
 ### Картинки
 
