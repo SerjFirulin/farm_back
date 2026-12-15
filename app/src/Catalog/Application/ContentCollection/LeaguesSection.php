@@ -272,7 +272,9 @@ final readonly class LeaguesSection implements CollectionSection
                 $state->failure = $outcome->failure;
                 $state->failureDetail = $outcome->detail;
             } elseif (null === $state->failure && AiReasons::NOT_CALLED === $reason->code) {
-                $state->failure = $this->ai->stopOfRun($context);
+                $stop = $this->ai->stopOfRun($context);
+                $state->failure = $stop?->failure;
+                $state->failureDetail = $stop?->detail;
             }
 
             $state->dailyLimitReached = $state->dailyLimitReached || AiReasons::DAILY_LIMIT === $reason->code;

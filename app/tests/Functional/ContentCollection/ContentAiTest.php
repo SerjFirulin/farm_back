@@ -10,6 +10,7 @@ use App\ContentCollection\Application\Ai\AiSettings;
 use App\ContentCollection\Application\Ai\ContentAi;
 use App\ContentCollection\Application\Section\SectionContext;
 use App\ContentCollection\Domain\AiCallRepository;
+use App\ContentCollection\Domain\CollectionRunRepository;
 use App\ContentCollection\Domain\Model\AiCallResult;
 use App\ContentCollection\Infrastructure\Ai\AnthropicMessagesClient;
 use Monolog\Handler\TestHandler;
@@ -60,6 +61,10 @@ final class ContentAiTest extends ContentCollectionTestCase
         self::assertSame('AI service answered HTTP 401 (authentication_error): invalid x-api-key', $first->detail);
         self::assertSame(['ai_not_called', 'Не отправлена в ИИ-сервис: обращения в этом запуске прекращены после ошибки сервиса'], [$second->itemReason?->code, $second->itemReason?->text]);
         self::assertCount(1, $this->sent);
+
+        $stop = $this->ai()->stopOfRun($this->context(self::RUN));
+        self::assertSame(['ai_auth_failed', 'AI service answered HTTP 401 to a request of the section "news"; no more requests in this run.'], [$stop?->failure?->code, $stop?->detail], 'Without a record of the run the explanation comes from the request itself.');
+        self::assertNull($this->ai()->stopOfRun($this->context(self::RUN + 1)));
 
         $nextRun = $this->ai()->obstacle($this->context(self::RUN + 1), $this->settings());
         self::assertNull($nextRun, 'The next run asks again.');
@@ -216,6 +221,7 @@ final class ContentAiTest extends ContentCollectionTestCase
         return new ContentAi(
             new AnthropicMessagesClient($http),
             static::getContainer()->get(AiCallRepository::class),
+            static::getContainer()->get(CollectionRunRepository::class),
             $this->clock,
             new Logger('content_collection', [$this->log]),
         );

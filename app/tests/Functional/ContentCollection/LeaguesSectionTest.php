@@ -12,10 +12,14 @@ use App\ContentCollection\Application\Feed\FeedFetcher;
 use App\ContentCollection\Application\Feed\FeedSourceException;
 use App\ContentCollection\Domain\Model\AiCallResult;
 use App\ContentCollection\Domain\Model\SectionReason;
+use App\ContentCollection\Infrastructure\Ai\AnthropicMessagesClient;
 use App\Tests\Unit\ContentCollection\NewsAnswerCheckTest;
 use Doctrine\ORM\EntityManagerInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Component\Console\Tester\CommandTester;
+use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpClient\Response\MockResponse;
 
 /**
  * Section "leagues" (T-166, К2, К3.1, К5; document analyst, 4; contract, 2.4, 2.5, 3.3, 3.5, 5.3, 5.4): the league block
@@ -254,12 +258,65 @@ final class LeaguesSectionTest extends ContentCollectionTestCase implements Feed
 
         self::assertCount(1, $this->prompts);
         self::assertSame(['failed', 'ai_auth_failed', 'ИИ-сервис не принял ключ'], [$this->at($run, 'sections', 1, 'status'), $this->at($run, 'sections', 1, 'reason'), $this->at($run, 'sections', 1, 'reason_text')]);
+        self::assertSame(['AI service answered HTTP 401 (authentication_error): invalid x-api-key', 'AI service answered HTTP 401 (authentication_error): invalid x-api-key'], [
+            $this->at($run, 'sections', 0, 'detail'), $this->at($run, 'sections', 1, 'detail'),
+        ], 'The same explanation as the section "news" that met the error.');
         self::assertSame(['ai_not_called', true, 0], [$this->at($run, 'sections', 1, 'items', 0, 'reason'), $this->at($run, 'sections', 1, 'items', 0, 'will_retry'), $this->at($run, 'sections', 1, 'items', 0, 'attempts')]);
         self::assertSame([
             ['code' => 'card_inactive', 'text' => 'Diablo IV: карточка или её группа выключены администратором, карточка не меняется', 'detail' => null],
             ['code' => 'card_not_found', 'text' => 'Last Epoch: нет карточки лиги (группа вида «Карточки» с одной карточкой)', 'detail' => null],
         ], $this->warnings($run, 1));
         self::assertSame(['2026-12-12', '22:00:00'], [$this->cardRow($serverId)['opening_date'], $this->cardRow($serverId)['opening_time']]);
+    }
+
+    /**
+     * @return iterable<string, array{list<array{int, string, string}>, string, string}>
+     */
+    public static function serviceFailures(): iterable
+    {
+        yield 'rejected key' => [[[401, 'authentication_error', 'invalid x-api-key '.self::KEY]], 'ai_auth_failed', 'AI service answered HTTP 401 (authentication_error): invalid x-api-key ***'];
+        yield 'no money' => [[[402, 'billing_error', 'no credit left for '.self::KEY]], 'ai_billing', 'AI service answered HTTP 402 (billing_error): no credit left for ***'];
+        yield 'unknown model' => [[[404, 'not_found_error', 'model: claude-haiku-5-5']], 'ai_model_unavailable', 'AI service answered HTTP 404 (not_found_error): model: claude-haiku-5-5'];
+        yield 'overloaded twice' => [[[529, 'overloaded_error', 'Overloaded'], [529, 'overloaded_error', 'Overloaded, key '.self::KEY]], 'ai_unavailable', 'AI service answered HTTP 529 (overloaded_error): Overloaded, key ***'];
+    }
+
+    /**
+     * The service is answered by the real client over a replaced HTTP client: the explanation is cleaned of the key as in
+     * production. The section "leagues", stopped by the error the section "news" met, shows the same explanation (contract, 2.2).
+     *
+     * @param list<array{int, string, string}> $errors status, type and message of the answers of the service, in order
+     */
+    #[DataProvider('serviceFailures')]
+    public function testLeaguesStoppedByAnErrorInTheNewsShowTheSameExplanationWithoutTheKey(array $errors, string $reason, string $detail): void
+    {
+        $this->start();
+        $this->poe2Card();
+        $this->feeds[self::POE2] = self::rss(2694490, [[2601, 'Path of Exile 2: 0.5 Rise of the Abyssal League Announcement', self::text('The next league Rise of the Abyssal launches January 15, 2027 at 1:00 p.m. PST on PC and consoles.'), '2026-12-14T18:00:00+00:00']]);
+        $answers = array_map(static fn (array $error): MockResponse => new MockResponse(
+            json_encode(['type' => 'error', 'error' => ['type' => $error[1], 'message' => $error[2]]], \JSON_THROW_ON_ERROR),
+            ['http_code' => $error[0]],
+        ), $errors);
+        $http = new MockHttpClient(static function () use (&$answers): MockResponse {
+            return array_shift($answers) ?? throw new \LogicException('No answer of the service is prepared.');
+        });
+        static::getContainer()->set(AiTextClient::class, new AnthropicMessagesClient($http));
+
+        $run = $this->collect(['news', 'leagues']);
+        $this->request('GET', '/api/v1/admin/content-collection/runs/'.$this->intAt($run, 'id'), token: $this->administratorToken());
+        $details = (string) $this->client->getResponse()->getContent();
+
+        self::assertResponseIsSuccessful();
+        self::assertSame(\count($errors), $http->getRequestsCount(), 'The section "leagues" sends nothing.');
+        self::assertSame([['news', 'failed', $reason, $detail], ['leagues', 'failed', $reason, $detail]], array_map(
+            fn (int $section): array => [
+                $this->at($this->data(), 'sections', $section, 'code'), $this->at($this->data(), 'sections', $section, 'status'),
+                $this->at($this->data(), 'sections', $section, 'reason'), $this->at($this->data(), 'sections', $section, 'detail'),
+            ],
+            [0, 1],
+        ));
+        self::assertSame('ai_not_called', $this->at($this->data(), 'sections', 1, 'items', 0, 'reason'));
+        self::assertStringNotContainsString(self::KEY, $details);
+        self::assertStringNotContainsString(self::KEY, json_encode($run, \JSON_THROW_ON_ERROR));
     }
 
     public function testAnExpiredPlacementIsAWarningOfTheChange(): void

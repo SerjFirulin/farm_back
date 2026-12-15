@@ -6,7 +6,6 @@ namespace App\ContentCollection\Infrastructure\Doctrine;
 
 use App\ContentCollection\Domain\AiCallRepository;
 use App\ContentCollection\Domain\Model\AiCall;
-use App\ContentCollection\Domain\Model\AiCallResult;
 use App\Shared\Infrastructure\Doctrine\EntityWriter;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\EntityManagerInterface;
@@ -38,11 +37,9 @@ final readonly class DoctrineAiCallRepository implements AiCallRepository
         ));
     }
 
-    public function findStopInRun(int $runId): ?AiCallResult
+    public function findStopInRun(int $runId): ?AiCall
     {
-        $result = $this->entityManager->getConnection()->fetchOne('SELECT result FROM content_collection_ai_calls WHERE run_id = ? AND stops_calls ORDER BY id LIMIT 1', [$runId]);
-
-        return \is_string($result) ? AiCallResult::from($result) : null;
+        return $this->entityManager->getRepository(AiCall::class)->findOneBy(['runId' => $runId, 'stopsCalls' => true], ['id' => 'ASC']);
     }
 
     private static function count(mixed $value): int

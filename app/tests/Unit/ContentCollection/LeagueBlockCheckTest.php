@@ -127,6 +127,47 @@ final class LeagueBlockCheckTest extends TestCase
         self::assertFalse(self::description(self::ruDescription(), str_replace('Diablo IV Season 17', 'Diablo IV: the 17th season', self::enDescription()), $old), 'The English line names the league in the original.');
     }
 
+    /**
+     * Security, B1: the old link has no path, so a character the site keeps in the link (and the backend once did not)
+     * followed by "@host" would make the browser open another host. Links are found by the rule of the site (PlainText).
+     */
+    #[DataProvider('linksOfANewDescription')]
+    public function testALinkOfTheBusinessCannotBeTurnedIntoALinkToAnotherHost(string $link, bool $passes): void
+    {
+        $old = new LocalizedText(['ru' => self::OLD_RU, 'en' => "🔥 Diablo IV Season 16\nStarts on December 1.\nOfficial site: https://diablo4.blizzard.com"]);
+        $ru = str_replace('https://diablo4.blizzard.com', $link, self::ruDescription());
+
+        self::assertSame($passes, self::description($ru, self::enDescription(), $old));
+    }
+
+    /**
+     * @return iterable<string, array{string, bool}>
+     */
+    public static function linksOfANewDescription(): iterable
+    {
+        yield 'guillemet, then a user name' => ['https://diablo4.blizzard.com«@evil.ru', false];
+        yield 'closing guillemet, then a user name' => ['https://diablo4.blizzard.com»@evil.ru', false];
+        yield 'the old host as a user name' => ['https://diablo4.blizzard.com@evil.ru', false];
+        yield 'a user name before the old host' => ['https://evil.ru@diablo4.blizzard.com', false];
+        yield 'backslash, then a user name' => ['https://diablo4.blizzard.com\\@evil.ru', false];
+        yield 'backslash as a path' => ['https://diablo4.blizzard.com\\evil.ru', false];
+        yield 'a path of the old host' => ['https://diablo4.blizzard.com/evil', false];
+        yield 'a curly quote, then a user name' => ['https://diablo4.blizzard.com”@evil.ru', false];
+        yield 'an invisible space inside' => ["https://diablo4.blizzard.com\u{200B}@evil.ru", false];
+        yield 'a soft hyphen inside' => ["https://diablo4.blizzard.com\u{AD}@evil.ru", false];
+        yield 'a byte order mark inside' => ["https://diablo4.blizzard.com\u{FEFF}@evil.ru", false];
+        yield 'a filler letter inside' => ["https://diablo4.blizzard.com\u{3164}@evil.ru", false];
+        yield 'a percent-encoded at sign' => ['https://diablo4.blizzard.com%40evil.ru', false];
+        yield 'an upper-case scheme' => ['HTTPS://diablo4.blizzard.com', false];
+        // The site ends the link at a space of JavaScript ("\s"): the rest is text, not a link.
+        yield 'a no-break space ends the link' => ["https://diablo4.blizzard.com\u{A0}@evil.ru", true];
+        yield 'a line separator ends the link' => ["https://diablo4.blizzard.com\u{2028}@evil.ru", true];
+        // Punctuation after the link is not a part of it, on the site as here.
+        yield 'in guillemets' => ['«https://diablo4.blizzard.com»', true];
+        yield 'in brackets' => ['(https://diablo4.blizzard.com)', true];
+        yield 'at the end of a sentence' => ['https://diablo4.blizzard.com.', true];
+    }
+
     public function testTheLeagueOfTheCardIsNamedInTheFirstLineOfItsDescription(): void
     {
         $card = new LocalizedText(['ru' => "🔥 Лига Dawn of the Hunt\nСтарт 12 декабря", 'en' => "🔥 Dawn of the Hunt\nStarts on December 12"]);

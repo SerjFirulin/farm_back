@@ -7,10 +7,11 @@ namespace App\ContentCollection\Application\Ai;
 use App\ContentCollection\Application\CollectionSchedule;
 use App\ContentCollection\Application\Section\SectionContext;
 use App\ContentCollection\Domain\AiCallRepository;
+use App\ContentCollection\Domain\CollectionRunRepository;
 use App\ContentCollection\Domain\Model\AiCall;
 use App\ContentCollection\Domain\Model\AiCallResult;
+use App\ContentCollection\Domain\Model\CollectionRunSection;
 use App\ContentCollection\Domain\Model\ItemReason;
-use App\ContentCollection\Domain\Model\SectionReason;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Clock\ClockInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -35,6 +36,7 @@ final readonly class ContentAi
     public function __construct(
         private AiTextClient $client,
         private AiCallRepository $calls,
+        private CollectionRunRepository $runs,
         private ClockInterface $clock,
         #[Autowire(service: 'monolog.logger.content_collection')]
         private LoggerInterface $logger,
@@ -104,14 +106,26 @@ final readonly class ContentAi
     }
 
     /**
-     * The failure of the service after which no more requests are sent in this run, also when another section met it;
-     * null when requests are not stopped.
+     * The failure of the service after which no more requests are sent in this run, also when another section met it,
+     * with the same explanation (detail) as the section that met it (contract, 2.2); null when requests are not stopped.
      */
-    public function stopOfRun(SectionContext $context): ?SectionReason
+    public function stopOfRun(SectionContext $context): ?AiOutcome
     {
-        $result = $this->calls->findStopInRun($context->runId);
+        $stop = $this->calls->findStopInRun($context->runId);
 
-        return null === $result ? null : AiReasons::serviceFailure($result);
+        if (null === $stop) {
+            return null;
+        }
+
+        $failure = AiReasons::serviceFailure($stop->result());
+        $section = $this->stoppingSection($context->runId, $stop->section());
+        $detail = $failure->code === $section?->reason()?->code ? $section->detail() : null;
+
+        return AiOutcome::serviceFailed($stop->result(), $detail ?? \sprintf(
+            'AI service answered %s to a request of the section "%s"; no more requests in this run.',
+            null === $stop->httpStatus() ? 'with an error' : 'HTTP '.$stop->httpStatus(),
+            $stop->section(),
+        ));
     }
 
     /**
@@ -160,6 +174,20 @@ final readonly class ContentAi
         ]);
 
         return $exchange;
+    }
+
+    /**
+     * The record of the section of the run whose request stopped the requests; null when there is none.
+     */
+    private function stoppingSection(int $runId, string $code): ?CollectionRunSection
+    {
+        foreach ($this->runs->findById($runId)?->sections() ?? [] as $section) {
+            if ($section->code() === $code) {
+                return $section;
+            }
+        }
+
+        return null;
     }
 
     private function secondsLeft(SectionContext $context): int

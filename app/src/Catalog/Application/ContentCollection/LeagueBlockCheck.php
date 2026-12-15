@@ -75,7 +75,31 @@ final class LeagueBlockCheck
         9 => ['september|sept|sep', 'сентябр'], 10 => ['october|oct', 'октябр'], 11 => ['november|nov', 'ноябр'], 12 => ['december|dec', 'декабр'],
     ];
 
-    private const string LINK = '~(?:https?://|www\.|t\.me/)[^\s<>"\'«»]+|[\p{L}\p{N}._%+-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+~iu';
+    /**
+     * A web address as the site finds it in the description of a card (frontend, PlainText: /https?:\/\/[^\s<>"'`]+/gi):
+     * "\s" is spelled out as in JavaScript, the scheme is matched in ASCII only, as JavaScript does without the flag "u".
+     * The backend must see exactly the links the site makes clickable: otherwise a character the backend stops at and
+     * the site does not (security, B1: "https://site.com«@evil.ru") turns an old link into a link to another host.
+     */
+    private const string SITE_URL = '~[hH][tT][tT][pP][sS]?://[^\t\n\x{0B}\f\r \x{A0}\x{1680}\x{2000}-\x{200A}\x{2028}\x{2029}\x{202F}\x{205F}\x{3000}\x{FEFF}<>"\'`]+~u';
+
+    /** Characters at the end of a found address that the site leaves out of the link (PlainText, TRAILING). */
+    private const string SITE_URL_TRAILING = '.,;:!?…»”’';
+
+    /** Closing brackets the site leaves out of the link when they have no pair inside it (PlainText, PAIRS). */
+    private const array SITE_URL_PAIRS = [')' => '(', ']' => '[', '}' => '{'];
+
+    /** A link the site makes clickable has a host after the scheme (PlainText). */
+    private const string SITE_URL_HOST = '~^https?://[^/?#\s]+~iu';
+
+    /**
+     * Not allowed in a link of a new description: "@" separates a user name from the host, "\" is read by browsers as
+     * "/"; either can make a link look like an old one and lead elsewhere.
+     */
+    private const string SITE_URL_FORBIDDEN = '~[@\\\\]~';
+
+    /** Addresses the site does not make clickable but that are kept as the business wrote them: www., t.me/, e-mail. */
+    private const string OTHER_LINK = '~(?:www\.|t\.me/)[^\s<>"\'«»]+|[\p{L}\p{N}._%+-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+~iu';
 
     /**
      * The answer to "task: league": {"league": object|null, "note": string|null}.
@@ -174,13 +198,15 @@ final class LeagueBlockCheck
             $text = trim($block->cardDescription[$language]);
             $length = mb_strlen($text);
             $firstLine = self::firstLine($text);
+            [$links, $rest] = self::links($text);
 
             if ($length < self::DESCRIPTION_MIN_LENGTH || $length > self::DESCRIPTION_MAX_LENGTH
                 || !str_starts_with($firstLine, self::DESCRIPTION_MARK)
                 || !self::namesLeague($firstLine, $block->name, Locale::Ru === $locale)
                 || AnswerText::hasMarkup($text)
-                || self::links($text) !== self::links($oldDescription?->in($locale) ?? '')
-                || AnswerText::hasLink((string) preg_replace(self::LINK, ' ', $text))
+                || $links !== self::links($oldDescription?->in($locale) ?? '')[0]
+                || 1 === preg_match(self::SITE_URL_FORBIDDEN, implode(' ', self::siteUrls($text)[0]))
+                || AnswerText::hasLink($rest)
                 || AnswerText::copiesSource($text, $sourceText)) {
                 return false;
             }
@@ -320,15 +346,68 @@ final class LeagueBlockCheck
     }
 
     /**
-     * @return list<string> links and e-mail addresses of a text, without the punctuation after them, sorted, unique
+     * Links of a text: the web addresses exactly as the site makes them clickable, then www., t.me/ and e-mail addresses
+     * without the punctuation after them.
+     *
+     * @return array{list<string>, string} the links sorted and unique; the text without them, to look for other addresses
      */
     private static function links(string $text): array
     {
-        preg_match_all(self::LINK, $text, $matches);
-        $links = array_values(array_unique(array_map(static fn (string $link): string => rtrim($link, '.,;:!?)]'), $matches[0])));
+        [$links, $rest] = self::siteUrls($text);
+        preg_match_all(self::OTHER_LINK, $rest, $matches);
+        $links = array_values(array_unique([...$links, ...array_map(static fn (string $link): string => rtrim($link, '.,;:!?)]'), $matches[0])]));
         sort($links);
 
-        return $links;
+        return [$links, (string) preg_replace(self::OTHER_LINK, ' ', $rest)];
+    }
+
+    /**
+     * Web addresses the site makes clickable (frontend, PlainText::splitLinks), in the order of the text. A candidate
+     * without a host stays in the text: it is not a link on the site, and its "http" fails the description.
+     *
+     * @return array{list<string>, string} the addresses; the text with each of them replaced by a space
+     */
+    private static function siteUrls(string $text): array
+    {
+        preg_match_all(self::SITE_URL, $text, $matches, \PREG_OFFSET_CAPTURE);
+        $urls = [];
+        $rest = '';
+        $position = 0;
+
+        foreach ($matches[0] as [$candidate, $offset]) {
+            $url = self::trimSiteUrl($candidate);
+
+            if (1 !== preg_match(self::SITE_URL_HOST, $url)) {
+                continue;
+            }
+
+            $urls[] = $url;
+            $rest .= substr($text, $position, $offset - $position).' ';
+            $position = $offset + \strlen($url);
+        }
+
+        return [$urls, $rest.substr($text, $position)];
+    }
+
+    /**
+     * The end of a found address the site leaves out of the link: punctuation and a closing bracket without its pair
+     * inside the address (PlainText::trimUrl).
+     */
+    private static function trimSiteUrl(string $url): string
+    {
+        while ('' !== $url) {
+            $last = mb_substr($url, -1);
+            $open = self::SITE_URL_PAIRS[$last] ?? null;
+
+            if (!str_contains(self::SITE_URL_TRAILING, $last)
+                && (null === $open || substr_count($url, $last) <= substr_count($url, $open))) {
+                return $url;
+            }
+
+            $url = mb_substr($url, 0, -1);
+        }
+
+        return $url;
     }
 
     private static function firstLine(string $text): string
