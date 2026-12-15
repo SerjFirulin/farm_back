@@ -106,6 +106,33 @@ abstract class CatalogAdminTestCase extends ApiTestCase
         return array_values(array_map(static fn (mixed $violation): string => \is_array($violation) && \is_string($violation['field'] ?? null) ? $violation['field'] : '', $json['error']['violations']));
     }
 
+    /**
+     * Deprecations of the loose date parser of symfony/serializer raised while the requests run (T-144).
+     *
+     * @param callable(): void $requests
+     *
+     * @return list<string>
+     */
+    protected function looseDateParseDeprecations(callable $requests): array
+    {
+        $deprecations = [];
+        set_error_handler(static function (int $level, string $message) use (&$deprecations): bool {
+            if (str_contains($message, 'using the loose constructor is deprecated')) {
+                $deprecations[] = $message;
+            }
+
+            return true;
+        }, \E_USER_DEPRECATED);
+
+        try {
+            $requests();
+        } finally {
+            restore_error_handler();
+        }
+
+        return $deprecations;
+    }
+
     protected function createGame(string $slug = 'lineage-2'): int
     {
         $this->admin('POST', '/api/v1/admin/games', ['slug' => $slug, 'name' => ['ru' => 'Lineage 2', 'en' => 'Lineage 2']]);

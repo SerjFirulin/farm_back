@@ -13,6 +13,7 @@ use App\Shared\Presentation\Http\Request\LocalizedTextRequest;
 use App\Shared\Presentation\Http\Request\LongLocalizedTextRequest;
 use App\Shared\Presentation\Http\Serializer\ExistingDateDenormalizer;
 use Symfony\Component\Serializer\Attribute\Context;
+use Symfony\Component\Serializer\Normalizer\DateTimeNormalizer;
 use Symfony\Component\Validator\Constraints as Assert;
 
 final readonly class NewsRequest
@@ -37,7 +38,9 @@ final readonly class NewsRequest
          * A date that does not exist, such as 2026-02-31 or month 13, or a time zone offset with hours above 23
          * or minutes above 59, such as +25:00 or +03:60, gives 422 validation_failed (field published_at).
          */
-        #[Context(denormalizationContext: [ExistingDateDenormalizer::CONTEXT_KEY => true])]
+        // A null format opts in to the loose parser explicitly: the form sends milliseconds (.000Z), and a date
+        // without an offset is accepted as UTC. Without it Symfony 8.1 deprecates them and 9.0 rejects them (T-144).
+        #[Context(denormalizationContext: [ExistingDateDenormalizer::CONTEXT_KEY => true, DateTimeNormalizer::FORMAT_KEY => null])]
         public ?\DateTimeImmutable $publishedAt = null,
 
         #[Assert\PositiveOrZero]
