@@ -127,8 +127,7 @@ final class ContentCollectionApiTest extends ContentCollectionTestCase
     {
         $this->switchOn('all', 'servers_cs2');
         $this->administratorToken('cookie@example.com');
-        $this->request('POST', '/api/v1/admin/auth/session', ['email' => 'cookie@example.com', 'password' => 'admin-password'], headers: self::CSRF);
-        self::assertResponseStatusCodeSame(204);
+        $this->signInByCookie('cookie@example.com');
 
         $this->request('POST', '/api/v1/admin/content-collection/disable');
         self::assertResponseStatusCodeSame(403);
