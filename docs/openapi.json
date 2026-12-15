@@ -5699,12 +5699,14 @@
                         ]
                     },
                     "starts_at": {
-                        "title": "A date that does not exist, such as 2031-02-31 or month 13, or a time zone offset with hours above 23\nor minutes above 59, such as +25:00 or +03:60, gives 422 validation_failed (field starts_at).",
+                        "title": "Start of the placement.",
+                        "description": "Rejected with 422 validation_failed (field starts_at): a date that does not exist, such as 2031-02-31\nor month 13; a time zone offset that does not exist, with hours above 23 or minutes above 59, such as\n+25:00 or +03:60; a time zone offset with seconds, such as +03:00:00.",
                         "type": "string",
                         "format": "date-time"
                     },
                     "expires_at": {
-                        "title": "A date that does not exist, such as 2031-02-31 or month 13, or a time zone offset with hours above 23\nor minutes above 59, such as +25:00 or +03:60, gives 422 validation_failed (field expires_at).",
+                        "title": "End of the placement.",
+                        "description": "Rejected with 422 validation_failed (field expires_at): a date that does not exist, such as 2031-02-31\nor month 13; a time zone offset that does not exist, with hours above 23 or minutes above 59, such as\n+25:00 or +03:60; a time zone offset with seconds, such as +03:00:00.",
                         "type": "string",
                         "format": "date-time"
                     },
@@ -6273,7 +6275,7 @@
                     },
                     "published_at": {
                         "title": "For \"published\": empty means now, a future date schedules the publication.",
-                        "description": "A date that does not exist, such as 2026-02-31 or month 13, or a time zone offset with hours above 23\nor minutes above 59, such as +25:00 or +03:60, gives 422 validation_failed (field published_at).",
+                        "description": "Rejected with 422 validation_failed (field published_at): a date that does not exist, such as 2026-02-31\nor month 13; a time zone offset that does not exist, with hours above 23 or minutes above 59, such as\n+25:00 or +03:60; a time zone offset with seconds, such as +03:00:00.",
                         "type": "string",
                         "format": "date-time",
                         "nullable": true,

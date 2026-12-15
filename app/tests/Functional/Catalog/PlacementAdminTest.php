@@ -204,6 +204,44 @@ final class PlacementAdminTest extends CatalogAdminTestCase
     }
 
     /**
+     * T-151: a rejected date is reported as a date problem in the request language, not as a type of the value.
+     * An empty required date keeps the type text: the administration form shows its own hint for it.
+     */
+    public function testRejectedTermDateMessageNamesTheDate(): void
+    {
+        $terms = ['starts_at' => '2030-12-01T07:00:00+00:00', 'expires_at' => '2031-12-01T07:00:00+00:00'];
+        $this->admin('POST', '/api/v1/admin/placements', $this->placementBody($this->serverId, $this->groupId, $terms));
+        self::assertResponseStatusCodeSame(201);
+        $id = $this->intAt($this->data(), 'id');
+        $popular = $this->createGroup($this->gameId, 'popular');
+        $messages = [
+            'ru' => 'Укажите существующую дату и время в формате ISO 8601.',
+            'en' => 'Enter an existing date and time in ISO 8601 format.',
+        ];
+        $dates = ['2031-02-31T07:00:00+00:00', '2031-06-01T10:00:00+25:00', '2031-06-01T10:00:00+03:60', '2031-06-01T10:00:00+03:00:00'];
+
+        foreach ([['POST', '/api/v1/admin/placements', $popular], ['PUT', '/api/v1/admin/placements/'.$id, $this->groupId]] as [$method, $uri, $groupId]) {
+            foreach (['starts_at', 'expires_at'] as $field) {
+                foreach ($messages as $language => $message) {
+                    foreach ($dates as $date) {
+                        $body = $this->placementBody($this->serverId, $groupId, [$field => $date] + $terms);
+                        $this->request($method, $uri, $body, $this->adminToken, ['Accept-Language' => $language]);
+                        self::assertResponseStatusCodeSame(422, $method.' '.$field.' '.$date);
+                        self::assertSame('validation_failed', $this->errorCode());
+                        self::assertSame([[$field, $message]], $this->violationMessages(), $method.' '.$language.' '.$date);
+                    }
+                }
+
+                $this->request($method, $uri, $this->placementBody($this->serverId, $groupId, [$field => null] + $terms), $this->adminToken, ['Accept-Language' => 'ru']);
+                self::assertResponseStatusCodeSame(422);
+                [[$nullField, $nullMessage]] = $this->violationMessages();
+                self::assertSame($field, $nullField);
+                self::assertStringStartsWith('Тип значения должен быть ', $nullMessage, 'The form replaces this text with its own hint.');
+            }
+        }
+    }
+
+    /**
      * T-149: dates that exist are accepted as before, including a leap day and a time zone offset.
      */
     public function testAcceptsExistingTermDatesAsBefore(): void

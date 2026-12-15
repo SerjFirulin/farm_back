@@ -35,8 +35,9 @@ final readonly class NewsRequest
         /**
          * For "published": empty means now, a future date schedules the publication.
          *
-         * A date that does not exist, such as 2026-02-31 or month 13, or a time zone offset with hours above 23
-         * or minutes above 59, such as +25:00 or +03:60, gives 422 validation_failed (field published_at).
+         * Rejected with 422 validation_failed (field published_at): a date that does not exist, such as 2026-02-31
+         * or month 13; a time zone offset that does not exist, with hours above 23 or minutes above 59, such as
+         * +25:00 or +03:60; a time zone offset with seconds, such as +03:00:00.
          */
         // A null format opts in to the loose parser explicitly: the form sends milliseconds (.000Z), and a date
         // without an offset is accepted as UTC. Without it Symfony 8.1 deprecates them and 9.0 rejects them (T-144).

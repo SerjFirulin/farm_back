@@ -17,12 +17,16 @@ use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
  * the date by the whole value. A numeric offset with seconds (+03:00:60, +03:00:00, +030000) is rejected too:
  * it is outside the RFC 3339 grammar ±hh:mm, and PHP adds the seconds to the offset silently (T-147).
  * Enabled per property: #[Context(denormalizationContext: [ExistingDateDenormalizer::CONTEXT_KEY => true])].
+ * A rejected date is reported with the expected type EXPECTED_TYPE, so the API error names the date problem
+ * instead of the type of the value (T-151, see ApiExceptionSubscriber).
  */
 final class ExistingDateDenormalizer implements DenormalizerInterface, DenormalizerAwareInterface
 {
     use DenormalizerAwareTrait;
 
     public const string CONTEXT_KEY = 'app_existing_date';
+
+    public const string EXPECTED_TYPE = 'existing ISO 8601 date-time';
 
     /** Name of a time zone given as a numeric offset (+04:00), not as Z, an abbreviation or a region. */
     private const string NUMERIC_TIME_ZONE_PATTERN = '/^[+-]\d/';
@@ -145,7 +149,7 @@ final class ExistingDateDenormalizer implements DenormalizerInterface, Denormali
         return NotNormalizableValueException::createForUnexpectedDataType(
             \sprintf($message, \is_string($data) ? $data : ''),
             $data,
-            ['string'],
+            [self::EXPECTED_TYPE],
             \is_string($path) ? $path : null,
             true,
         );

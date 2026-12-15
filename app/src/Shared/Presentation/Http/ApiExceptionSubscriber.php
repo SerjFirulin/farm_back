@@ -7,6 +7,7 @@ namespace App\Shared\Presentation\Http;
 use App\Shared\Application\Exception\NotFound;
 use App\Shared\Domain\Exception\DomainConflict;
 use App\Shared\Domain\Exception\DomainRuleViolation;
+use App\Shared\Presentation\Http\Serializer\ExistingDateDenormalizer;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
@@ -15,8 +16,10 @@ use Symfony\Component\HttpKernel\Event\ExceptionEvent;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Symfony\Component\HttpKernel\KernelEvents;
 use Symfony\Component\Serializer\NameConverter\NameConverterInterface;
+use Symfony\Component\Validator\ConstraintViolationInterface;
 use Symfony\Component\Validator\ConstraintViolationListInterface;
 use Symfony\Component\Validator\Exception\ValidationFailedException;
+use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
  * Converts every exception raised under /api into the ApiErrorResponse contract.
@@ -46,10 +49,14 @@ final readonly class ApiExceptionSubscriber
         'password_too_simple',
     ];
 
+    /** Template Symfony gives a value the serializer could not read into the expected type. */
+    private const string UNEXPECTED_TYPE_TEMPLATE = 'This value should be of type {{ type }}.';
+
     public function __construct(
         private LoggerInterface $logger,
         #[Autowire(service: 'serializer.name_converter.camel_case_to_snake_case')]
         private NameConverterInterface $nameConverter,
+        private TranslatorInterface $translator,
     ) {
     }
 
@@ -126,7 +133,7 @@ final readonly class ApiExceptionSubscriber
         foreach ($violations as $violation) {
             $item = [
                 'field' => $this->apiFieldPath($violation->getPropertyPath()),
-                'message' => (string) $violation->getMessage(),
+                'message' => $this->violationMessage($violation),
             ];
             $code = $violation->getCode();
 
@@ -138,6 +145,22 @@ final readonly class ApiExceptionSubscriber
         }
 
         return $result;
+    }
+
+    /**
+     * A date rejected by ExistingDateDenormalizer comes as a type mismatch; the API names the date problem instead.
+     * Other type mismatches, including an empty required date (null), keep the Symfony text.
+     */
+    private function violationMessage(ConstraintViolationInterface $violation): string
+    {
+        $isRejectedDate = self::UNEXPECTED_TYPE_TEMPLATE === $violation->getMessageTemplate()
+            && ExistingDateDenormalizer::EXPECTED_TYPE === ($violation->getParameters()['{{ type }}'] ?? null);
+
+        if ($isRejectedDate) {
+            return $this->translator->trans('date.not_existing', domain: 'validators');
+        }
+
+        return (string) $violation->getMessage();
     }
 
     /**
