@@ -48,6 +48,9 @@ FROM base AS php
 # php.ini-production: display_errors off, error logging to stderr.
 RUN cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
 COPY docker/prod/php.ini "$PHP_INI_DIR/conf.d/zz-app.ini"
+# php-fpm only, the same file as in the dev image: functions that web requests must not have (T-155).
+# The CLI (scheduler) does not read it.
+COPY docker/php/fpm-pool.conf /usr/local/etc/php-fpm.d/zz-app.conf
 
 ENV APP_ENV=prod \
     APP_DEBUG=0
