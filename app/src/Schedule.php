@@ -7,6 +7,9 @@ namespace App;
 use App\Admin\Presentation\Scheduler\RemoveExpiredAdminSignInFailuresMessage;
 use App\Admin\Presentation\Scheduler\RemoveExpiredAdminTokensMessage;
 use App\Catalog\Presentation\Scheduler\ExpireEndedPlacementsMessage;
+use App\ContentCollection\Application\CollectionSchedule;
+use App\ContentCollection\Presentation\Scheduler\CollectContentMessage;
+use App\ContentCollection\Presentation\Scheduler\RemoveExpiredCollectionRunsMessage;
 use App\User\Presentation\Scheduler\RemoveExpiredUserTokensMessage;
 use Symfony\Component\Scheduler\Attribute\AsSchedule;
 use Symfony\Component\Scheduler\RecurringMessage;
@@ -36,6 +39,9 @@ final readonly class Schedule implements ScheduleProviderInterface
                 RecurringMessage::every('1 hour', new RemoveExpiredUserTokensMessage()),
                 RecurringMessage::every('1 hour', new RemoveExpiredAdminTokensMessage()),
                 RecurringMessage::every('1 day', new RemoveExpiredAdminSignInFailuresMessage()),
+                // 00:00, 06:00, 12:00 and 18:00 Moscow time (T-165).
+                RecurringMessage::every(CollectionSchedule::PERIOD, new CollectContentMessage(), CollectionSchedule::firstRun()),
+                RecurringMessage::every('1 day', new RemoveExpiredCollectionRunsMessage()),
             );
     }
 }

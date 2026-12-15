@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+    <entity name="App\ContentCollection\Domain\Model\CollectionRun" table="content_collection_runs">
+        <indexes>
+            <!-- Newest first in the admin list; removal of runs older than the retention period. -->
+            <index name="idx_content_collection_runs_started_at" columns="started_at"/>
+        </indexes>
+
+        <unique-constraints>
+            <!-- At most one running run. The predicate is written in the form PostgreSQL normalizes it to,
+                 otherwise schema comparison reports a permanent difference. -->
+            <unique-constraint name="uniq_content_collection_runs_running" columns="status">
+                <options>
+                    <option name="where">((status)::text = 'running'::text)</option>
+                </options>
+            </unique-constraint>
+        </unique-constraints>
+
+        <id name="id" type="integer">
+            <generator strategy="IDENTITY"/>
+        </id>
+
+        <field name="startedAt" column="started_at" type="datetime_immutable"/>
+        <field name="finishedAt" column="finished_at" type="datetime_immutable" nullable="true"/>
+        <field name="trigger" column="triggered_by" type="string" length="16" enum-type="App\ContentCollection\Domain\Model\RunTrigger"/>
+        <field name="dryRun" column="dry_run" type="boolean"/>
+        <field name="status" type="string" length="16" enum-type="App\ContentCollection\Domain\Model\RunStatus"/>
+        <field name="reason" type="string" length="32" nullable="true" enum-type="App\ContentCollection\Domain\Model\RunReason"/>
+        <field name="blockingRunId" column="blocking_run_id" type="integer" nullable="true"/>
+
+        <one-to-many field="sections" target-entity="App\ContentCollection\Domain\Model\CollectionRunSection" mapped-by="run" fetch="EAGER">
+            <cascade>
+                <cascade-persist/>
+            </cascade>
+            <order-by>
+                <order-by-field name="position" direction="ASC"/>
+            </order-by>
+        </one-to-many>
+    </entity>
+</doctrine-mapping>

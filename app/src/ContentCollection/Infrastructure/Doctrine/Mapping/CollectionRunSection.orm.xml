@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+    <entity name="App\ContentCollection\Domain\Model\CollectionRunSection" table="content_collection_run_sections">
+        <indexes>
+            <!-- Last executed run of a section on the admin screen. -->
+            <index name="idx_content_collection_run_sections_code" columns="code"/>
+        </indexes>
+
+        <unique-constraints>
+            <unique-constraint name="uniq_content_collection_run_sections_run_code" columns="run_id,code"/>
+        </unique-constraints>
+
+        <id name="id" type="integer">
+            <generator strategy="IDENTITY"/>
+        </id>
+
+        <field name="position" type="smallint"/>
+        <field name="code" type="string" length="32"/>
+        <field name="name" type="string" length="255"/>
+        <field name="status" type="string" length="16" enum-type="App\ContentCollection\Domain\Model\SectionStatus"/>
+        <field name="reasonCode" column="reason_code" type="string" length="64" nullable="true"/>
+        <field name="reasonText" column="reason_text" type="string" length="255" nullable="true"/>
+        <field name="detail" type="string" length="500" nullable="true"/>
+        <field name="startedAt" column="started_at" type="datetime_immutable" nullable="true"/>
+        <field name="finishedAt" column="finished_at" type="datetime_immutable" nullable="true"/>
+        <field name="received" type="integer" nullable="true"/>
+        <field name="added" type="integer"/>
+        <field name="skipped" type="integer"/>
+        <field name="items" type="json">
+            <options>
+                <option name="jsonb">true</option>
+            </options>
+        </field>
+
+        <many-to-one field="run" target-entity="App\ContentCollection\Domain\Model\CollectionRun" inversed-by="sections">
+            <join-column name="run_id" referenced-column-name="id" nullable="false" on-delete="CASCADE"/>
+        </many-to-one>
+    </entity>
+</doctrine-mapping>

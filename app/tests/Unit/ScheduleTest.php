@@ -7,6 +7,8 @@ namespace App\Tests\Unit;
 use App\Admin\Presentation\Scheduler\RemoveExpiredAdminSignInFailuresMessage;
 use App\Admin\Presentation\Scheduler\RemoveExpiredAdminTokensMessage;
 use App\Catalog\Presentation\Scheduler\ExpireEndedPlacementsMessage;
+use App\ContentCollection\Presentation\Scheduler\CollectContentMessage;
+use App\ContentCollection\Presentation\Scheduler\RemoveExpiredCollectionRunsMessage;
 use App\Schedule;
 use App\User\Presentation\Scheduler\RemoveExpiredUserTokensMessage;
 use PHPUnit\Framework\TestCase;
@@ -32,6 +34,8 @@ final class ScheduleTest extends TestCase
             RemoveExpiredUserTokensMessage::class => 'every 1 hour',
             RemoveExpiredAdminTokensMessage::class => 'every 1 hour',
             RemoveExpiredAdminSignInFailuresMessage::class => 'every 1 day',
+            CollectContentMessage::class => 'every 6 hours',
+            RemoveExpiredCollectionRunsMessage::class => 'every 1 day',
         ], $messages);
     }
 }

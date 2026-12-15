@@ -3141,6 +3141,367 @@
                 }
             }
         },
+        "/api/v1/admin/content-collection": {
+            "get": {
+                "tags": [
+                    "Admin: Content collection"
+                ],
+                "summary": "The general switch, the schedule and every section with its switch, last and next run.",
+                "operationId": "get_app_contentcollection_presentation_http_admin_contentcollectionadmin_show",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/CollectionStateView"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "AdminToken": []
+                    },
+                    {
+                        "AdminSession": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/admin/content-collection/enable": {
+            "post": {
+                "tags": [
+                    "Admin: Content collection"
+                ],
+                "summary": "Turns the whole collection on. Applies from the next run.",
+                "operationId": "post_app_contentcollection_presentation_http_admin_contentcollectionadmin_enable",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/CollectionStateView"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "AdminToken": []
+                    },
+                    {
+                        "AdminSession": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/admin/content-collection/disable": {
+            "post": {
+                "tags": [
+                    "Admin: Content collection"
+                ],
+                "summary": "Turns the whole collection off; section switches are kept. Applies from the next run.",
+                "operationId": "post_app_contentcollection_presentation_http_admin_contentcollectionadmin_disable",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/CollectionStateView"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "AdminToken": []
+                    },
+                    {
+                        "AdminSession": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/admin/content-collection/sections/{code}/enable": {
+            "post": {
+                "tags": [
+                    "Admin: Content collection"
+                ],
+                "summary": "Turns a section on. 404 for an unknown section.",
+                "operationId": "post_app_contentcollection_presentation_http_admin_contentcollectionadmin_enablesection",
+                "parameters": [
+                    {
+                        "name": "code",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "[a-z0-9_]{1,32}"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/CollectionStateView"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "AdminToken": []
+                    },
+                    {
+                        "AdminSession": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/admin/content-collection/sections/{code}/disable": {
+            "post": {
+                "tags": [
+                    "Admin: Content collection"
+                ],
+                "summary": "Turns a section off. 404 for an unknown section.",
+                "operationId": "post_app_contentcollection_presentation_http_admin_contentcollectionadmin_disablesection",
+                "parameters": [
+                    {
+                        "name": "code",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "[a-z0-9_]{1,32}"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/CollectionStateView"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "AdminToken": []
+                    },
+                    {
+                        "AdminSession": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/admin/content-collection/runs": {
+            "get": {
+                "tags": [
+                    "Admin: Content collection"
+                ],
+                "summary": "Run results, newest first.",
+                "operationId": "get_app_contentcollection_presentation_http_admin_contentcollectionadmin_runs",
+                "parameters": [
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "default": 1,
+                            "maximum": 100000,
+                            "minimum": 0,
+                            "exclusiveMinimum": true
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "default": 20,
+                            "maximum": 100,
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "nullable": true,
+                            "default": null,
+                            "enum": [
+                                "running",
+                                "ok",
+                                "partial",
+                                "failed",
+                                "skipped",
+                                "abandoned"
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "required": [
+                                        "data",
+                                        "meta"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/RunView"
+                                            }
+                                        },
+                                        "meta": {
+                                            "required": [
+                                                "page",
+                                                "per_page",
+                                                "total"
+                                            ],
+                                            "properties": {
+                                                "page": {
+                                                    "type": "integer",
+                                                    "example": 1
+                                                },
+                                                "per_page": {
+                                                    "type": "integer",
+                                                    "example": 20
+                                                },
+                                                "total": {
+                                                    "type": "integer",
+                                                    "example": 135
+                                                }
+                                            },
+                                            "type": "object"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "AdminToken": []
+                    },
+                    {
+                        "AdminSession": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/admin/content-collection/runs/{id}": {
+            "get": {
+                "tags": [
+                    "Admin: Content collection"
+                ],
+                "summary": "One run with its sections and every source record they considered.",
+                "operationId": "get_app_contentcollection_presentation_http_admin_contentcollectionadmin_run",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "\\d+"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/RunDetailsView"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "AdminToken": []
+                    },
+                    {
+                        "AdminSession": []
+                    }
+                ]
+            }
+        },
         "/api/v1/admin/feedback": {
             "get": {
                 "tags": [
@@ -6119,6 +6480,24 @@
                 },
                 "type": "object"
             },
+            "RunListQuery": {
+                "properties": {
+                    "status": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null,
+                        "enum": [
+                            "running",
+                            "ok",
+                            "partial",
+                            "failed",
+                            "skipped",
+                            "abandoned"
+                        ]
+                    }
+                },
+                "type": "object"
+            },
             "FeedbackListQuery": {
                 "properties": {
                     "status": {
@@ -7873,6 +8252,514 @@
                 },
                 "type": "object"
             },
+            "ScheduleView": {
+                "required": [
+                    "times",
+                    "timezone"
+                ],
+                "properties": {
+                    "times": {
+                        "title": "HH:MM in the timezone",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "timezone": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "RunTrigger": {
+                "type": "string",
+                "enum": [
+                    "schedule",
+                    "manual"
+                ]
+            },
+            "RunningRunView": {
+                "required": [
+                    "id",
+                    "started_at",
+                    "trigger",
+                    "dry_run"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "started_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "trigger": {
+                        "$ref": "#/components/schemas/RunTrigger"
+                    },
+                    "dry_run": {
+                        "type": "boolean"
+                    }
+                },
+                "type": "object"
+            },
+            "SectionStatus": {
+                "type": "string",
+                "enum": [
+                    "pending",
+                    "running",
+                    "ok",
+                    "skipped",
+                    "failed",
+                    "disabled"
+                ]
+            },
+            "LastSectionRunView": {
+                "required": [
+                    "run_id",
+                    "started_at",
+                    "status",
+                    "added",
+                    "skipped"
+                ],
+                "properties": {
+                    "run_id": {
+                        "type": "integer"
+                    },
+                    "started_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "finished_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                    },
+                    "status": {
+                        "$ref": "#/components/schemas/SectionStatus"
+                    },
+                    "reason": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "reason_text": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "added": {
+                        "type": "integer"
+                    },
+                    "skipped": {
+                        "type": "integer"
+                    }
+                },
+                "type": "object"
+            },
+            "SectionStateView": {
+                "required": [
+                    "code",
+                    "name",
+                    "source",
+                    "position",
+                    "enabled"
+                ],
+                "properties": {
+                    "code": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "source": {
+                        "type": "string"
+                    },
+                    "position": {
+                        "type": "integer"
+                    },
+                    "enabled": {
+                        "type": "boolean"
+                    },
+                    "limit_per_run": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "next_run_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                    },
+                    "last_run": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/LastSectionRunView"
+                            },
+                            {
+                                "type": "object",
+                                "nullable": true,
+                                "enum": [
+                                    null
+                                ]
+                            }
+                        ]
+                    }
+                },
+                "type": "object"
+            },
+            "CollectionStateView": {
+                "required": [
+                    "enabled",
+                    "schedule",
+                    "sections"
+                ],
+                "properties": {
+                    "enabled": {
+                        "type": "boolean"
+                    },
+                    "schedule": {
+                        "$ref": "#/components/schemas/ScheduleView"
+                    },
+                    "next_run_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                    },
+                    "running_run": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/RunningRunView"
+                            },
+                            {
+                                "type": "object",
+                                "nullable": true,
+                                "enum": [
+                                    null
+                                ]
+                            }
+                        ]
+                    },
+                    "sections": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/SectionStateView"
+                        }
+                    }
+                },
+                "type": "object"
+            },
+            "RunStatus": {
+                "type": "string",
+                "enum": [
+                    "running",
+                    "ok",
+                    "partial",
+                    "failed",
+                    "skipped",
+                    "abandoned"
+                ]
+            },
+            "SectionSummaryView": {
+                "required": [
+                    "code",
+                    "name",
+                    "status",
+                    "added",
+                    "skipped"
+                ],
+                "properties": {
+                    "code": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "status": {
+                        "$ref": "#/components/schemas/SectionStatus"
+                    },
+                    "reason": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "reason_text": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "added": {
+                        "type": "integer"
+                    },
+                    "skipped": {
+                        "type": "integer"
+                    }
+                },
+                "type": "object"
+            },
+            "RunView": {
+                "required": [
+                    "id",
+                    "started_at",
+                    "trigger",
+                    "dry_run",
+                    "status",
+                    "added",
+                    "skipped",
+                    "sections"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "started_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "finished_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                    },
+                    "duration_seconds": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "trigger": {
+                        "$ref": "#/components/schemas/RunTrigger"
+                    },
+                    "dry_run": {
+                        "type": "boolean"
+                    },
+                    "status": {
+                        "$ref": "#/components/schemas/RunStatus"
+                    },
+                    "reason": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "reason_text": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "blocking_run_id": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "added": {
+                        "type": "integer"
+                    },
+                    "skipped": {
+                        "type": "integer"
+                    },
+                    "sections": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/SectionSummaryView"
+                        }
+                    }
+                },
+                "type": "object"
+            },
+            "ItemOutcome": {
+                "type": "string",
+                "enum": [
+                    "added",
+                    "skipped"
+                ]
+            },
+            "EntityView": {
+                "required": [
+                    "type",
+                    "id",
+                    "admin_path"
+                ],
+                "properties": {
+                    "type": {
+                        "type": "string"
+                    },
+                    "id": {
+                        "type": "integer"
+                    },
+                    "admin_path": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "ItemView": {
+                "required": [
+                    "outcome"
+                ],
+                "properties": {
+                    "outcome": {
+                        "$ref": "#/components/schemas/ItemOutcome"
+                    },
+                    "reason": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "reason_text": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "title": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "subtitle": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "source_url": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "entity": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/EntityView"
+                            },
+                            {
+                                "type": "object",
+                                "nullable": true,
+                                "enum": [
+                                    null
+                                ]
+                            }
+                        ]
+                    }
+                },
+                "type": "object"
+            },
+            "SectionDetailsView": {
+                "required": [
+                    "code",
+                    "name",
+                    "status",
+                    "added",
+                    "skipped",
+                    "skipped_by_reason",
+                    "items"
+                ],
+                "properties": {
+                    "code": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "status": {
+                        "$ref": "#/components/schemas/SectionStatus"
+                    },
+                    "reason": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "reason_text": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "detail": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "started_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                    },
+                    "finished_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                    },
+                    "received": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "added": {
+                        "type": "integer"
+                    },
+                    "skipped": {
+                        "type": "integer"
+                    },
+                    "skipped_by_reason": {
+                        "type": "object",
+                        "example": {
+                            "already_in_catalog": 96
+                        },
+                        "additionalProperties": {
+                            "type": "integer"
+                        }
+                    },
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ItemView"
+                        }
+                    }
+                },
+                "type": "object"
+            },
+            "RunDetailsView": {
+                "required": [
+                    "id",
+                    "started_at",
+                    "trigger",
+                    "dry_run",
+                    "status",
+                    "added",
+                    "skipped",
+                    "sections"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "started_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "finished_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                    },
+                    "duration_seconds": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "trigger": {
+                        "$ref": "#/components/schemas/RunTrigger"
+                    },
+                    "dry_run": {
+                        "type": "boolean"
+                    },
+                    "status": {
+                        "$ref": "#/components/schemas/RunStatus"
+                    },
+                    "reason": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "reason_text": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "blocking_run_id": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "added": {
+                        "type": "integer"
+                    },
+                    "skipped": {
+                        "type": "integer"
+                    },
+                    "sections": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/SectionDetailsView"
+                        }
+                    }
+                },
+                "type": "object"
+            },
             "FeedbackStatus": {
                 "type": "string",
                 "enum": [
@@ -8820,6 +9707,9 @@
             "name": "CMS"
         },
         {
+            "name": "Admin: Content collection"
+        },
+        {
             "name": "Admin: Feedback"
         },
         {
@@ -8854,4 +9744,3 @@
         }
     ]
 }
-

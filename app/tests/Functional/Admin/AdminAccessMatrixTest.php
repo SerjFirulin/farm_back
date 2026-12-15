@@ -26,6 +26,7 @@ final class AdminAccessMatrixTest extends CatalogAdminTestCase
         '/api/v1/admin/settings',
         '/api/v1/admin/cache/clear',
         '/api/v1/admin/action-log',
+        '/api/v1/admin/content-collection',
     ];
 
     /** Prefixes of sections open to editors. */
