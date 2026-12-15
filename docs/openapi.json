@@ -8302,6 +8302,105 @@
                 },
                 "type": "object"
             },
+            "AiStateView": {
+                "required": [
+                    "provider",
+                    "model",
+                    "key_configured",
+                    "endpoint",
+                    "config_valid",
+                    "calls_per_run",
+                    "calls_per_day",
+                    "max_output_tokens",
+                    "calls_today"
+                ],
+                "properties": {
+                    "provider": {
+                        "type": "string",
+                        "example": "anthropic"
+                    },
+                    "model": {
+                        "type": "string",
+                        "example": "claude-haiku-5-5"
+                    },
+                    "key_configured": {
+                        "type": "boolean"
+                    },
+                    "endpoint": {
+                        "description": "\"custom\" \u2014 the address of the service is replaced (stand)",
+                        "type": "string",
+                        "enum": [
+                            "default",
+                            "custom"
+                        ]
+                    },
+                    "config_valid": {
+                        "type": "boolean"
+                    },
+                    "calls_per_run": {
+                        "type": "integer"
+                    },
+                    "calls_per_day": {
+                        "type": "integer"
+                    },
+                    "max_output_tokens": {
+                        "type": "integer"
+                    },
+                    "calls_today": {
+                        "description": "Requests to the service since 00:00 Moscow time, both sections; dry runs send none",
+                        "type": "integer"
+                    }
+                },
+                "type": "object"
+            },
+            "SectionPauseView": {
+                "required": [
+                    "reason",
+                    "reason_text",
+                    "since"
+                ],
+                "properties": {
+                    "reason": {
+                        "type": "string"
+                    },
+                    "reason_text": {
+                        "type": "string"
+                    },
+                    "since": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "run_id": {
+                        "type": "integer",
+                        "nullable": true
+                    }
+                },
+                "type": "object"
+            },
+            "SectionNoticeView": {
+                "required": [
+                    "reason",
+                    "reason_text"
+                ],
+                "properties": {
+                    "reason": {
+                        "type": "string",
+                        "enum": [
+                            "ai_key_missing",
+                            "ai_config_invalid"
+                        ]
+                    },
+                    "reason_text": {
+                        "type": "string"
+                    },
+                    "detail": {
+                        "description": "Names of the wrong variables and their rules, never their values",
+                        "type": "string",
+                        "nullable": true
+                    }
+                },
+                "type": "object"
+            },
             "SectionStatus": {
                 "type": "string",
                 "enum": [
@@ -8313,13 +8412,34 @@
                     "disabled"
                 ]
             },
+            "WarningView": {
+                "required": [
+                    "code",
+                    "text"
+                ],
+                "properties": {
+                    "code": {
+                        "type": "string"
+                    },
+                    "text": {
+                        "type": "string"
+                    },
+                    "detail": {
+                        "type": "string",
+                        "nullable": true
+                    }
+                },
+                "type": "object"
+            },
             "LastSectionRunView": {
                 "required": [
                     "run_id",
                     "started_at",
                     "status",
                     "added",
-                    "skipped"
+                    "changed",
+                    "skipped",
+                    "warnings"
                 ],
                 "properties": {
                     "run_id": {
@@ -8348,8 +8468,21 @@
                     "added": {
                         "type": "integer"
                     },
+                    "changed": {
+                        "type": "integer"
+                    },
                     "skipped": {
                         "type": "integer"
+                    },
+                    "received": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "warnings": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/WarningView"
+                        }
                     }
                 },
                 "type": "object"
@@ -8387,6 +8520,34 @@
                         "format": "date-time",
                         "nullable": true
                     },
+                    "paused": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/SectionPauseView"
+                            },
+                            {
+                                "type": "object",
+                                "nullable": true,
+                                "enum": [
+                                    null
+                                ]
+                            }
+                        ]
+                    },
+                    "notice": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/SectionNoticeView"
+                            },
+                            {
+                                "type": "object",
+                                "nullable": true,
+                                "enum": [
+                                    null
+                                ]
+                            }
+                        ]
+                    },
                     "last_run": {
                         "oneOf": [
                             {
@@ -8408,6 +8569,7 @@
                 "required": [
                     "enabled",
                     "schedule",
+                    "ai",
                     "sections"
                 ],
                 "properties": {
@@ -8436,6 +8598,9 @@
                             }
                         ]
                     },
+                    "ai": {
+                        "$ref": "#/components/schemas/AiStateView"
+                    },
                     "sections": {
                         "type": "array",
                         "items": {
@@ -8462,7 +8627,9 @@
                     "name",
                     "status",
                     "added",
-                    "skipped"
+                    "changed",
+                    "skipped",
+                    "warnings"
                 ],
                 "properties": {
                     "code": {
@@ -8485,8 +8652,21 @@
                     "added": {
                         "type": "integer"
                     },
+                    "changed": {
+                        "type": "integer"
+                    },
                     "skipped": {
                         "type": "integer"
+                    },
+                    "received": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "warnings": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/WarningView"
+                        }
                     }
                 },
                 "type": "object"
@@ -8499,6 +8679,7 @@
                     "dry_run",
                     "status",
                     "added",
+                    "changed",
                     "skipped",
                     "sections"
                 ],
@@ -8543,6 +8724,9 @@
                     "added": {
                         "type": "integer"
                     },
+                    "changed": {
+                        "type": "integer"
+                    },
                     "skipped": {
                         "type": "integer"
                     },
@@ -8559,8 +8743,26 @@
                 "type": "string",
                 "enum": [
                     "added",
+                    "changed",
                     "skipped"
                 ]
+            },
+            "SitePathsView": {
+                "required": [
+                    "ru",
+                    "en"
+                ],
+                "properties": {
+                    "ru": {
+                        "type": "string",
+                        "example": "/ru/news/131"
+                    },
+                    "en": {
+                        "type": "string",
+                        "example": "/en/news/131"
+                    }
+                },
+                "type": "object"
             },
             "EntityView": {
                 "required": [
@@ -8577,17 +8779,66 @@
                     },
                     "admin_path": {
                         "type": "string"
+                    },
+                    "site_paths": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/SitePathsView"
+                            },
+                            {
+                                "type": "object",
+                                "nullable": true,
+                                "enum": [
+                                    null
+                                ]
+                            }
+                        ]
+                    }
+                },
+                "type": "object"
+            },
+            "ItemChangeView": {
+                "required": [
+                    "field",
+                    "label"
+                ],
+                "properties": {
+                    "field": {
+                        "type": "string",
+                        "enum": [
+                            "opening_date",
+                            "opening_time",
+                            "description_ru",
+                            "description_en"
+                        ]
+                    },
+                    "label": {
+                        "type": "string"
+                    },
+                    "before": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "after": {
+                        "type": "string",
+                        "nullable": true
                     }
                 },
                 "type": "object"
             },
             "ItemView": {
                 "required": [
-                    "outcome"
+                    "outcome",
+                    "outcome_text",
+                    "warnings"
                 ],
                 "properties": {
                     "outcome": {
                         "$ref": "#/components/schemas/ItemOutcome"
+                    },
+                    "outcome_text": {
+                        "description": "Label of the outcome, for example \"\u041e\u043f\u0443\u0431\u043b\u0438\u043a\u043e\u0432\u0430\u043d\u0430\", \"\u0418\u0437\u043c\u0435\u043d\u0435\u043d\u0430\", \"\u041f\u0440\u043e\u043f\u0443\u0449\u0435\u043d\u0430\"; the tone is taken by \"outcome\"",
+                        "type": "string"
                     },
                     "reason": {
                         "type": "string",
@@ -8609,6 +8860,12 @@
                         "type": "string",
                         "nullable": true
                     },
+                    "source_published_at": {
+                        "description": "Publication time at the source",
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                    },
                     "entity": {
                         "oneOf": [
                             {
@@ -8622,6 +8879,39 @@
                                 ]
                             }
                         ]
+                    },
+                    "note": {
+                        "description": "Explanation of the AI service: plain text only",
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "attempts": {
+                        "description": "Requests to the AI service about this record, previous runs included (0\u20132)",
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "will_retry": {
+                        "description": "Whether a skipped record will be considered again",
+                        "type": "boolean",
+                        "nullable": true
+                    },
+                    "check": {
+                        "description": "Code of the failed check with \"ai_invalid_answer\"",
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "changes": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ItemChangeView"
+                        },
+                        "nullable": true
+                    },
+                    "warnings": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/WarningView"
+                        }
                     }
                 },
                 "type": "object"
@@ -8632,8 +8922,10 @@
                     "name",
                     "status",
                     "added",
+                    "changed",
                     "skipped",
                     "skipped_by_reason",
+                    "warnings",
                     "items"
                 ],
                 "properties": {
@@ -8672,7 +8964,15 @@
                         "type": "integer",
                         "nullable": true
                     },
+                    "known": {
+                        "description": "Records within the window already handled for good earlier: not listed in the items; null for sections without the journal",
+                        "type": "integer",
+                        "nullable": true
+                    },
                     "added": {
+                        "type": "integer"
+                    },
+                    "changed": {
                         "type": "integer"
                     },
                     "skipped": {
@@ -8685,6 +8985,12 @@
                         },
                         "additionalProperties": {
                             "type": "integer"
+                        }
+                    },
+                    "warnings": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/WarningView"
                         }
                     },
                     "items": {
@@ -8704,6 +9010,7 @@
                     "dry_run",
                     "status",
                     "added",
+                    "changed",
                     "skipped",
                     "sections"
                 ],
@@ -8746,6 +9053,9 @@
                         "nullable": true
                     },
                     "added": {
+                        "type": "integer"
+                    },
+                    "changed": {
                         "type": "integer"
                     },
                     "skipped": {

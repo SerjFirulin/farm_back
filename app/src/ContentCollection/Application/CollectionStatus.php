@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\ContentCollection\Application;
 
+use App\ContentCollection\Application\Ai\AiSettingsProvider;
+use App\ContentCollection\Application\Ai\AiState;
+use App\ContentCollection\Application\Ai\ContentAi;
 use App\ContentCollection\Application\Section\CollectionSection;
 use App\ContentCollection\Application\Section\CollectionSections;
 use App\ContentCollection\Domain\CollectionRunRepository;
@@ -23,6 +26,8 @@ final readonly class CollectionStatus
         private CollectionSections $sections,
         private CollectionSwitches $switches,
         private CollectionRunRepository $runs,
+        private AiSettingsProvider $aiSettings,
+        private ContentAi $ai,
         private ClockInterface $clock,
     ) {
     }
@@ -43,6 +48,7 @@ final readonly class CollectionStatus
             $enabled,
             $nextRunAt,
             $running,
+            AiState::of($this->aiSettings->settings(), $this->ai->callsToday()),
             array_map(function (CollectionSection $section) use ($nextRunAt): SectionState {
                 $sectionEnabled = $this->switches->isSectionEnabled($section->code());
 
@@ -51,6 +57,8 @@ final readonly class CollectionStatus
                     $sectionEnabled,
                     $sectionEnabled ? $nextRunAt : null,
                     $this->runs->findLastExecutedSection($section->code()),
+                    $this->switches->pausedSection($section->code()),
+                    $section->notice(),
                 );
             }, $this->sections->all()),
         );

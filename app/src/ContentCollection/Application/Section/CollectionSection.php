@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\ContentCollection\Application\Section;
 
+use App\ContentCollection\Domain\Model\SectionNotice;
 use App\ContentCollection\Domain\Model\SectionResult;
 use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
 
@@ -43,6 +44,12 @@ interface CollectionSection
      * At most this many new records per run; null when the section has no limit.
      */
     public function limitPerRun(): ?int;
+
+    /**
+     * What keeps the section from working, known without a run (no key, wrong settings); null when nothing does.
+     * Shown on the admin screen; must not send requests.
+     */
+    public function notice(): ?SectionNotice;
 
     public function collect(SectionContext $context): SectionResult;
 }

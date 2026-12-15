@@ -6,6 +6,7 @@ namespace App\Tests\Support;
 
 use App\ContentCollection\Application\Section\CollectionSection;
 use App\ContentCollection\Application\Section\SectionContext;
+use App\ContentCollection\Domain\Model\SectionNotice;
 use App\ContentCollection\Domain\Model\SectionResult;
 
 /**
@@ -47,6 +48,11 @@ final class ScriptedCollectionSection implements CollectionSection
     }
 
     public function limitPerRun(): ?int
+    {
+        return null;
+    }
+
+    public function notice(): ?SectionNotice
     {
         return null;
     }

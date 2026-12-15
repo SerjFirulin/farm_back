@@ -25,6 +25,19 @@ parameters:
     # Manual SEO of the Lineage 2 game page replaced by app:import:seo-pages (T-122).
     app.game_page_seo_file: '%kernel.project_dir%/data/seo/lineage-2-game-page.json'
 
+    # Sections "news" and "leagues" of content collection (T-166, contract, 6.1). The environment sets only what differs:
+    # an empty value is the default of AiSettings, an empty key is "no key" (the sections are skipped with ai_key_missing).
+    # Values are checked when a section runs, so a wrong one stops only these sections, not the containers.
+    env(CONTENT_AI_API_KEY): ''
+    env(CONTENT_AI_MODEL): ''
+    env(CONTENT_AI_BASE_URL): ''
+    env(CONTENT_AI_MAX_OUTPUT_TOKENS): ''
+    env(CONTENT_AI_CALLS_PER_RUN): ''
+    env(CONTENT_AI_CALLS_PER_DAY): ''
+    env(CONTENT_NEWS_PER_RUN): ''
+    env(CONTENT_NEWS_PER_GAME_DAY): ''
+    env(CONTENT_SOURCES_STUB_URL): ''
+
 when@test:
     parameters:
         app.media_directory: '%kernel.project_dir%/var/test/uploads'

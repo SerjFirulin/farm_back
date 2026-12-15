@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\News\Infrastructure\Doctrine;
 
+use App\Catalog\Domain\Model\Game;
 use App\News\Domain\Model\News;
 use App\News\Domain\Model\NewsStatus;
 use App\News\Domain\NewsRepository;
@@ -11,6 +12,7 @@ use App\Shared\Domain\Pagination\Page;
 use App\Shared\Domain\Pagination\PageRequest;
 use App\Shared\Infrastructure\Doctrine\EntityWriter;
 use App\Shared\Infrastructure\Doctrine\QueryPaginator;
+use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\EntityManagerInterface;
 
 final readonly class DoctrineNewsRepository implements NewsRepository
@@ -39,6 +41,24 @@ final readonly class DoctrineNewsRepository implements NewsRepository
     public function findByImportKey(string $importKey): ?News
     {
         return $this->entityManager->getRepository(News::class)->findOneBy(['importKey' => $importKey]);
+    }
+
+    public function findRecentOfGame(Game $game, \DateTimeImmutable $since, int $limit): array
+    {
+        /** @var list<News> $news */
+        $news = $this->entityManager->createQueryBuilder()
+            ->select('n')
+            ->from(News::class, 'n')
+            ->where('n.game = :game')
+            ->andWhere('n.publishedAt >= :since OR (n.publishedAt IS NULL AND n.createdAt >= :since)')
+            ->orderBy('n.id', 'DESC')
+            ->setParameter('game', $game)
+            ->setParameter('since', $since, Types::DATETIME_IMMUTABLE)
+            ->setMaxResults($limit)
+            ->getQuery()
+            ->getResult();
+
+        return $news;
     }
 
     public function paginate(PageRequest $request, ?NewsStatus $status): Page

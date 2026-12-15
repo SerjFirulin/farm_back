@@ -27,8 +27,12 @@ final class ContentCollectionCommandTest extends ContentCollectionTestCase
             $this->connection()->fetchAllNumeric('SELECT triggered_by, status, dry_run FROM content_collection_runs'),
         );
         self::assertSame(
-            [['servers_cs2', 'Серверы CS2', 'failed', 'catalog_not_ready', 'Game "cs2" does not exist in the catalog.']],
-            $this->connection()->fetchAllNumeric('SELECT code, name, status, reason_code, detail FROM content_collection_run_sections'),
+            [
+                ['servers_cs2', 'Серверы CS2', 'failed', 'catalog_not_ready', 'Game "cs2" does not exist in the catalog.'],
+                ['news', 'Новости', 'disabled', 'section_disabled', null],
+                ['leagues', 'Карточки лиг и сезонов', 'disabled', 'section_disabled', null],
+            ],
+            $this->connection()->fetchAllNumeric('SELECT code, name, status, reason_code, detail FROM content_collection_run_sections ORDER BY position'),
         );
     }
 

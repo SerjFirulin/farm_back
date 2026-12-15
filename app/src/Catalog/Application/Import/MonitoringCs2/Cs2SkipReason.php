@@ -11,6 +11,7 @@ enum Cs2SkipReason: string
     case AlreadyInCatalogSourceId = 'already_in_catalog_source_id';
     case DuplicateInSource = 'duplicate_in_source';
     case Limit = 'limit';
+    case NewModeLimit = 'new_mode_limit';
 
     public function description(): string
     {
@@ -20,6 +21,7 @@ enum Cs2SkipReason: string
             self::AlreadyInCatalogSourceId => 'a server of the game links to this source page already (its address may have changed)',
             self::DuplicateInSource => 'the address or the source page repeats in the answer',
             self::Limit => 'the limit of new servers per run is reached',
+            self::NewModeLimit => 'the limit of new options of the field "mode" per run is reached',
         };
     }
 }

@@ -64,12 +64,20 @@ final class Cs2ServersSectionTest extends CatalogAdminTestCase
         $serverId = $this->serverId(1);
         self::assertSame([
             'outcome' => 'added',
+            'outcome_text' => 'Добавлен',
             'reason' => null,
             'reason_text' => null,
             'title' => 'Server 1',
             'subtitle' => '91.211.0.1:27015',
             'source_url' => 'https://monitoringcs2.com/server/00000000-0000-4000-8000-000000000001',
-            'entity' => ['type' => 'server', 'id' => $serverId, 'admin_path' => '/admin/servers?id='.$serverId],
+            'source_published_at' => null,
+            'entity' => ['type' => 'server', 'id' => $serverId, 'admin_path' => '/admin/servers?id='.$serverId, 'site_paths' => null],
+            'note' => null,
+            'attempts' => null,
+            'will_retry' => null,
+            'check' => null,
+            'changes' => null,
+            'warnings' => [],
         ], $items[0]);
         self::assertSame(['limit', 'Лимит за запуск (5) исчерпан, запись будет рассмотрена в следующий запуск', 'Server 6', null], [$items[5]['reason'], $items[5]['reason_text'], $items[5]['title'], $items[5]['entity']]);
 
@@ -130,6 +138,53 @@ final class Cs2ServersSectionTest extends CatalogAdminTestCase
             array_map(fn (array $item): array => [$item['reason'], $this->at($item, 'entity', 'id')], $items),
         );
         self::assertSame('Уже в каталоге: сервер с той же ссылкой на карточку источника (адрес мог смениться)', $items[1]['reason_text']);
+    }
+
+    public function testAtMostTwoNewModesPerRunAndTheRestComesLater(): void
+    {
+        $this->body = $this->servers([
+            $this->server(1, ['mode' => 'Qmode One']),
+            $this->server(2, ['mode' => 'Qmode One+Qmode Two']),
+            $this->server(3, ['mode' => 'Qmode Three']),
+            $this->server(4, ['mode' => 'PUBLIC+Qmode Two']),
+        ]);
+
+        $run = $this->collect();
+
+        self::assertSame([3, 1], [$run['added'], $run['skipped']]);
+        $skipped = $this->items($this->section($run))[2];
+        self::assertSame(
+            ['new_mode_limit', 'Лимит новых вариантов фильтра «Режим» за запуск (2) исчерпан, сервер будет рассмотрен в следующий запуск', true, 'Server 3'],
+            [$skipped['reason'], $skipped['reason_text'], $skipped['will_retry'], $skipped['title']],
+        );
+        self::assertSame(['qmodeone', 'qmodetwo'], $this->newModeOptions());
+
+        $second = $this->collect();
+
+        self::assertSame(1, $second['added'], 'The server comes with the next run.');
+        self::assertSame(['qmodeone', 'qmodethree', 'qmodetwo'], $this->newModeOptions());
+    }
+
+    public function testManualImportHasNoLimitOfNewModes(): void
+    {
+        $this->body = $this->servers([$this->server(1, ['mode' => 'Qmode One+Qmode Two+Qmode Three'])]);
+        $container = static::getContainer();
+        $container->set(Cs2ServerListFetcher::class, new class($this) implements Cs2ServerListFetcher {
+            public function __construct(private readonly Cs2ServersSectionTest $test)
+            {
+            }
+
+            public function fetch(int $limit): string
+            {
+                return $this->test->answer($limit);
+            }
+        });
+
+        $tester = new CommandTester((new Application($this->client->getKernel()))->find('app:import:monitoringcs2'));
+        $tester->execute(['--execute' => true]);
+
+        self::assertSame(0, $tester->getStatusCode(), $tester->getDisplay());
+        self::assertSame(['qmodeone', 'qmodethree', 'qmodetwo'], $this->newModeOptions());
     }
 
     public function testDuplicatesWithinTheAnswerAreSkipped(): void
@@ -255,6 +310,7 @@ final class Cs2ServersSectionTest extends CatalogAdminTestCase
 
         self::assertSame([true, 2], [$run['dry_run'], $run['added']]);
         self::assertSame([null, null], array_column($this->items($this->section($run)), 'entity'));
+        self::assertSame(['Был бы добавлен', 'Был бы добавлен'], array_column($this->items($this->section($run)), 'outcome_text'));
         self::assertSame(0, $this->rows('servers'));
         self::assertSame(0, $this->rows('placements'));
     }
@@ -356,6 +412,26 @@ final class Cs2ServersSectionTest extends CatalogAdminTestCase
             'servers' => $this->connection()->fetchAllAssociative('SELECT * FROM servers ORDER BY id'),
             'placements' => $this->connection()->fetchAllAssociative('SELECT * FROM placements ORDER BY id'),
         ];
+    }
+
+    /**
+     * @return list<string> options of the field "mode" added by the test (their values start with "qmode"), sorted
+     */
+    private function newModeOptions(): array
+    {
+        $values = $this->connection()->fetchFirstColumn(
+            "SELECT o->>'value' FROM attribute_templates t, jsonb_array_elements(t.fields::jsonb) f, jsonb_array_elements(f->'options') o
+                WHERE t.name = 'CS2: сервер' AND f->>'key' = 'mode' AND o->>'value' LIKE 'qmode%' ORDER BY 1",
+        );
+
+        $options = [];
+
+        foreach ($values as $value) {
+            self::assertIsString($value);
+            $options[] = $value;
+        }
+
+        return $options;
     }
 
     private function rows(string $table, string $where = 'true'): int

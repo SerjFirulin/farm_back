@@ -6,6 +6,7 @@ namespace App\ContentCollection\Presentation\Cli;
 
 use App\ContentCollection\Application\ContentCollector;
 use App\ContentCollection\Domain\Model\CollectionRun;
+use App\ContentCollection\Domain\Model\ItemChange;
 use App\ContentCollection\Domain\Model\RunStatus;
 use App\ContentCollection\Domain\Model\RunTrigger;
 use App\ContentCollection\Presentation\Http\Response\RunDetailsView;
@@ -78,12 +79,13 @@ final class CollectContentCommand extends Command
     private function printRun(SymfonyStyle $io, CollectionRun $run): void
     {
         $io->writeln(\sprintf(
-            'Run %d%s: %s%s. Added %d, skipped %d.',
+            'Run %d%s: %s%s. Added %d, changed %d, skipped %d.',
             $run->id(),
             $run->isDryRun() ? ' (dry run, nothing written)' : '',
             $run->status()->value,
             null === $run->reason() ? '' : ' — '.$run->reason()->text($run->blockingRunId()),
             $run->added(),
+            $run->changed(),
             $run->skipped(),
         ));
 
@@ -94,15 +96,37 @@ final class CollectContentCommand extends Command
                 $io->writeln($section->reason()->text.(null === $section->detail() ? '' : ' ('.$section->detail().')'));
             }
 
+            foreach ($section->warnings() as $warning) {
+                $io->writeln('Warning: '.$warning->text.(null === $warning->detail ? '' : ' ('.$warning->detail.')'));
+            }
+
             $rows = [];
 
             foreach ($section->items() as $item) {
-                $rows[] = [$item->outcome->value, $item->reason->code ?? '', $item->title ?? '', $item->subtitle ?? '', null === $item->entity ? '' : $item->entity->type.' #'.$item->entity->id];
+                $rows[] = [
+                    $item->outcome->value,
+                    $item->reason->code ?? '',
+                    $item->title ?? '',
+                    $item->subtitle ?? '',
+                    null === $item->entity ? '' : $item->entity->type.' #'.$item->entity->id,
+                    implode('; ', array_map(static fn (ItemChange $change): string => \sprintf('%s: %s → %s', $change->field, self::short($change->before), self::short($change->after)), $item->changes ?? [])),
+                ];
             }
 
             if ([] !== $rows) {
-                $io->table(['Outcome', 'Reason', 'Title', 'Subtitle', 'Record'], $rows);
+                $io->table(['Outcome', 'Reason', 'Title', 'Subtitle', 'Record', 'Changes'], $rows);
             }
         }
+    }
+
+    private static function short(?string $value): string
+    {
+        if (null === $value) {
+            return '—';
+        }
+
+        $line = (string) preg_replace('/\s+/u', ' ', $value);
+
+        return mb_strlen($line) > 40 ? mb_substr($line, 0, 39).'…' : $line;
     }
 }

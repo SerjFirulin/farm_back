@@ -11,6 +11,8 @@ namespace App\ContentCollection\Domain\Model;
  */
 final readonly class SectionReason
 {
+    public const string FLOOD_SUSPECTED = 'flood_suspected';
+
     public function __construct(
         public string $code,
         public string $text,
@@ -68,5 +70,13 @@ final readonly class SectionReason
     public static function internalError(): self
     {
         return new self('internal_error', 'Внутренняя ошибка раздела, подробности в журнале сервера');
+    }
+
+    /**
+     * The section switched itself off: its limit per run was reached in several runs in a row (T-166, Р2).
+     */
+    public static function floodSuspected(): self
+    {
+        return new self(self::FLOOD_SUSPECTED, '3 запуска подряд исчерпан лимит: похоже на заливку. Раздел выключен, проверьте добавленное и включите');
     }
 }

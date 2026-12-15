@@ -30,6 +30,21 @@ x-php-env: &php-env
   # Fixed: the cookies must never be issued without Secure on a production site.
   AUTH_COOKIE_SECURE: "1"
   SYMFONY_TRUSTED_PROXIES: ${FRONTEND_IP:-172.30.0.10}
+  # Content collection with the AI service (T-166, docs/deploy.md 6.3). Optional: an empty value means the default of
+  # the application; without the key the sections "news" and "leagues" are skipped with the reason "no AI key".
+  # The key is a secret: it lives only in .env.prod. A change takes effect after php and scheduler are recreated.
+  CONTENT_AI_API_KEY: ${CONTENT_AI_API_KEY:-}
+  CONTENT_AI_MODEL: ${CONTENT_AI_MODEL:-}
+  CONTENT_AI_MAX_OUTPUT_TOKENS: ${CONTENT_AI_MAX_OUTPUT_TOKENS:-}
+  CONTENT_AI_CALLS_PER_RUN: ${CONTENT_AI_CALLS_PER_RUN:-}
+  CONTENT_AI_CALLS_PER_DAY: ${CONTENT_AI_CALLS_PER_DAY:-}
+  CONTENT_NEWS_PER_RUN: ${CONTENT_NEWS_PER_RUN:-}
+  CONTENT_NEWS_PER_GAME_DAY: ${CONTENT_NEWS_PER_GAME_DAY:-}
+  # Fixed empty and not configurable in .env.prod: the address of the AI service is always the default
+  # (https://api.anthropic.com) and the feeds are always the real ones. Other values are stubs of the QA stand;
+  # with APP_ENV=prod the code refuses them as well (sections "news" and "leagues" fail with ai_config_invalid).
+  CONTENT_AI_BASE_URL: ""
+  CONTENT_SOURCES_STUB_URL: ""
 
 services:
   php:

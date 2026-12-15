@@ -42,14 +42,14 @@ class CollectionRun
     }
 
     /**
-     * @param list<array{code: string, name: string, enabled: bool}> $sections in the order of execution
+     * @param list<array{code: string, name: string, enabled: bool, disabled_reason?: SectionReason}> $sections in the order of execution
      */
     public static function start(RunTrigger $trigger, bool $dryRun, \DateTimeImmutable $now, array $sections): self
     {
         $run = new self($now, $trigger, $dryRun);
 
         foreach ($sections as $position => $section) {
-            $run->sections->add(new CollectionRunSection($run, $position + 1, $section['code'], $section['name'], $section['enabled']));
+            $run->sections->add(new CollectionRunSection($run, $position + 1, $section['code'], $section['name'], $section['enabled'], $section['disabled_reason'] ?? null));
         }
 
         return $run;
@@ -182,6 +182,11 @@ class CollectionRun
     public function added(): int
     {
         return array_sum(array_map(static fn (CollectionRunSection $section): int => $section->added(), $this->sections->toArray()));
+    }
+
+    public function changed(): int
+    {
+        return array_sum(array_map(static fn (CollectionRunSection $section): int => $section->changed(), $this->sections->toArray()));
     }
 
     public function skipped(): int

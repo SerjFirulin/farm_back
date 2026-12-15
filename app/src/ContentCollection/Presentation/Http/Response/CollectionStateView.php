@@ -17,6 +17,7 @@ final readonly class CollectionStateView
         public ScheduleView $schedule,
         public ?\DateTimeImmutable $nextRunAt,
         public ?RunningRunView $runningRun,
+        public AiStateView $ai,
         public array $sections,
     ) {
     }
@@ -28,6 +29,7 @@ final readonly class CollectionStateView
             new ScheduleView(),
             $state->nextRunAt,
             null === $state->runningRun ? null : RunningRunView::fromRun($state->runningRun),
+            AiStateView::fromState($state->ai),
             array_map(static fn (SectionState $section): SectionStateView => SectionStateView::fromState($section), $state->sections),
         );
     }

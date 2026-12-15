@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+    <entity name="App\ContentCollection\Domain\Model\ProcessedRecord" table="content_collection_processed_records">
+        <unique-constraints>
+            <!-- One record of a source per section: the address is the key of duplicates (T-166, document analyst, 2.2). -->
+            <unique-constraint name="uniq_content_collection_processed_records_section_url" columns="section,source_url"/>
+        </unique-constraints>
+
+        <id name="id" type="integer">
+            <generator strategy="IDENTITY"/>
+        </id>
+
+        <field name="section" type="string" length="32"/>
+        <field name="sourceUrl" column="source_url" type="string" length="2048"/>
+        <field name="game" type="string" length="64"/>
+        <field name="outcome" type="string" length="16"/>
+        <field name="reasonCode" column="reason_code" type="string" length="64" nullable="true"/>
+        <field name="final" column="is_final" type="boolean"/>
+        <field name="attempts" type="smallint"/>
+        <field name="entityId" column="entity_id" type="integer" nullable="true"/>
+        <field name="data" type="json" nullable="true">
+            <options>
+                <option name="jsonb">true</option>
+            </options>
+        </field>
+        <field name="firstSeenAt" column="first_seen_at" type="datetime_immutable"/>
+        <field name="updatedAt" column="updated_at" type="datetime_immutable"/>
+    </entity>
+</doctrine-mapping>

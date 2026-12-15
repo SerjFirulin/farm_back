@@ -16,6 +16,8 @@ final readonly class SectionStateView
         public bool $enabled,
         public ?int $limitPerRun,
         public ?\DateTimeImmutable $nextRunAt,
+        public ?SectionPauseView $paused,
+        public ?SectionNoticeView $notice,
         public ?LastSectionRunView $lastRun,
     ) {
     }
@@ -30,6 +32,8 @@ final readonly class SectionStateView
             $state->enabled,
             $state->section->limitPerRun(),
             $state->nextRunAt,
+            null === $state->paused ? null : SectionPauseView::fromSwitch($state->paused),
+            null === $state->notice ? null : SectionNoticeView::fromNotice($state->notice),
             null === $state->lastRun ? null : LastSectionRunView::fromSection($state->lastRun),
         );
     }

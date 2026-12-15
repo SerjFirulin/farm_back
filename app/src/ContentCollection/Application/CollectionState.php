@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\ContentCollection\Application;
 
+use App\ContentCollection\Application\Ai\AiState;
 use App\ContentCollection\Domain\Model\CollectionRun;
 
 /**
@@ -18,6 +19,7 @@ final readonly class CollectionState
         public bool $enabled,
         public ?\DateTimeImmutable $nextRunAt,
         public ?CollectionRun $runningRun,
+        public AiState $ai,
         public array $sections,
     ) {
     }

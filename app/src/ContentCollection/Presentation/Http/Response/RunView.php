@@ -29,6 +29,7 @@ final readonly class RunView
         public ?string $reasonText,
         public ?int $blockingRunId,
         public int $added,
+        public int $changed,
         public int $skipped,
         public array $sections,
     ) {
@@ -48,6 +49,7 @@ final readonly class RunView
             $run->reason()?->text($run->blockingRunId()),
             $run->blockingRunId(),
             $run->added(),
+            $run->changed(),
             $run->skipped(),
             array_map(static fn (CollectionRunSection $section): SectionSummaryView => SectionSummaryView::fromSection($section), $run->sections()),
         );
