@@ -8,6 +8,7 @@ use App\Feedback\Domain\FeedbackRepository;
 use App\Feedback\Domain\Model\FeedbackMessage;
 use App\Settings\Application\SiteSettingsService;
 use Psr\Clock\ClockInterface;
+use Psr\Log\LoggerInterface;
 
 /**
  * Stores a message from the site form and notifies the addresses from the site settings.
@@ -19,6 +20,7 @@ final readonly class SubmitFeedback
         private FeedbackNotifier $notifier,
         private SiteSettingsService $settings,
         private ClockInterface $clock,
+        private LoggerInterface $logger,
     ) {
     }
 
@@ -29,9 +31,15 @@ final readonly class SubmitFeedback
 
         $recipients = $this->settings->current()->feedbackEmails();
 
-        if ([] !== $recipients) {
-            $this->notifier->notifyNewMessage($message, $recipients);
+        if ([] === $recipients) {
+            $this->logger->warning('Feedback message is saved, but no notification e-mail is sent: no recipients are set in the settings.', [
+                'feedback_id' => $message->id(),
+            ]);
+
+            return $message;
         }
+
+        $this->notifier->notifyNewMessage($message, $recipients);
 
         return $message;
     }
