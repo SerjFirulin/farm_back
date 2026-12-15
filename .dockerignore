@@ -6,6 +6,7 @@ CLAUDE.md
 docs
 docker
 !docker/prod
+!docker/php/fpm-pool.conf
 docker-compose*.yml
 setup.ps1
 .env*

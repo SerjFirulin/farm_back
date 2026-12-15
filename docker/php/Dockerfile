@@ -11,6 +11,9 @@ RUN apt-get update \
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
+# php-fpm only: functions that web requests must not have (T-155). Baked into the image, not mounted.
+COPY fpm-pool.conf /usr/local/etc/php-fpm.d/zz-app.conf
+
 RUN git config --global --add safe.directory /var/www/app
 
 WORKDIR /var/www/app
