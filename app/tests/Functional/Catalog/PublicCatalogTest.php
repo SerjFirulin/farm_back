@@ -481,13 +481,13 @@ final class PublicCatalogTest extends CatalogAdminTestCase
                 'key' => 'chronicles',
                 'type' => 'select',
                 'label' => 'Chronicles',
-                'options' => [['value' => 'high-five', 'label' => 'High Five'], ['value' => 'interlude', 'label' => 'Interlude']],
+                'options' => [['value' => 'high-five', 'label' => 'High Five', 'rate_group' => null], ['value' => 'interlude', 'label' => 'Interlude', 'rate_group' => null]],
             ],
             [
                 'key' => 'modes',
                 'type' => 'multi_select',
                 'label' => 'Режимы',
-                'options' => [['value' => 'pvp', 'label' => 'PvP'], ['value' => 'pve', 'label' => 'PvE']],
+                'options' => [['value' => 'pvp', 'label' => 'PvP', 'rate_group' => null], ['value' => 'pve', 'label' => 'PvE', 'rate_group' => null]],
             ],
         ], $this->data());
     }
@@ -531,8 +531,8 @@ final class PublicCatalogTest extends CatalogAdminTestCase
             'type' => 'select',
             'label' => 'Ранг',
             'options' => [
-                ['value' => 'alpha', 'label' => 'Альфа'],
-                ['value' => '2', 'label' => 'Два'],
+                ['value' => 'alpha', 'label' => 'Альфа', 'rate_group' => null],
+                ['value' => '2', 'label' => 'Два', 'rate_group' => null],
             ],
         ]], $this->data(), 'Options without visible servers (T-118) are left out.');
 

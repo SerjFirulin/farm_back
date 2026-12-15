@@ -7,6 +7,7 @@ namespace App\Tests\Unit\Catalog;
 use App\Catalog\Application\Public\AttributeFilter;
 use App\Catalog\Application\Public\CatalogCacheTags;
 use App\Catalog\Application\Public\GameChronicles;
+use App\Catalog\Application\Public\GameLandingPages;
 use App\Catalog\Application\Public\PublicCatalog;
 use App\Catalog\Application\Public\PublicCatalogQueries;
 use App\Catalog\Application\Public\PublicViewFactory;
@@ -132,7 +133,7 @@ final class PublicCatalogCacheTest extends TestCase
                 throw new \LogicException('Guests do not look up likes.');
             }
         };
-        $catalog = new PublicCatalog($queries, $views, $likes, new GameChronicles($queries, $views), $cache, new MockClock($now), self::DEFAULT_TTL);
+        $catalog = new PublicCatalog($queries, $views, $likes, new GameChronicles($queries, $views), new GameLandingPages($queries), $cache, new MockClock($now), self::DEFAULT_TTL);
         $catalog->catalog('lineage-2', Locale::Ru, null);
 
         return [$catalog, $cache];
