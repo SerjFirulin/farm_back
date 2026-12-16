@@ -152,7 +152,9 @@ umami_sql() { be exec -T -e PGOPTIONS='-c client_min_messages=warning' umami-db 
 # no fingerprint got the password elsewhere (in the panel, from an old database): its length is unknown.
 # Prints one line per user: "default <name>", "weak <name>"; "none" if Umami has not created its tables yet.
 umami_password_state() {
-    if [ "$(echo "SELECT to_regclass('public.\"user\"') IS NOT NULL;" | umami_sql)" != t ]; then
+    local exists
+    exists=$(echo "SELECT to_regclass('public.\"user\"') IS NOT NULL;" | umami_sql) || return 1
+    if [ "$exists" != t ]; then
         echo none
         return
     fi
@@ -176,7 +178,7 @@ SQL
 # closed from the first request after its start until a check gets 401 for admin/umami, then an active check every 3 s).
 check_umami_passwords() {
     local state weak
-    state=$(umami_password_state)
+    state=$(umami_password_state) || { echo "The Umami database (umami-db) does not answer: docker/prod/stack.sh logs umami-db. The site and the services were not updated." >&2; exit 1; }
     weak=$(printf '%s\n' "$state" | sed -n 's/^weak //p' | tr '\n' ' ')
     if [ -n "$weak" ]; then
         echo "Umami panel: the password of the user(s) ${weak}was not set by 'docker/prod/stack.sh umami-password' (for example it was changed in the panel or came with a restored copy), so its length (16+) is unknown." >&2
@@ -197,6 +199,34 @@ umami_panel_report() {
     else
         echo "Umami panel: open (passwords set by stack.sh umami-password)"
     fi
+}
+
+# API keys of Umami (Lead T-172, decision 1 b): a key works until it is deleted, neither a password change nor a new
+# UMAMI_APP_SECRET revokes it. "up" and "status" warn about every key and name its owner, they do not refuse to start.
+# Printed: user, creation and last use (UTC), key name. Never the key, its prefix or its hash. Names are cut to 60
+# characters, anything but letters, digits and . _ @ + - space is replaced by "?" (no control characters reach the terminal).
+umami_api_key_report() {
+    local rows count
+    rows=$(umami_sql 2>/dev/null <<'SQL'
+SELECT CASE WHEN to_regclass('public.api_key') IS NULL THEN 'none' ELSE 'table' END;
+SQL
+) || { echo "Umami API keys: state unknown (umami-db does not answer)"; return 0; }
+    [ "$rows" = table ] || return 0
+    rows=$(umami_sql 2>/dev/null <<'SQL'
+SELECT 'user ' || regexp_replace(left(coalesce(u.username, '<no user>'), 60), '[^[:alnum:]._@+ <>-]', '?', 'g')
+       || CASE WHEN u.deleted_at IS NOT NULL THEN ' (user deleted)' ELSE '' END
+       || ', created ' || coalesce(to_char(k.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI') || ' UTC', 'unknown')
+       || ', last used ' || coalesce(to_char(k.last_used_at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI') || ' UTC', 'never')
+       || ', key name "' || regexp_replace(left(k.name, 60), '[^[:alnum:]._@+ -]', '?', 'g') || '"'
+FROM api_key k LEFT JOIN "user" u ON u.user_id = k.user_id
+ORDER BY k.created_at, u.username;
+SQL
+) || { echo "Umami API keys: state unknown (umami-db does not answer)"; return 0; }
+    [ -n "$rows" ] || return 0
+    count=$(printf '%s\n' "$rows" | wc -l)
+    echo "WARNING: Umami has $count API key(s). A key reads the statistics until it is deleted: changing the panel password or UMAMI_APP_SECRET does not revoke it."
+    printf '%s\n' "$rows" | sed 's/^/  - /'
+    echo "  If you did not create a key, delete it: the owner logs in to the panel, Settings -> API keys -> Delete (docs/deploy.md, section 9.3)."
 }
 
 # Login, optional second factor and password change inside the umami container (http://localhost:3000, past the reverse
@@ -237,7 +267,7 @@ umami_password() {
     user=${1:-admin}
     [[ "$user" =~ ^[A-Za-z0-9._@+-]{1,64}$ ]] || { echo "User name: latin letters, digits and . _ @ + -" >&2; exit 2; }
     [ -n "$(be ps -q --status running umami)" ] || { echo "Umami is not running: start it with docker/prod/stack.sh up." >&2; exit 1; }
-    umami_password_state >/dev/null
+    umami_password_state >/dev/null || { echo "The Umami database (umami-db) does not answer: docker/prod/stack.sh logs umami-db." >&2; exit 1; }
     info=$(umami_sql <<SQL
 SELECT (u.password = '$UMAMI_DEFAULT_HASH')::text || ' ' || coalesce(t.is_enabled, false)::text
 FROM "user" u LEFT JOIN two_factor_auth t ON t.user_id = u.user_id
@@ -291,7 +321,8 @@ SELECT encode(sha256(convert_to(password, 'UTF8')), 'hex') FROM "user" WHERE use
 ON CONFLICT DO NOTHING;
 SQL
     echo "The panel opens within 5 seconds (the reverse proxy checks the default password every 3 s)."
-    echo "After the first change, or if the default password may have worked while the panel was open: change UMAMI_APP_SECRET and check that there are no API keys (docs/deploy.md, section 9.3)."
+    echo "Logins of $user made with the previous password no longer work. API keys are not revoked by this; existing keys are listed below (docs/deploy.md, section 9.3)."
+    umami_api_key_report
 }
 
 case "${1:-}" in
@@ -318,6 +349,7 @@ case "${1:-}" in
         port=$(env_value "$FRONTEND_ENV" HTTPS_PORT)
         echo "Ready: https://${site:-localhost}$([ -n "$port" ] && [ "$port" != 443 ] && [ "${site#*:}" = "$site" ] && echo ":$port" || true)"
         umami_panel_report
+        umami_api_key_report
         ;;
     umami-password)
         need_files
@@ -329,6 +361,7 @@ case "${1:-}" in
         be ps
         fe ps
         umami_panel_report
+        umami_api_key_report
         ;;
     logs)
         need_files
