@@ -139,18 +139,55 @@ check_umami_secrets() {
     done
 }
 
-# Hash of the default password admin/umami, created by the first migration of Umami (prisma/migrations/01_init).
-# The same constant is used by Umami itself (src/lib/password.ts, hasDefaultPassword).
-UMAMI_DEFAULT_HASH='$2b$10$BUli0c.muyCW1ErNJc3jL.vFRFtFJWrT8/GcR4A.sUdCznaXiqFXa'
+# Two session functions defined before every SQL of this script (pg_temp: nothing is left in the database).
+#
+# pg_temp.shown_name(name): the only way a name from the Umami database (user, API key) reaches the terminal (security
+# T-172, B8). In double quotes; printable ASCII stays, everything else (control characters, line breaks, non-latin
+# letters such as the Cyrillic a U+0430 or the fullwidth a U+FF41, the quote and the backslash) is shown as \uXXXX
+# (\UXXXXXXXX above U+FFFF): "admin" with the Cyrillic a is printed as "\u0430dmin". At most 40 characters of the name, a longer one ends with
+# "...(N characters)". The output therefore never has a line break or a control character of its own.
+#
+# pg_temp.has_default_password(hash): the user logs in with the password "umami" (security T-172, B9). Not only the hash
+# of the first migration of Umami (prisma/migrations/01_init, also src/lib/password.ts): any bcrypt hash of "umami" with
+# any salt, checked by bcrypt itself (crypt() of pgcrypto), so no password is stored anywhere. pgcrypto knows the prefix
+# $2a$ only, Umami (bcryptjs) writes $2b$: for passwords shorter than 256 bytes both are the same algorithm, so $2b$/$2y$ is
+# checked as $2a$. Hashes with a cost above 14 are not computed (Umami uses 10; such a hash did not come from
+# umami-password, so "up" refuses it anyway as a password of unknown length). pgcrypto is installed by the first migration
+# of Umami (schema public); umami_password_state creates it in the schema serversside only if it is missing.
+read -r -d '' UMAMI_SQL_FUNCTIONS <<'SQL' || true
+SET search_path = public, serversside;
+CREATE FUNCTION pg_temp.shown_name(name text) RETURNS text LANGUAGE sql IMMUTABLE AS $f$
+SELECT '"' || coalesce((SELECT string_agg(CASE WHEN ascii(ch) BETWEEN 32 AND 126 AND ch NOT IN ('"', '\') THEN ch
+                                              WHEN ascii(ch) < 65536 THEN '\u' || lpad(to_hex(ascii(ch)), 4, '0')
+                                              ELSE '\U' || lpad(to_hex(ascii(ch)), 8, '0') END, '' ORDER BY n)
+                        FROM unnest(string_to_array(left(name, 40), NULL)) WITH ORDINALITY AS c(ch, n)), '')
+       || '"' || CASE WHEN char_length(name) > 40 THEN '...(' || char_length(name) || ' characters)' ELSE '' END
+$f$;
+CREATE FUNCTION pg_temp.has_default_password(hash text) RETURNS boolean LANGUAGE plpgsql AS $f$
+DECLARE a text;
+BEGIN
+    IF hash = '$2b$10$BUli0c.muyCW1ErNJc3jL.vFRFtFJWrT8/GcR4A.sUdCznaXiqFXa' THEN RETURN true; END IF;
+    IF hash IS NULL OR hash !~ '^\$2[aby]\$(0[4-9]|1[0-4])\$[./A-Za-z0-9]{53}$' THEN RETURN false; END IF;
+    a := '$2a$' || substr(hash, 5);
+    RETURN crypt('umami', a) = a;
+END
+$f$;
+SQL
 
-# SQL in the Umami database (from stdin), unaligned output without headers.
-umami_sql() { be exec -T -e PGOPTIONS='-c client_min_messages=warning' umami-db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -qtA'; }
+# SQL in the Umami database (from stdin, after the functions above), unaligned output without headers.
+umami_sql() {
+    { printf '%s\n' "$UMAMI_SQL_FUNCTIONS"; cat; } \
+        | be exec -T -e PGOPTIONS='-c client_min_messages=warning' umami-db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -qtA'
+}
 
 # Panel passwords. Their length can not be read from the bcrypt hashes, and the passwords are not stored anywhere.
 # Instead "umami-password" records a fingerprint (sha256 of the new bcrypt hash, not of the password) in the table
 # serversside.panel_password of the Umami database after it has checked the length (16+). A user whose current hash has
 # no fingerprint got the password elsewhere (in the panel, from an old database): its length is unknown.
-# Prints one line per user: "default <name>", "weak <name>"; "none" if Umami has not created its tables yet.
+# Prints one line per user that needs attention: "<state> <user id> <shown name>", the state decided by the database from
+# the hash, never from the name: "default-admin" (the user admin logs in with "umami": the reverse proxy keeps the panel
+# closed), "default" (another user logs in with "umami": the panel is open to anyone as that user), "weak" (hash without
+# a fingerprint). "none" if Umami has not created its tables yet. Only the first word is read by the callers.
 umami_password_state() {
     local exists
     exists=$(echo "SELECT to_regclass('public.\"user\"') IS NOT NULL;" | umami_sql) || return 1
@@ -158,53 +195,86 @@ umami_password_state() {
         echo none
         return
     fi
-    umami_sql <<SQL
+    umami_sql <<'SQL'
 CREATE SCHEMA IF NOT EXISTS serversside;
+CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA serversside;
 CREATE TABLE IF NOT EXISTS serversside.panel_password (
     hash_sha256 char(64) PRIMARY KEY,
     set_at timestamptz NOT NULL DEFAULT now()
 );
-SELECT CASE WHEN password = '$UMAMI_DEFAULT_HASH' THEN 'default ' ELSE 'weak ' END || username
-FROM "user"
-WHERE deleted_at IS NULL
-  AND (password = '$UMAMI_DEFAULT_HASH'
-       OR encode(sha256(convert_to(password, 'UTF8')), 'hex') NOT IN (SELECT hash_sha256 FROM serversside.panel_password))
-ORDER BY username;
+CREATE TABLE IF NOT EXISTS serversside.panel_forgot (
+    user_id uuid PRIMARY KEY,
+    old_hash text NOT NULL,
+    tmp_hash text NOT NULL,
+    started_at timestamptz NOT NULL DEFAULT now()
+);
+SELECT state || ' ' || user_id || ' ' || pg_temp.shown_name(username)
+FROM (SELECT user_id, username,
+             CASE WHEN pg_temp.has_default_password(password) THEN CASE WHEN username = 'admin' THEN 'default-admin' ELSE 'default' END
+                  WHEN encode(sha256(convert_to(password, 'UTF8')), 'hex') NOT IN (SELECT hash_sha256 FROM serversside.panel_password) THEN 'weak'
+             END AS state
+      FROM "user" WHERE deleted_at IS NULL) s
+WHERE state IS NOT NULL
+ORDER BY state, username;
 SQL
 }
 
-# stack.sh up refuses to start while a panel password of unknown length exists (Lead T-172). The default password is
-# not refused: the reverse proxy keeps the panel closed while it works (Caddyfile and caddy-start.sh of the frontend:
-# closed from the first request after its start until a check gets 401 for admin/umami, then an active check every 3 s).
+# Users of one state from the output of umami_password_state, as: "name" (id <uuid>), "name" (id <uuid>)
+umami_users_in_state() {
+    printf '%s\n' "$2" | awk -v s="$1" '$1 == s { r = $0; sub(/^[^ ]+ /, "", r); id = r; sub(/ .*/, "", id); sub(/^[^ ]+ /, "", r); printf "%s%s (id %s)", (n++ ? ", " : ""), r, id }'
+}
+
+# stack.sh up refuses to start (Lead T-172) while another user than admin logs in with the default password "umami"
+# (security B9: the reverse proxy checks only admin, so the panel is open as that user) or a panel password of unknown
+# length exists. The default password of admin itself is not refused: the reverse proxy keeps the panel closed while it
+# works (Caddyfile and caddy-start.sh of the frontend: closed from the first request after its start until a check gets
+# 401 for admin/umami, then an active check every 3 s), and the first start needs "up" before "umami-password".
 check_umami_passwords() {
-    local state weak
+    local state open weak
     state=$(umami_password_state) || { echo "The Umami database (umami-db) does not answer: docker/prod/stack.sh logs umami-db. The site and the services were not updated." >&2; exit 1; }
-    weak=$(printf '%s\n' "$state" | sed -n 's/^weak //p' | tr '\n' ' ')
+    open=$(umami_users_in_state default "$state")
+    weak=$(umami_users_in_state weak "$state")
+    if [ -n "$open" ]; then
+        echo "Umami panel: the user(s) $open log in with the default password 'umami'. The reverse proxy checks only admin, so the panel is OPEN to anyone as them (or will be as soon as the password of admin is set)." >&2
+        echo "Set a password for each of them now: docker/prod/stack.sh umami-password <user>, or delete the user in the panel (Admin -> Users); a name with \\u escapes is not latin and not yours: delete it (docs/deploy.md, section 9.3)." >&2
+    fi
     if [ -n "$weak" ]; then
-        echo "Umami panel: the password of the user(s) ${weak}was not set by 'docker/prod/stack.sh umami-password' (for example it was changed in the panel or came with a restored copy), so its length (16+) is unknown." >&2
-        echo "Set it again for each of them: docker/prod/stack.sh umami-password <user> (docs/deploy.md, section 9.3). The site and the services were not updated." >&2
+        echo "Umami panel: the password of the user(s) $weak was not set by 'docker/prod/stack.sh umami-password' (for example it was changed in the panel, came with a restored copy or 'umami-password --forgot' was killed), so its length (16+) is unknown." >&2
+        echo "Set it again for each of them: docker/prod/stack.sh umami-password <user> (--forgot if the password is not known; docs/deploy.md, section 9.3)." >&2
+    fi
+    if [ -n "$open$weak" ]; then
+        echo "The site and the services were not updated." >&2
         exit 1
     fi
 }
 
 umami_panel_report() {
-    local state
+    local state open weak
     state=$(umami_password_state 2>/dev/null) || { echo "Umami panel: state unknown (umami-db does not answer)"; return 0; }
     if [ "$state" = none ]; then
         echo "Umami panel: Umami has not created its database yet"
-    elif printf '%s\n' "$state" | grep -q '^default '; then
-        echo "Umami panel: CLOSED, the default password admin/umami still works. Set yours: docker/prod/stack.sh umami-password (docs/deploy.md, section 9.3)"
-    elif printf '%s\n' "$state" | grep -q '^weak '; then
-        echo "Umami panel: open, but the password of $(printf '%s\n' "$state" | sed -n 's/^weak //p' | tr '\n' ' ')was not set by stack.sh umami-password: next 'up' refuses to start"
-    else
-        echo "Umami panel: open (passwords set by stack.sh umami-password)"
+        return 0
     fi
+    open=$(umami_users_in_state default "$state")
+    weak=$(umami_users_in_state weak "$state")
+    if printf '%s\n' "$state" | awk '$1 == "default-admin" { f = 1 } END { exit !f }'; then
+        echo "Umami panel: CLOSED, the default password admin/umami still works. Set yours: docker/prod/stack.sh umami-password (docs/deploy.md, section 9.3)"
+        [ -z "$open" ] || echo "Umami panel: WARNING, the user(s) $open also log in with the default password 'umami': the panel opens to anyone as them as soon as the password of admin is set. Set theirs first: docker/prod/stack.sh umami-password <user>, or delete them in the panel; next 'up' refuses to start"
+    elif [ -n "$open" ]; then
+        echo "Umami panel: OPEN, the user(s) $open log in with the default password 'umami': anyone can enter the panel as them. Set theirs now: docker/prod/stack.sh umami-password <user>, or delete them in the panel (docs/deploy.md, section 9.3); next 'up' refuses to start"
+    elif [ -z "$weak" ]; then
+        echo "Umami panel: open (passwords set by stack.sh umami-password)"
+    else
+        echo "Umami panel: open, but the password of $weak was not set by stack.sh umami-password: next 'up' refuses to start"
+        return 0
+    fi
+    [ -z "$weak" ] || echo "Umami panel: also, the password of $weak was not set by stack.sh umami-password: next 'up' refuses to start"
 }
 
 # API keys of Umami (Lead T-172, decision 1 b): a key works until it is deleted, neither a password change nor a new
 # UMAMI_APP_SECRET revokes it. "up" and "status" warn about every key and name its owner, they do not refuse to start.
-# Printed: user, creation and last use (UTC), key name. Never the key, its prefix or its hash. Names are cut to 60
-# characters, anything but letters, digits and . _ @ + - space is replaced by "?" (no control characters reach the terminal).
+# Printed: user, creation and last use (UTC), key name. Never the key, its prefix or its hash. Both names go through
+# pg_temp.shown_name (no control characters or line breaks reach the terminal, one key is always one line).
 umami_api_key_report() {
     local rows count
     rows=$(umami_sql 2>/dev/null <<'SQL'
@@ -213,11 +283,11 @@ SQL
 ) || { echo "Umami API keys: state unknown (umami-db does not answer)"; return 0; }
     [ "$rows" = table ] || return 0
     rows=$(umami_sql 2>/dev/null <<'SQL'
-SELECT 'user ' || regexp_replace(left(coalesce(u.username, '<no user>'), 60), '[^[:alnum:]._@+ <>-]', '?', 'g')
+SELECT 'user ' || CASE WHEN u.user_id IS NULL THEN '<no user>' ELSE pg_temp.shown_name(u.username) END
        || CASE WHEN u.deleted_at IS NOT NULL THEN ' (user deleted)' ELSE '' END
        || ', created ' || coalesce(to_char(k.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI') || ' UTC', 'unknown')
        || ', last used ' || coalesce(to_char(k.last_used_at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI') || ' UTC', 'never')
-       || ', key name "' || regexp_replace(left(k.name, 60), '[^[:alnum:]._@+ -]', '?', 'g') || '"'
+       || ', key name ' || pg_temp.shown_name(k.name)
 FROM api_key k LEFT JOIN "user" u ON u.user_id = k.user_id
 ORDER BY k.created_at, u.username;
 SQL
@@ -258,29 +328,35 @@ JS
 # Sets the panel password of a user (default admin). The password is read hidden from the terminal (twice) or, without a
 # terminal, as lines from stdin: [current password, only if not the default and without --forgot], new password,
 # [two-factor code, only if the user has 2FA]. 16 to 72 bytes (bcrypt uses only the first 72).
-# --forgot: the current password is not asked. After the new password has been read, the stored hash of the user is
-# replaced by the hash of the default password for a second, the change runs with it, and on any failure the previous hash
-# is put back. The second factor (code or backup code) is still required if the user has 2FA.
+# --forgot: the current password is not asked (security T-172, B9: the default password is never set, not even for a
+# moment). After the new password and the code have been read, one SQL statement (one transaction) gives the user the
+# bcrypt hash of a random password (pgcrypto, 48 hex characters generated by the database, known only to this run) and
+# remembers the previous hash in serversside.panel_forgot. The change runs with the random password as the current one
+# (so the second factor, code or backup code, is still required if the user has 2FA). On any failure and on SIGINT,
+# SIGTERM or SIGHUP (umami_forgot_stop) the user ends with either the previous or the new password. If the command is
+# killed (SIGKILL, power loss) in between, the user keeps the random password nobody knows: the panel stays closed to
+# that user, "up" refuses it as a password of unknown length, and the command run again sets the password.
 umami_password() {
-    local forgot=no user info default twofa cur new new2 code bytes old_hash
+    local forgot=no user info user_id default twofa cur new new2 code bytes run="" phase=""
     if [ "${1:-}" = --forgot ]; then forgot=yes; shift; fi
     user=${1:-admin}
     [[ "$user" =~ ^[A-Za-z0-9._@+-]{1,64}$ ]] || { echo "User name: latin letters, digits and . _ @ + -" >&2; exit 2; }
     [ -n "$(be ps -q --status running umami)" ] || { echo "Umami is not running: start it with docker/prod/stack.sh up." >&2; exit 1; }
     umami_password_state >/dev/null || { echo "The Umami database (umami-db) does not answer: docker/prod/stack.sh logs umami-db." >&2; exit 1; }
     info=$(umami_sql <<SQL
-SELECT (u.password = '$UMAMI_DEFAULT_HASH')::text || ' ' || coalesce(t.is_enabled, false)::text
+SELECT u.user_id || ' ' || pg_temp.has_default_password(u.password)::text || ' ' || coalesce(t.is_enabled, false)::text
 FROM "user" u LEFT JOIN two_factor_auth t ON t.user_id = u.user_id
 WHERE u.username = '$user' AND u.deleted_at IS NULL;
 SQL
 )
     [ -n "$info" ] || { echo "No user '$user' in the Umami panel." >&2; exit 1; }
-    default=${info%% *}; twofa=${info##* }
+    read -r user_id default twofa <<< "$info"
+    [[ "$user_id" =~ ^[0-9a-f-]{36}$ ]] || { echo "Unexpected answer of the Umami database, nothing changed." >&2; exit 1; }
     if [ "$default" = true ]; then
         cur=umami
         echo "User $user has the default password: it will be replaced."
     elif [ "$forgot" = yes ]; then
-        cur=umami
+        cur=""
         echo "Forgotten password of $user: the current one is not needed."
     elif [ -t 0 ]; then
         read -rs -p "Current panel password of $user: " cur; echo
@@ -303,26 +379,102 @@ SQL
         if [ -t 0 ]; then read -r -p "Two-factor code (6 digits) or a backup code: " code; else IFS= read -r code || true; fi
     fi
     if [ "$forgot" = yes ] && [ "$default" != true ]; then
-        old_hash=$(echo "SELECT password FROM \"user\" WHERE username = '$user' AND deleted_at IS NULL;" | umami_sql)
-        echo "UPDATE \"user\" SET password = '$UMAMI_DEFAULT_HASH' WHERE username = '$user' AND deleted_at IS NULL;" | umami_sql >/dev/null
-        if ! printf '%s\n%s\n%s\n%s\n' "$user" "$cur" "$new" "$code" | be exec -T umami node -e "$UMAMI_PASSWORD_JS"; then
-            echo "UPDATE \"user\" SET password = '$old_hash' WHERE username = '$user' AND password = '$UMAMI_DEFAULT_HASH';" | umami_sql >/dev/null \
-                && echo "The previous password of $user is back, nothing changed." >&2 \
-                || echo "WARNING: could not put the previous password back: run this command again now." >&2
+        # From here on an interruption is handled by umami_forgot_stop (bash runs the trap after the current command ends).
+        run=$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')
+        phase=start
+        trap 'umami_forgot_stop "was interrupted"; exit 130' INT
+        trap 'umami_forgot_stop "was interrupted"; exit 143' TERM
+        trap 'umami_forgot_stop "was interrupted"; exit 129' HUP
+        cur=$(umami_sql <<SQL
+WITH h AS (SELECT pw, crypt(pw, gen_salt('bf', 10)) AS hash FROM (SELECT encode(gen_random_bytes(24), 'hex') AS pw) r),
+     o AS (SELECT user_id, password FROM "user" WHERE user_id = '$user_id' AND deleted_at IS NULL FOR UPDATE),
+     f AS (INSERT INTO serversside.panel_forgot AS p (user_id, old_hash, tmp_hash)
+           SELECT o.user_id, o.password, h.hash FROM o, h
+           ON CONFLICT (user_id) DO UPDATE
+           SET old_hash = CASE WHEN p.tmp_hash = excluded.old_hash THEN p.old_hash ELSE excluded.old_hash END,
+               tmp_hash = excluded.tmp_hash, started_at = now())
+UPDATE "user" u SET password = h.hash FROM o, h WHERE u.user_id = o.user_id RETURNING h.pw;
+SQL
+) || cur=""
+        [[ "$cur" =~ ^[0-9a-f]{48}$ ]] || { umami_forgot_stop failed; exit 1; }
+        phase=random
+        # The run mark in the arguments lets umami_forgot_stop find this client inside the container.
+        if ! printf '%s\n%s\n%s\n%s\n' "$user" "$cur" "$new" "$code" | be exec -T umami node -e "$UMAMI_PASSWORD_JS" "umami-password-$run"; then
+            umami_forgot_stop failed
             exit 1
         fi
+        phase=changed
     else
         printf '%s\n%s\n%s\n%s\n' "$user" "$cur" "$new" "$code" | be exec -T umami node -e "$UMAMI_PASSWORD_JS"
     fi
-    cur=""; new=""; new2=""; code=""; old_hash=""
-    umami_sql <<SQL
-INSERT INTO serversside.panel_password (hash_sha256)
-SELECT encode(sha256(convert_to(password, 'UTF8')), 'hex') FROM "user" WHERE username = '$user' AND deleted_at IS NULL
-ON CONFLICT DO NOTHING;
-SQL
+    umami_password_record
+    trap - INT TERM HUP
+    cur=""; new=""; new2=""; code=""
     echo "The panel opens within 5 seconds (the reverse proxy checks the default password every 3 s)."
     echo "Logins of $user made with the previous password no longer work. API keys are not revoked by this; existing keys are listed below (docs/deploy.md, section 9.3)."
+    umami_panel_report
     umami_api_key_report
+}
+
+# After a successful change: the fingerprint of the new hash (its length was checked), the --forgot record is not needed.
+# Uses user_id of umami_password.
+umami_password_record() {
+    umami_sql >/dev/null <<SQL
+DELETE FROM serversside.panel_forgot WHERE user_id = '$user_id';
+INSERT INTO serversside.panel_password (hash_sha256)
+SELECT encode(sha256(convert_to(password, 'UTF8')), 'hex') FROM "user" WHERE user_id = '$user_id' AND deleted_at IS NULL
+ON CONFLICT DO NOTHING;
+SQL
+}
+
+# Login check inside the umami container: stdin user and password, exit 0 if Umami accepts them.
+read -r -d '' UMAMI_LOGIN_CHECK_JS <<'JS' || true
+const [username, password] = require('fs').readFileSync(0, 'utf8').split('\n');
+fetch('http://localhost:3000/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password }) })
+  .then((r) => process.exit(r.status === 200 ? 0 : 1), () => process.exit(2));
+JS
+
+# --forgot did not finish (argument: "was interrupted" or "failed"); uses user, user_id, new, run and phase of umami_password.
+# Further signals are ignored while it runs. Never leaves the default password and never puts back a previous hash that
+# logs in with "umami". Phase "changed": the change went through, only the record is finished. Otherwise the client of
+# this run inside the container is stopped (it sends nothing more), a request it already sent gets a second to end, and the
+# row lock waits for an SQL statement of this run that is still running in the database (its docker client may be gone).
+# Then the previous hash is put back if the random one of this run is still in place; if not, the change went through
+# (checked by logging in with the new password) or someone else changed the password meanwhile.
+umami_forgot_stop() {
+    local back
+    trap '' INT TERM HUP
+    if [ "$phase" = changed ]; then
+        umami_password_record 2>/dev/null || true
+        echo "The command $1 after the password of $user had been changed: the new password is set." >&2
+        return 0
+    fi
+    be exec -T umami pkill -f "umami-passwor[d]-$run" >/dev/null 2>&1 || true
+    sleep 1
+    back=$(umami_sql 2>/dev/null <<SQL | tail -n 1
+BEGIN;
+SELECT count(*) FROM (SELECT 1 FROM "user" WHERE user_id = '$user_id' FOR UPDATE) l;
+WITH b AS (UPDATE "user" u SET password = f.old_hash FROM serversside.panel_forgot f
+           WHERE f.user_id = '$user_id' AND u.user_id = f.user_id AND u.password = f.tmp_hash
+             AND NOT pg_temp.has_default_password(f.old_hash)
+           RETURNING u.user_id),
+     d AS (DELETE FROM serversside.panel_forgot WHERE user_id = '$user_id' RETURNING user_id)
+SELECT (SELECT count(*) FROM b) || ' ' || (SELECT count(*) FROM d);
+COMMIT;
+SQL
+) || back=error
+    case "$back" in
+        "1 1") echo "The command $1: the previous password of $user is back, nothing changed." >&2 ;;
+        "0 0") echo "The command $1 before the password of $user was replaced: nothing changed." >&2 ;;
+        "0 1")
+            if printf '%s\n%s\n' "$user" "$new" | be exec -T umami node -e "$UMAMI_LOGIN_CHECK_JS" >/dev/null 2>&1; then
+                umami_password_record 2>/dev/null || true
+                echo "The command $1 after the password of $user had been changed: the new password is set." >&2
+            else
+                echo "WARNING: the command $1, and the password of $user was changed by someone else meanwhile: check with docker/prod/stack.sh status (docs/deploy.md, section 9.3)." >&2
+            fi ;;
+        *) echo "WARNING: the command $1 and could not put the previous password of $user back. The user has a random password nobody knows (not the default one): run docker/prod/stack.sh umami-password --forgot $user again." >&2 ;;
+    esac
 }
 
 case "${1:-}" in
