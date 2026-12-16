@@ -172,7 +172,8 @@ SQL
 }
 
 # stack.sh up refuses to start while a panel password of unknown length exists (Lead T-172). The default password is
-# not refused: the reverse proxy keeps the panel closed while it works (Caddyfile, active health check).
+# not refused: the reverse proxy keeps the panel closed while it works (Caddyfile and caddy-start.sh of the frontend:
+# closed from the first request after its start until a check gets 401 for admin/umami, then an active check every 3 s).
 check_umami_passwords() {
     local state weak
     state=$(umami_password_state)
@@ -289,7 +290,8 @@ INSERT INTO serversside.panel_password (hash_sha256)
 SELECT encode(sha256(convert_to(password, 'UTF8')), 'hex') FROM "user" WHERE username = '$user' AND deleted_at IS NULL
 ON CONFLICT DO NOTHING;
 SQL
-    echo "The panel opens within 10 seconds (the reverse proxy checks the default password every 10 s)."
+    echo "The panel opens within 5 seconds (the reverse proxy checks the default password every 3 s)."
+    echo "After the first change, or if the default password may have worked while the panel was open: change UMAMI_APP_SECRET and check that there are no API keys (docs/deploy.md, section 9.3)."
 }
 
 case "${1:-}" in
