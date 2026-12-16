@@ -5,6 +5,7 @@
 #   docker/prod/stack.sh status    state of containers
 #   docker/prod/stack.sh logs [service]
 #   docker/prod/stack.sh down      stop and remove containers and networks (volumes with data stay)
+#   docker/prod/stack.sh umami-password [--forgot] [user]   set the password of the Umami panel (T-172), default user admin
 #
 # Needs: .env.prod in the backend folder (template .env.prod.example) and .env.production in the frontend folder
 # (template .env.production.example). The frontend repository is expected next to the backend one (../frontend);
@@ -102,28 +103,230 @@ check_mail() {
         exit 1
     fi
 }
+
+# --- Visit statistics Umami (T-172, docs/deploy.md section 9) ---------------------------------------------------------
+
+# Secrets of Umami (security T-172, B1): Umami itself accepts a stub APP_SECRET, and with a known secret a login can be
+# forged. Refused: empty, CHANGE_ME, a wrong format, too few different characters, a value repeated in another secret.
+# The values are never printed.
+check_umami_secrets() {
+    local name v re fmt others other
+    for name in UMAMI_APP_SECRET UMAMI_2FA_KEY UMAMI_DB_PASSWORD; do
+        v=$(env_value "$BACKEND_ENV" "$name")
+        case "$v" in
+            ""|[Cc][Hh][Aa][Nn][Gg][Ee]_[Mm][Ee]*)
+                echo "$name is empty or a CHANGE_ME stub in $BACKEND_ENV: generate it (docs/deploy.md, section 9.1)." >&2; exit 1 ;;
+        esac
+        if [ "$name" = UMAMI_DB_PASSWORD ]; then
+            re='^[0-9a-f]{48,}$'; fmt='at least 48 characters 0-9a-f, generate: openssl rand -hex 24'
+        else
+            re='^[0-9a-f]{64}$'; fmt='exactly 64 characters 0-9a-f, generate: openssl rand -hex 32'
+        fi
+        if ! printf '%s' "$v" | grep -Eq "$re"; then
+            echo "$name in $BACKEND_ENV has a wrong format: $fmt (docs/deploy.md, section 9.1)." >&2; exit 1
+        fi
+        if [ "$(printf '%s' "$v" | fold -w1 | sort -u | wc -l)" -lt 10 ]; then
+            echo "$name in $BACKEND_ENV is not random (too few different characters): generate it (docs/deploy.md, section 9.1)." >&2; exit 1
+        fi
+        others=""
+        for other in UMAMI_APP_SECRET UMAMI_2FA_KEY UMAMI_DB_PASSWORD APP_SECRET POSTGRES_PASSWORD; do
+            [ "$other" = "$name" ] && continue
+            [ "$(env_value "$BACKEND_ENV" "$other")" = "$v" ] && others="$others $other"
+        done
+        if [ -n "$others" ]; then
+            echo "$name in $BACKEND_ENV repeats the value of$others: every secret must be generated separately (docs/deploy.md, section 9.1)." >&2; exit 1
+        fi
+    done
+}
+
+# Hash of the default password admin/umami, created by the first migration of Umami (prisma/migrations/01_init).
+# The same constant is used by Umami itself (src/lib/password.ts, hasDefaultPassword).
+UMAMI_DEFAULT_HASH='$2b$10$BUli0c.muyCW1ErNJc3jL.vFRFtFJWrT8/GcR4A.sUdCznaXiqFXa'
+
+# SQL in the Umami database (from stdin), unaligned output without headers.
+umami_sql() { be exec -T -e PGOPTIONS='-c client_min_messages=warning' umami-db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -qtA'; }
+
+# Panel passwords. Their length can not be read from the bcrypt hashes, and the passwords are not stored anywhere.
+# Instead "umami-password" records a fingerprint (sha256 of the new bcrypt hash, not of the password) in the table
+# serversside.panel_password of the Umami database after it has checked the length (16+). A user whose current hash has
+# no fingerprint got the password elsewhere (in the panel, from an old database): its length is unknown.
+# Prints one line per user: "default <name>", "weak <name>"; "none" if Umami has not created its tables yet.
+umami_password_state() {
+    if [ "$(echo "SELECT to_regclass('public.\"user\"') IS NOT NULL;" | umami_sql)" != t ]; then
+        echo none
+        return
+    fi
+    umami_sql <<SQL
+CREATE SCHEMA IF NOT EXISTS serversside;
+CREATE TABLE IF NOT EXISTS serversside.panel_password (
+    hash_sha256 char(64) PRIMARY KEY,
+    set_at timestamptz NOT NULL DEFAULT now()
+);
+SELECT CASE WHEN password = '$UMAMI_DEFAULT_HASH' THEN 'default ' ELSE 'weak ' END || username
+FROM "user"
+WHERE deleted_at IS NULL
+  AND (password = '$UMAMI_DEFAULT_HASH'
+       OR encode(sha256(convert_to(password, 'UTF8')), 'hex') NOT IN (SELECT hash_sha256 FROM serversside.panel_password))
+ORDER BY username;
+SQL
+}
+
+# stack.sh up refuses to start while a panel password of unknown length exists (Lead T-172). The default password is
+# not refused: the reverse proxy keeps the panel closed while it works (Caddyfile, active health check).
+check_umami_passwords() {
+    local state weak
+    state=$(umami_password_state)
+    weak=$(printf '%s\n' "$state" | sed -n 's/^weak //p' | tr '\n' ' ')
+    if [ -n "$weak" ]; then
+        echo "Umami panel: the password of the user(s) ${weak}was not set by 'docker/prod/stack.sh umami-password' (for example it was changed in the panel or came with a restored copy), so its length (16+) is unknown." >&2
+        echo "Set it again for each of them: docker/prod/stack.sh umami-password <user> (docs/deploy.md, section 9.3). The site and the services were not updated." >&2
+        exit 1
+    fi
+}
+
+umami_panel_report() {
+    local state
+    state=$(umami_password_state 2>/dev/null) || { echo "Umami panel: state unknown (umami-db does not answer)"; return 0; }
+    if [ "$state" = none ]; then
+        echo "Umami panel: Umami has not created its database yet"
+    elif printf '%s\n' "$state" | grep -q '^default '; then
+        echo "Umami panel: CLOSED, the default password admin/umami still works. Set yours: docker/prod/stack.sh umami-password (docs/deploy.md, section 9.3)"
+    elif printf '%s\n' "$state" | grep -q '^weak '; then
+        echo "Umami panel: open, but the password of $(printf '%s\n' "$state" | sed -n 's/^weak //p' | tr '\n' ' ')was not set by stack.sh umami-password: next 'up' refuses to start"
+    else
+        echo "Umami panel: open (passwords set by stack.sh umami-password)"
+    fi
+}
+
+# Login, optional second factor and password change inside the umami container (http://localhost:3000, past the reverse
+# proxy, so it works while the panel is closed). Input on stdin, one value per line: user, current password, new password,
+# two-factor code. Nothing of it reaches the command line, the environment or a log.
+read -r -d '' UMAMI_PASSWORD_JS <<'JS' || true
+const [username, currentPassword, newPassword, code] = require('fs').readFileSync(0, 'utf8').split('\n');
+const post = (path, body, token) => fetch('http://localhost:3000' + path, {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
+  body: JSON.stringify(body),
+});
+(async () => {
+  let r = await post('/api/auth/login', { username, password: currentPassword });
+  if (r.status !== 200) { console.log('login failed (HTTP ' + r.status + '): wrong user name or current password'); process.exit(3); }
+  let j = await r.json();
+  if (j.requiresTwoFactor) {
+    if (!code) { console.log('the user has two-factor authentication: a code is required'); process.exit(4); }
+    r = await post('/api/2fa/verify', /^[0-9]{6}$/.test(code) ? { token: code } : { backupCode: code }, j.partialToken);
+    if (r.status !== 200) { console.log('two-factor code not accepted (HTTP ' + r.status + ')'); process.exit(4); }
+    j = await r.json();
+  }
+  r = await post('/api/me/password', { currentPassword, newPassword }, j.token);
+  if (r.status !== 200) { console.log('password not changed (HTTP ' + r.status + '): ' + (await r.text()).slice(0, 200)); process.exit(5); }
+  console.log('password changed');
+})().catch((e) => { console.log('error: ' + e.message); process.exit(6); });
+JS
+
+# Sets the panel password of a user (default admin). The password is read hidden from the terminal (twice) or, without a
+# terminal, as lines from stdin: [current password, only if not the default and without --forgot], new password,
+# [two-factor code, only if the user has 2FA]. 16 to 72 bytes (bcrypt uses only the first 72).
+# --forgot: the current password is not asked. After the new password has been read, the stored hash of the user is
+# replaced by the hash of the default password for a second, the change runs with it, and on any failure the previous hash
+# is put back. The second factor (code or backup code) is still required if the user has 2FA.
+umami_password() {
+    local forgot=no user info default twofa cur new new2 code bytes old_hash
+    if [ "${1:-}" = --forgot ]; then forgot=yes; shift; fi
+    user=${1:-admin}
+    [[ "$user" =~ ^[A-Za-z0-9._@+-]{1,64}$ ]] || { echo "User name: latin letters, digits and . _ @ + -" >&2; exit 2; }
+    [ -n "$(be ps -q --status running umami)" ] || { echo "Umami is not running: start it with docker/prod/stack.sh up." >&2; exit 1; }
+    umami_password_state >/dev/null
+    info=$(umami_sql <<SQL
+SELECT (u.password = '$UMAMI_DEFAULT_HASH')::text || ' ' || coalesce(t.is_enabled, false)::text
+FROM "user" u LEFT JOIN two_factor_auth t ON t.user_id = u.user_id
+WHERE u.username = '$user' AND u.deleted_at IS NULL;
+SQL
+)
+    [ -n "$info" ] || { echo "No user '$user' in the Umami panel." >&2; exit 1; }
+    default=${info%% *}; twofa=${info##* }
+    if [ "$default" = true ]; then
+        cur=umami
+        echo "User $user has the default password: it will be replaced."
+    elif [ "$forgot" = yes ]; then
+        cur=umami
+        echo "Forgotten password of $user: the current one is not needed."
+    elif [ -t 0 ]; then
+        read -rs -p "Current panel password of $user: " cur; echo
+    else
+        IFS= read -r cur || true
+    fi
+    if [ -t 0 ]; then
+        read -rs -p "New panel password (16+ characters, from a password manager): " new; echo
+        read -rs -p "Repeat the new password: " new2; echo
+        [ "$new" = "$new2" ] || { echo "The passwords differ, nothing changed." >&2; exit 1; }
+    else
+        IFS= read -r new || true
+    fi
+    bytes=$(printf '%s' "$new" | wc -c)
+    if [ "${#new}" -lt 16 ]; then echo "The new password is shorter than 16 characters, nothing changed." >&2; exit 1; fi
+    if [ "$bytes" -gt 72 ]; then echo "The new password is longer than 72 bytes (bcrypt ignores the rest), nothing changed." >&2; exit 1; fi
+    [ "$new" != "$cur" ] || { echo "The new password equals the current one, nothing changed." >&2; exit 1; }
+    code=""
+    if [ "$twofa" = true ]; then
+        if [ -t 0 ]; then read -r -p "Two-factor code (6 digits) or a backup code: " code; else IFS= read -r code || true; fi
+    fi
+    if [ "$forgot" = yes ] && [ "$default" != true ]; then
+        old_hash=$(echo "SELECT password FROM \"user\" WHERE username = '$user' AND deleted_at IS NULL;" | umami_sql)
+        echo "UPDATE \"user\" SET password = '$UMAMI_DEFAULT_HASH' WHERE username = '$user' AND deleted_at IS NULL;" | umami_sql >/dev/null
+        if ! printf '%s\n%s\n%s\n%s\n' "$user" "$cur" "$new" "$code" | be exec -T umami node -e "$UMAMI_PASSWORD_JS"; then
+            echo "UPDATE \"user\" SET password = '$old_hash' WHERE username = '$user' AND password = '$UMAMI_DEFAULT_HASH';" | umami_sql >/dev/null \
+                && echo "The previous password of $user is back, nothing changed." >&2 \
+                || echo "WARNING: could not put the previous password back: run this command again now." >&2
+            exit 1
+        fi
+    else
+        printf '%s\n%s\n%s\n%s\n' "$user" "$cur" "$new" "$code" | be exec -T umami node -e "$UMAMI_PASSWORD_JS"
+    fi
+    cur=""; new=""; new2=""; code=""; old_hash=""
+    umami_sql <<SQL
+INSERT INTO serversside.panel_password (hash_sha256)
+SELECT encode(sha256(convert_to(password, 'UTF8')), 'hex') FROM "user" WHERE username = '$user' AND deleted_at IS NULL
+ON CONFLICT DO NOTHING;
+SQL
+    echo "The panel opens within 10 seconds (the reverse proxy checks the default password every 10 s)."
+}
+
 case "${1:-}" in
     up)
         need_files
         check_mail
-        echo "== 1/5 backend: build and start (scheduler waits for the migrations: its queue table does not exist yet on an empty database)"
+        check_umami_secrets
+        echo "== 1/7 Umami database: start and check the panel passwords"
+        be up -d --wait umami-db
+        check_umami_passwords
+        echo "== 2/7 backend: build and start (scheduler waits for the migrations: its queue table does not exist yet on an empty database)"
         be up -d --build --wait database redis php nginx
-        echo "== 2/5 migrations"
+        echo "== 3/7 migrations"
         be exec -T php php bin/console doctrine:migrations:migrate --no-interaction
-        echo "== 3/5 catalog cache"
+        echo "== 4/7 catalog cache"
         be exec -T php php bin/console cache:pool:clear app.tagged_cache
-        echo "== 4/5 scheduler: start after the migrations"
+        echo "== 5/7 scheduler: start after the migrations"
         be up -d --build --wait scheduler
-        echo "== 5/5 site and https proxy: build and start"
+        echo "== 6/7 Umami (visit statistics; the site does not depend on it)"
+        be up -d --wait umami || echo "WARNING: Umami did not become healthy, the site starts without it: docker/prod/stack.sh logs umami" >&2
+        echo "== 7/7 site and https proxy: build and start"
         fe up -d --build --wait
         site=$(env_value "$FRONTEND_ENV" SITE_ADDRESS)
         port=$(env_value "$FRONTEND_ENV" HTTPS_PORT)
         echo "Ready: https://${site:-localhost}$([ -n "$port" ] && [ "$port" != 443 ] && [ "${site#*:}" = "$site" ] && echo ":$port" || true)"
+        umami_panel_report
+        ;;
+    umami-password)
+        need_files
+        shift
+        umami_password "$@"
         ;;
     status)
         need_files
         be ps
         fe ps
+        umami_panel_report
         ;;
     logs)
         need_files
@@ -136,7 +339,7 @@ case "${1:-}" in
         be down
         ;;
     *)
-        echo "Usage: $0 up|status|logs [service]|down" >&2
+        echo "Usage: $0 up|status|logs [service]|down|umami-password [--forgot] [user]" >&2
         exit 2
         ;;
 esac

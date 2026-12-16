@@ -11,6 +11,8 @@
 #   internal - php, scheduler, database, redis, nginx. Nothing else joins it.
 #   api      - nginx only. The site container (frontend) joins this network with the fixed address
 #              FRONTEND_IP, which is the only trusted proxy (docs/trusted-proxies.md).
+#   umami_edge - umami only (T-172, name serversside_prod_umami, internal). The reverse proxy of the site joins it.
+#   umami_db   - umami and umami-db only (internal). The visit statistics live in their own database.
 # TLS: the API is not exposed to the internet. The reverse proxy in front of the site terminates https;
 # the session cookies are issued with the Secure flag (AUTH_COOKIE_SECURE=1 below).
 
@@ -129,13 +131,90 @@ services:
       timeout: 5s
       retries: 10
 
+  # --- Статистика посещений Umami (T-172, docs/deploy.md «Статистика посещений») ---------------------------------
+  # Своя база, отдельно от базы сайта: восстановление одной не трогает другую. Портов на хосте нет.
+  umami-db:
+    image: postgres:17.11-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: umami
+      POSTGRES_USER: umami
+      POSTGRES_PASSWORD: ${UMAMI_DB_PASSWORD:?UMAMI_DB_PASSWORD is required, see .env.prod.example}
+    volumes:
+      - umami_db_data:/var/lib/postgresql/data
+    # Только сеть базы Umami: ни Caddy, ни сайт, ни интернет её не видят.
+    networks: [umami_db]
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 128
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Официальный образ, номер и дайджест вместе (Docker берёт по дайджесту). Обновление — docs/deploy.md 6.4.
+  # Без read_only: при старте Umami переписывает /app/public/script.js под COLLECT_API_ENDPOINT. Компенсация (security T-172,
+  # п. 2.2): пользователь образа (uid 1001) не меняется, без capabilities, no-new-privileges, /tmp без exec, лимиты,
+  # ни томов, ни папок хоста, ни портов; сети только internal.
+  umami:
+    image: docker.umami.is/umami-software/umami:3.5.1@sha256:3a7d6bc4a873db874c0674fd38cddb2507d416dc7beccacd19e2d196d02222a0
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://umami:${UMAMI_DB_PASSWORD:?UMAMI_DB_PASSWORD is required}@umami-db:5432/umami
+      APP_SECRET: ${UMAMI_APP_SECRET:?UMAMI_APP_SECRET is required, see .env.prod.example}
+      TWO_FACTOR_ENCRYPTION_KEY: ${UMAMI_2FA_KEY:?UMAMI_2FA_KEY is required, see .env.prod.example}
+      # Адрес посетителя — только из X-Real-IP, который ставит Caddy (адрес соединения). Страна — по базе в образе,
+      # не по заголовкам посетителя.
+      CLIENT_IP_HEADER: x-real-ip
+      SKIP_LOCATION_HEADERS: "1"
+      # Ни телеметрии, ни проверки обновлений, ни значков сайтов из браузера панели; Prisma при старте не ходит в checkpoint.
+      DISABLE_TELEMETRY: "1"
+      DISABLE_UPDATES: "1"
+      PRIVATE_MODE: "1"
+      CHECKPOINT_DISABLE: "1"
+      # Скрипт с /m/s.js сайта шлёт данные на /m/e (Caddy переписывает в /api/send).
+      COLLECT_API_ENDPOINT: /e
+      # Не задавать (security T-172, п. 2.3): DISABLE_BOT_CHECK, ENABLE_CLIENT_SALT, MCP_ENABLED, ENABLE_TEST_CONSOLE,
+      # UMAMI_SELF_TRACK, UMAMI_SELF_RECORD, TRACKER_SCRIPT_URL, CLOUD_MODE, FLAGS_SECRET, DEBUG, TRUSTED_PROXIES,
+      # BASE_PATH, IGNORE_IP, REDIS_URL.
+    networks:
+      umami_db:
+      umami_edge:
+        # Второе имя для панели: у Caddy своя проверка пароля по умолчанию на этом имени, счётчик сайта она не закрывает.
+        aliases: [umami-panel]
+    depends_on:
+      umami-db:
+        condition: service_healthy
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 256
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:3000/api/heartbeat"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
 volumes:
   database_data:
   redis_data:
   uploads:
+  umami_db_data:
 
 networks:
   internal: {}
+  # Umami (T-172): обе сети без выхода в интернет. umami_edge — Caddy сайта и umami; umami_db — umami и его база.
+  umami_edge:
+    name: serversside_prod_umami
+    internal: true
+  umami_db:
+    internal: true
   # The site container joins this network as external: serversside_prod_api.
   api:
     name: serversside_prod_api
